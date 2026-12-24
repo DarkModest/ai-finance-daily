@@ -84,9 +84,9 @@ render:
 
 llm:                      # 全站唯一 LLM 配置，所有需要大模型的功能都复用这里
   provider: openai_compatible  # deepseek / qwen / glm / openai_compatible
-  base_url: https://www.geek2api.com/v1
+  base_url: https://cf.a6api.net/v1
   api_key_env: LLM_API_KEY
-  model: deepseek-v4.1-flash
+  model: hy4-flash
   temperature: 0.2
   timeout_sec: 120
 
