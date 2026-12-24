@@ -102,7 +102,7 @@ US_INDEX = [
     Spec("SOX", "index", "US", "费城半导体", yahoo="^SOX", stooq="^sox", sina="gb_$sox", tencent="usSOX"),
 ]
 US_BOND = [
-    Spec("TNX", "bond", "US", "美国10年期国债收益率", yahoo="^TNX", stooq="^tnx", sina="gb_$tnx", tencent="usTNX", push2his="171.US10Y"),
+    Spec("TNX", "bond", "US", "美国10年期国债收益率", yahoo="^TNX", stooq="^tnx", sina="gb_$tnx", tencent="usTNX", push2="171.US10Y", push2his="171.US10Y"),
     Spec("TYX", "bond", "US", "美国30年期国债收益率", yahoo="^TYX", stooq="^tyx", sina="gb_$tyx"),
     Spec("IRX", "bond", "US", "美国13周国债收益率", yahoo="^IRX", stooq="^irx", sina="gb_$irx"),
 ]
@@ -217,11 +217,13 @@ def _session_from(text: str) -> str | None:
 
 
 def _get(url: str, *, headers: dict[str, str] | None = None,
-         params: dict[str, str] | None = None) -> requests.Response:
+         params: dict[str, str] | None = None,
+         timeout: float | None = None) -> requests.Response:
     hdrs = {"User-Agent": USER_AGENT, "Accept": "*/*"}
     if headers:
         hdrs.update(headers)
-    return requests.get(url, headers=hdrs, params=params, timeout=HTTP_TIMEOUT)
+    return requests.get(url, headers=hdrs, params=params,
+                        timeout=HTTP_TIMEOUT if timeout is None else timeout)
 
 
 # ---------------------------------------------------------------------------
@@ -361,9 +363,12 @@ def _fetch_treasury(specs: list[Spec]) -> dict[str, dict[str, Any]]:
             raise BlockedSource(f"treasury connection: {exc}") from exc
         if resp.status_code in (401, 403, 429):
             raise BlockedSource(f"treasury HTTP {resp.status_code} (blocked/rate-limited)")
-        if resp.status_code != 200 or "Date" not in (resp.text or ""):
+        if resp.status_code != 200:
             continue
-        parsed = _parse_treasury_yield_csv(resp.text)
+        body = (resp.text or "").lstrip("\ufeff")
+        if not body or "date" not in body[:200].lower():
+            continue
+        parsed = _parse_treasury_yield_csv(body)
         if parsed:
             q = _mk_quote(parsed["value"], parsed["prev"], session_date=parsed["session_date"])
             if q:
@@ -407,10 +412,19 @@ def _fetch_fred(specs: list[Spec]) -> dict[str, dict[str, Any]]:
     if not any(s.key == "TNX" for s in specs):
         return out
     url = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10"
-    try:
-        resp = _get(url)
-    except requests.RequestException as exc:
-        raise BlockedSource(f"fred connection: {exc}") from exc
+    resp = None
+    last_exc: Exception | None = None
+    for attempt in range(2):
+        try:
+            # FRED can be slow; keep a tight per-attempt timeout so it never
+            # eats the whole overseas budget, and retry once.
+            resp = _get(url, timeout=6)
+            break
+        except requests.RequestException as exc:
+            last_exc = exc
+            time.sleep(0.4 * (attempt + 1))
+    if resp is None:
+        raise BlockedSource(f"fred connection: {last_exc}")
     if resp.status_code in (401, 403, 429):
         raise BlockedSource(f"fred HTTP {resp.status_code} (blocked/rate-limited)")
     if resp.status_code != 200:

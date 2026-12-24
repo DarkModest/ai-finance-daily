@@ -277,3 +277,69 @@ def test_parse_naver_world_dxy_quote():
     assert q is not None and q["value"] == pytest.approx(106.31)
     assert q["prev_close"] == pytest.approx(106.36)
     assert q["chg_pct"] == pytest.approx(-0.05)
+
+
+# ---------------------------------------------------------------------------
+# US 10Y bond yield: treasury/FRED robustness (task: us10y_pct must resolve)
+# ---------------------------------------------------------------------------
+
+
+class _Resp:
+    def __init__(self, status_code, text):
+        self.status_code = status_code
+        self.text = text
+
+
+def test_fetch_treasury_strips_bom_and_fills_tnx(monkeypatch):
+    csv_text = (
+        "\ufeffDate,\"1 Mo\",\"10 Yr\",\"30 Yr\"\n"
+        "12/23/2026,4.30,4.25,4.45\n"
+        "12/24/2026,4.33,5.03,4.49\n"
+    )
+    monkeypatch.setattr(om, "_get", lambda *a, **k: _Resp(200, csv_text))
+    out = om._fetch_treasury([s for s in om.US_BOND if s.key == "TNX"])
+    assert "TNX" in out
+    assert out["TNX"]["value"] == pytest.approx(5.03)
+    assert out["TNX"]["prev_close"] == pytest.approx(4.25)
+
+
+def test_fetch_fred_retries_once_then_succeeds(monkeypatch):
+    import requests
+
+    calls = {"n": 0}
+
+    def fake_get(*a, **k):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise requests.ReadTimeout("slow")
+        return _Resp(200, "observation_date,DGS10\n2026-12-23,4.25\n2026-12-24,4.30\n")
+
+    monkeypatch.setattr(om, "_get", fake_get)
+    monkeypatch.setattr(om.time, "sleep", lambda *_: None)
+    out = om._fetch_fred([s for s in om.US_BOND if s.key == "TNX"])
+    assert out["TNX"]["value"] == pytest.approx(4.30)
+    assert calls["n"] == 2
+
+
+def test_fetch_fred_raises_blocked_after_retries(monkeypatch):
+    import requests
+
+    def fake_get(*a, **k):
+        raise requests.ReadTimeout("still slow")
+
+    monkeypatch.setattr(om, "_get", fake_get)
+    monkeypatch.setattr(om.time, "sleep", lambda *_: None)
+    with pytest.raises(om.BlockedSource):
+        om._fetch_fred([s for s in om.US_BOND if s.key == "TNX"])
+
+
+def test_tnx_final_bond_fx_has_value_and_bp(mark=None):
+    """End-to-end: a treasury 5.03 print lands as 5.03% with +1bp, not scaled/comma'd."""
+    parsed = om._parse_treasury_yield_csv(
+        'Date,"10 Yr"\n12/23/2026,5.02\n12/24/2026,5.03\n'
+    )
+    q = om._mk_quote(parsed["value"], parsed["prev"], session_date=parsed["session_date"])
+    filled = {"TNX": {**q, "asof": "2026-12-24T20:00:00+08:00"}}
+    us = om._build_us_obj(filled, "2026-12-24T20:00:00+08:00")
+    assert us["bond_fx"]["us10y_pct"] == pytest.approx(5.03)
+    assert us["bond_fx"]["us10y_bp"] == 1
