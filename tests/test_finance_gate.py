@@ -168,3 +168,29 @@ def test_title_cleanup_entities_dashes_and_dupes():
     # Adjacent duplicated phrase collapse (same behaviour the render layer guarantees).
     ded = clean_news_title("产业创新 产业创新 推动高质量发展")
     assert ded == "产业创新 推动高质量发展" or "产业创新" in ded
+
+
+# --------------------------------------------------------------------------- #
+# requirement 3b: cleanup is baked into the DATA layer (so embedded #report JSON
+# and search/filter never see the dirty strings either).
+# --------------------------------------------------------------------------- #
+def test_dedupe_and_clean_news_bakes_clean_titles():
+    from tools.lib.fetch_policy import dedupe_and_clean_news
+
+    dirty = ("12-24 07:35 海富通基金 --> --> --> --> --> 深耕文化根基 凝聚发展合力 "
+             "深耕文化根基 凝聚发展合力 “十五五”规划对加快建设金融强国作出部署，为资本市场和基金行业高质量发展、行业文化建设")
+    items = [
+        {"title": dirty, "raw": dirty + "指明了前进方向。", "source": "中国证券报",
+         "published_at": "2026-12-24 07:35"},
+        {"title": "财政部重庆监管局：三向发力 久久为功&nbsp;扎实推动中央驻渝预算单位常态化过紧日子",
+         "source": "财政部", "published_at": "2026-12-24 08:00"},
+    ]
+    kept, _ = dedupe_and_clean_news(items)
+    assert len(kept) == 2
+    for it in kept:
+        assert "-->" not in it["title"]
+        assert "&nbsp;" not in it["title"] and "&" not in it["title"]
+        assert not ("深耕文化根基" in it["title"] and it["title"].count("深耕文化根基") > 1)
+    assert all("海富通基金" not in it["title"] for it in kept)
+    assert any("扎实推动中央驻渝预算单位" in it["title"] for it in kept)
+    assert all("--" not in it.get("raw", "") for it in kept)

@@ -6,6 +6,8 @@ import re
 import time
 from typing import Any, Callable, TypeVar
 
+from tools.lib.title_clean import _unescape_text, clean_news_title
+
 T = TypeVar("T")
 
 _CAPTCHA_RE = re.compile(
@@ -255,7 +257,8 @@ def dedupe_and_clean_news(items: list[dict[str, Any]], max_items: int = 300) -> 
     kept: list[dict[str, Any]] = []
     dropped = 0
     for item in items:
-        title = normalize_title(str(item.get("title", "")))
+        raw_val = str(item.get("raw", "") or "")
+        title = normalize_title(clean_news_title(str(item.get("title", "")), raw=raw_val, source=item.get("source")))
         if len(title) < 8 or _NOISE_NEWS_RE.search(title):
             dropped += 1
             continue
@@ -272,8 +275,15 @@ def dedupe_and_clean_news(items: list[dict[str, Any]], max_items: int = 300) -> 
         clean = dict(item)
         clean["title"] = title
         clean["id"] = f"n_{dedupe_key[:10]}"
-        if clean.get("raw"):
-            clean["raw"] = str(clean["raw"])[:400]
+        if raw_val:
+            # Bake display-safe raw text in too, so no HTML entities / comment
+            # fragments survive into the report/embedded JSON.
+            raw_clean = _unescape_text(raw_val)
+            raw_clean = re.sub(r"(?:-{2,}>\s*)+", " ", raw_clean)
+            raw_clean = raw_clean.replace("<!--", " ").replace("-->", " ")
+            clean["raw"] = raw_clean[:400]
+        if clean.get("note"):
+            clean["note"] = _unescape_text(str(clean["note"]))
         kept.append(clean)
         if len(kept) >= max_items:
             break
