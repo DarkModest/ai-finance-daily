@@ -3,7 +3,9 @@ from __future__ import annotations
 import copy
 import json
 
-from tools.daily import data_path_for, run_daily
+import sys
+
+from tools.daily import _run, data_path_for, run_daily
 
 
 class _Proc:
@@ -68,7 +70,7 @@ def test_publish_disabled_is_preview_and_does_not_push(tmp_path, sample_data):
     assert "AI 财经日报" in card
     assert "git push" not in runner.joined()
     publish_calls = [call for call in runner.calls if "publish.py" in " ".join(call[0])]
-    assert publish_calls and publish_calls[0][1].get("env") is None
+    assert publish_calls and publish_calls[0][1]["env"].get("FIN_DAILY_PUBLISH") != "1"
 
 
 def test_success_chain_runs_all_stages_and_pushes(tmp_path, sample_data):
@@ -114,3 +116,13 @@ def test_non_trading_single_still_generates_and_skips_fetch_gate(tmp_path, sampl
     fetch_call = next(c for c in runner.calls if "fetch.py" in " ".join(c[0]))
     assert "--skip-gate" in fetch_call[0]
     assert "publish.py" in runner.joined()
+
+
+def test_run_captures_utf8_child_output_without_decode_error(tmp_path):
+    code, out = _run(
+        [sys.executable, "-c", "import sys; sys.stdout.buffer.write('中文输出\\n'.encode('utf-8'))"],
+        repo_root=tmp_path,
+        runner=__import__("subprocess").run,
+    )
+    assert code == 0
+    assert "中文输出" in out

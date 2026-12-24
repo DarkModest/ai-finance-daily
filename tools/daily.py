@@ -42,7 +42,19 @@ def _run(
     runner: Callable[..., Any],
     env: dict[str, str] | None = None,
 ) -> tuple[int, str]:
-    proc = runner(cmd, cwd=str(repo_root), text=True, capture_output=True, env=env)
+    # Always decode child output as UTF-8: the Windows default is GBK and the
+    # Python tools emit UTF-8, which otherwise raises UnicodeDecodeError.
+    child_env = os.environ.copy() if env is None else dict(env)
+    child_env.setdefault("PYTHONIOENCODING", "utf-8")
+    proc = runner(
+        cmd,
+        cwd=str(repo_root),
+        text=True,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        env=child_env,
+    )
     code = int(getattr(proc, "returncode", 1))
     out = (getattr(proc, "stdout", "") or "") + (getattr(proc, "stderr", "") or "")
     return code, out.strip()
@@ -107,10 +119,8 @@ def run_daily(
         return _fail(issue_date, slot, "validate", f"exit={code} {out[-300:]}")
 
     publish_cmd = [py, str(tools / "publish.py"), "--date", issue_date, "--slot", slot]
-    publish_env = None
-    if enable_publish:
-        publish_env = os.environ.copy()
-        publish_env["FIN_DAILY_PUBLISH"] = "1"
+    publish_env = os.environ.copy()
+    publish_env["FIN_DAILY_PUBLISH"] = "1" if enable_publish else "0"
     code, out = _run(publish_cmd, repo_root=repo_root, runner=runner, env=publish_env)
     print(f"[daily] stage=publish exit={code}", file=sys.stderr)
     if code != EXIT_OK:
