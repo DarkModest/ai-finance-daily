@@ -231,3 +231,86 @@ def test_whitelist_still_blocked_and_buckets():
     assert classify_news("央行与澳门金管局联合公告") == "policy"
     assert classify_news("易点天下发行H股备案获受理") == "company"
     assert classify_news("三星电气首次回购公司股份") == "company"
+
+
+# --------------------------------------------------------------------------- #
+# M3 / M4 (gemini recheck 649ccd4): extra non-finance words, 推荐 prefix dedupe,
+# truncated 专题 cards, glued rank digits, and policy/company mis-bucketing.
+# --------------------------------------------------------------------------- #
+def test_recheck_m3_nonfinance_and_clean():
+    from tools.lib.fetch_policy import classify_news
+    from tools.lib.title_clean import clean_news_title
+
+    for title in (
+        "第172次中老缅泰湄公河联合巡逻执法行动启动",
+        "未来3天寒潮抵京 北京再发供暖升温令",
+        "董军会见沙特国防大臣",
+        "新加坡国立医疗集团数据泄露涉及110万人",
+        "上海证券报创刊35周年特刊",
+        "细胞治疗在抗衰中的主要作用与科普",
+        "基因检测能否打开细胞治疗精准化空间？",
+    ):
+        assert is_finance_relevant(title, "", "财联社") is False, title
+
+    # 推荐 prefix stripped so the same story dedupes against the 财联社 copy
+    a = clean_news_title("推荐坚决反对！中国贸促会回应美国国会审议通过《2026年出口管制现代化法案》")
+    b = clean_news_title("坚决反对！中国贸促会回应美国国会审议通过《2026年出口管制现代化法案》")
+    assert a == b and not a.startswith("推荐")
+    # glued leading rank number removed
+    assert not clean_news_title("1时来势至 量子技术步入商业化元年").startswith("1")
+
+    # truncated /topicDetail/ card titles are dropped at dedupe time
+    from tools.lib.fetch_policy import dedupe_and_clean_news
+    kept, dropped = dedupe_and_clean_news([
+        {"title": "专题·港股异动 | MINIMAX-W涨幅超6% 公司与四家国产E", "source": "中国证券网", "published_at": "2026-12-24 10:00"},
+        {"title": "专题·资金风向标 | 中际旭", "source": "中国证券网", "published_at": "2026-12-24 10:01"},
+        {"title": "央行开展4000亿元逆回购操作维护流动性", "source": "财联社", "published_at": "2026-12-24 10:02"},
+    ])
+    assert dropped == 2 and len(kept) == 1 and "逆回购" in kept[0]["title"]
+
+    # M4 bucketing
+    assert classify_news("伟明环保：参股公司电解镍获上期所交割品牌注册") == "company"
+    assert classify_news("包头稀交所：今日稀土主流产品价格维持弱稳") == "flash"
+    assert classify_news("金十数据整理：每日债券市场要闻速递（2026-12-24）") == "flash"
+    assert classify_news("发改委部署成品油调价工作") == "policy"
+    assert classify_news("金融法草案拟提请全国人大常委会三审") == "policy"
+
+
+def test_recheck_m2_degraded_banner_only_real_missing():
+    from tools.render import _compute_degraded_labels
+
+    full = {
+        "meta": {"provenance": {"a_share.indices": {"status": "fallback"}}},
+        "a_share": {"indices": [{"name": "上证指数", "value": 1.0},
+                                 {"name": "深证成指", "value": 2.0},
+                                 {"name": "创业板指", "value": 3.0},
+                                 {"name": "科创50", "value": 4.0},
+                                 {"name": "北证50", "value": 5.0}]},
+        "us": {"indices": [{"name": "标普500", "value": 1.0}],
+               "bond_fx": {"us10y_pct": 4.2, "dxy": 101.0}},
+        "jpkr": {"nikkei225": 40000.0, "kospi": 3000.0},
+    }
+    # fallback but complete -> no banner at all
+    assert _compute_degraded_labels(full) == []
+
+    missing = {
+        "meta": {"provenance": {}},
+        "a_share": {"indices": [{"name": "上证指数", "value": 1.0}]},
+        "us": {"indices": [], "bond_fx": {"us10y_pct": None, "dxy": None}},
+        "jpkr": {"nikkei225": 40000.0, "kospi": None},
+    }
+    labels = _compute_degraded_labels(missing)
+    assert labels == ["美债10Y", "美元指数", "KOSPI"]
+
+
+def test_recheck_m3_same_story_cross_source_dedupes():
+    from tools.lib.fetch_policy import dedupe_and_clean_news
+
+    kept, dropped = dedupe_and_clean_news([
+        {"title": "坚决反对！中国贸促会回应美国国会审议通过《2026年出口管制现代化法案》",
+         "source": "财联社", "published_at": "2026-12-24T10:01:00+08:00"},
+        {"title": "推荐坚决反对！中国贸促会回应美国国会审议通过《2026年出口管制现代化法案》",
+         "source": "澎湃新闻", "published_at": "2026-12-24T09:33:00+08:00"},
+    ])
+    assert len(kept) == 1 and dropped == 1
+    assert not kept[0]["title"].startswith("推荐")

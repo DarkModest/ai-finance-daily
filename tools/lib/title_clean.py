@@ -81,6 +81,10 @@ def _strip_noise_prefixes(s: str, source: str = "") -> tuple[str, bool]:
     if _HTML_TAG_RE.search(s):
         s = _HTML_TAG_RE.sub(" ", s)
         had = True
+    # Strip a leading portal "推荐" push prefix so duplicates dedupe by real title.
+    s = re.sub(r"^推荐(?=[\u4e00-\u9fa5])", "", s)
+    # Strip a glued leading rank number ("1时来势至 …"), but never a date ("1月/1日").
+    s = re.sub(r"^\d{1,2}(?![月日年])(?=[\u4e00-\u9fa5])", "", s)
     # Drop a leading / isolated '】' fragment left over from a broken bracket prefix
     if "】" in s and "【" not in s and "[" not in s:
         s = _STRAY_CLOSE_BRACKET_RE.sub(" ", s)

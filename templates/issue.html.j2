@@ -79,7 +79,7 @@
     <noscript><p class="noscript">需要启用 JavaScript 才能使用折叠、归档搜筛与深浅色切换；正文仍可完整阅读。</p></noscript>
 
     {% if degraded_sources %}
-    <p class="degraded-banner meta" role="note">来源提示：{{ degraded_sources|join('、') }} 未取到或使用备源，缺失项以 “—” 表示。</p>
+    <p class="degraded-banner meta" role="note">来源提示：{{ degraded_sources|join('、') }} 当前未取到，显示为 “—”。</p>
     {% endif %}
 
     <!-- ============ 01 盘面总览 ============ -->
@@ -422,7 +422,7 @@
             <div><dt>美债10Y<span class="gl-sub">收益率</span></dt><dd class="num">{{ '%.2f%%'|format(bf.us10y_pct) if (bf and bf.us10y_pct is not none) else '—' }}</dd><dd class="num small {{ chgcls(bf.us10y_bp) if bf else 'flat' }}">{{ '%+dbp'|format(bf.us10y_bp) if (bf and bf.us10y_bp is not none) else '—' }}</dd></div>
             <div><dt>美元指数<span class="gl-sub">DXY</span></dt><dd class="num">{{ '%.2f'|format(bf.dxy) if (bf and bf.dxy is not none) else '—' }}</dd><dd class="num small {{ chgcls(bf.dxy_chg_pct) if bf else 'flat' }}">{{ pct(bf.dxy_chg_pct) if (bf and bf.dxy_chg_pct is not none) else '—' }}</dd></div>
             {% for f in (ox.fx | default([])) %}
-            <div><dt>{{ f.pair }}</dt><dd class="num">{{ '%.4f'|format(f.value) if f.value is not none else '—' }}</dd><dd class="num small {{ chgcls(f.chg_pct) }}">{{ pct(f.chg_pct) }}</dd></div>
+            <div><dt>{{ f.pair }}</dt><dd class="num">{{ ('%.4f' if f.pair == '美元/人民币' else '%.2f')|format(f.value) if f.value is not none else '—' }}</dd><dd class="num small {{ chgcls(f.chg_pct) }}">{{ pct(f.chg_pct) }}</dd></div>
             {% endfor %}
             {% for c in (ox.commodities | default([])) %}
             <div><dt>{{ c.name }}<span class="gl-sub">{{ c.unit }}</span></dt><dd class="num">{{ '%.2f'|format(c.value) if c.value is not none else '—' }}</dd><dd class="num small {{ chgcls(c.chg_pct) }}">{{ pct(c.chg_pct) }}</dd></div>
@@ -432,15 +432,15 @@
         </div>
       </div>
 
-      <!-- 海外龙头 10 只 -->
+      <!-- 海外龙头 -->
       <div class="leaders">
         <div class="leaders-head">
-          <h3 class="sub-h">海外龙头 10 只</h3>
+          <h3 class="sub-h">海外龙头 {{ ox.leaders|length }} 只</h3>
           <p class="leaders-note">按区域分组 · 与 A 股映射仅作观察线索</p>
         </div>
         {% if ox.leaders %}
         {% set region_name = {'US':'美股', 'JP':'日股', 'KR':'韩股'} %}
-        {% for region, group in (ox.leaders | sort(attribute='region') | groupby('region')) %}
+        {% for region in ['US', 'JP', 'KR'] %}{% set group = ox.leaders | selectattr('region', 'equalto', region) | list %}{% if group %}
         <div class="leader-group">
           <div class="leader-region"><span class="rg-tag">{{ region_name.get(region, region) }}</span><span class="rg-line" aria-hidden="true"></span></div>
           <div class="leader-grid">
@@ -452,7 +452,7 @@
             {% endfor %}
           </div>
         </div>
-        {% endfor %}
+        {% endif %}{% endfor %}
         {% else %}
         <p class="muted-note">本期海外龙头数据暂缺。</p>
         {% endif %}

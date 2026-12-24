@@ -36,7 +36,7 @@
       themeLabel.textContent = dark ? '切换浅色' : '切换深色';
       themeBtn.setAttribute('aria-label', dark ? '切换为浅色主题' : '切换为深色主题');
     }
-    if (themeMeta) themeMeta.setAttribute('content', theme === 'dark' ? '#141618' : '#f7f2e7');
+    if (themeMeta) themeMeta.setAttribute('content', theme === 'dark' ? '#141618' : '#f4f1ea');
   }
   applyTheme(readStoredTheme() || 'light');
   if (themeBtn) {

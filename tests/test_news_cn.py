@@ -111,3 +111,40 @@ def test_live_registry_shape():
     for name, fn in news_cn.NEWS_SOURCES:
         assert isinstance(name, str) and name
         assert callable(fn)
+
+
+# --------------------------------------------------------------------------- #
+# B1: list pages must NEVER stamp a missing date as "today"; a real adjacent
+# date cell is used, otherwise the row is dropped (2021 CSRC archive bug).
+# --------------------------------------------------------------------------- #
+def test_date_helpers_no_today_fallback():
+    from datetime import datetime
+
+    assert news_cn._date_from_href("/csrc/c1600543/content.shtml") is None
+    assert news_cn._date_from_href("/202612/t20261210_123.html") == datetime(2026, 12, 10, tzinfo=news_cn.TZ)
+    assert news_cn._date_from_text("<span class='date'>2021-12-10</span>") == datetime(2021, 12, 10, tzinfo=news_cn.TZ)
+    assert news_cn._date_from_text("没有日期") is None
+
+
+def test_fetch_html_list_uses_span_date_and_drops_undated(monkeypatch):
+    html = """
+    <li><a href="/csrc/c1600543/content.shtml">李克强签署国务院令公布证券期货行政执法当事人承诺制度实施办法</a>
+        <span class="date">2021-11-26</span></li>
+    <li><a href="/csrc/c1600000/content.shtml">无日期且无相邻日期的一条旧闻标题</a></li>
+    """
+    monkeypatch.setattr(news_cn, "_http_get_text", lambda url: html)
+    items = news_cn._fetch_html_list("http://x/list.shtml", "证监会", include_sub=("content",))
+    # only the dated row survives, and it keeps the REAL 2021 date (never today)
+    assert len(items) == 1
+    assert items[0]["published_at"].startswith("2021-11-26")
+    assert not any(i["published_at"][:10] == datetime.now(news_cn.TZ).date().isoformat()
+                   for i in items)
+
+
+def test_fetch_csrc_drops_frozen_2021_archive(monkeypatch):
+    html = """
+    <li><a href="/csrc/c1605899/content.shtml">陈华平任深圳证券交易所党委书记</a>
+        <span class="date">2021-12-09</span></li>
+    """
+    monkeypatch.setattr(news_cn, "_http_get_text", lambda url: html)
+    assert news_cn.fetch_csrc() == []

@@ -22,8 +22,9 @@ Design notes
 * No login, no captcha, no anti-scrape bypass: a source that needs any of
   those is left out of ``NEWS_SOURCES`` and recorded as blocked in the verify
   doc.  Here we only ship sources proven to return live data anonymously.
-* HTML list pages carry no clock time; those items use ``00:00`` (date-only
-  precision from the href, else today) which is honest, not fabricated.
+* HTML list pages carry no clock time; those items use ``00:00`` and a real
+  calendar date parsed from the href or the adjacent date cell.  If no real
+  date can be parsed the row is dropped -- never stamped with today's date.
 """
 from __future__ import annotations
 
@@ -45,6 +46,7 @@ _WS_RE = re.compile(r"\s+")
 _BRACKET_TITLE_RE = re.compile(r"【(.+?)】")
 _SENT_SPLIT_RE = re.compile(r"[。！？!?\n\r]")
 _DATE8_RE = re.compile(r"(20\d{2})(\d{2})(\d{2})")
+_TEXT_DATE_RE = re.compile(r"(20\d{2})[-/.年](\d{1,2})[-/.月](\d{1,2})")
 
 # Navigation / footer noise seen on the government + broker list pages.
 _SKIP_TEXT = ("备案", "许可证", "English", "客户端", "微博", "网站", "版权",
@@ -135,7 +137,7 @@ def _http_get_text(url: str) -> str:
     return resp.text
 
 
-def _date_from_href(href: str) -> datetime:
+def _date_from_href(href: str) -> datetime | None:
     m = _DATE8_RE.search(href or "")
     if m:
         try:
@@ -143,7 +145,19 @@ def _date_from_href(href: str) -> datetime:
                             0, 0, 0, tzinfo=TZ)
         except ValueError:
             pass
-    return _now().replace(hour=0, minute=0, second=0, microsecond=0)
+    return None
+
+
+def _date_from_text(text: str) -> datetime | None:
+    """Parse a real YYYY-MM-DD / YYYY年M月D日 date from list-row text."""
+    m = _TEXT_DATE_RE.search(text or "")
+    if m:
+        try:
+            return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)),
+                            0, 0, 0, tzinfo=TZ)
+        except ValueError:
+            pass
+    return None
 
 
 # --------------------------------------------------------------------------- #
@@ -310,12 +324,12 @@ def _fetch_html_list(url: str, source: str, include_sub: tuple[str, ...] = (),
                      skip_sub: tuple[str, ...] = (), base: str | None = None,
                      min_len: int = 8, limit: int = 40) -> list[dict]:
     html = _http_get_text(url)
-    anchors = re.findall(
-        r'<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', html, re.S)
     items: list[dict] = []
     seen: set[str] = set()
     root = base or url
-    for href, inner in anchors:
+    for m in re.finditer(
+            r'<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', html, re.S):
+        href, inner = m.group(1), m.group(2)
         text = _WS_RE.sub(" ", re.sub(r"<[^>]+>", "", inner)).strip()
         if len(text) < min_len:
             continue
@@ -329,8 +343,20 @@ def _fetch_html_list(url: str, source: str, include_sub: tuple[str, ...] = (),
         key = text[:60]
         if key in seen:
             continue
+        # Real date only: href first, else the adjacent list-cell date.  A
+        # missing date must never fall back to ``today`` (that forged 2021
+        # CSRC archives as same-day policy news).  No date -> drop the row.
+        dt = _date_from_href(href)
+        if dt is None:
+            seg = html[m.end():m.end() + 400]
+            end_li = seg.find("</li>")
+            if end_li != -1:
+                seg = seg[:end_li]  # stay inside the same row, never borrow the next row's date
+            dt = _date_from_text(seg)
+        if dt is None:
+            continue
         seen.add(key)
-        item = _mk_item(text, source, _date_from_href(href), full, text)
+        item = _mk_item(text, source, dt, full, text)
         if item:
             items.append(item)
         if len(items) >= limit:
@@ -346,10 +372,15 @@ def fetch_pbc() -> list[dict]:
 
 
 def fetch_csrc() -> list[dict]:
-    return _fetch_html_list(
+    # The public ``common_list.shtml`` mirror is a frozen 2021 archive; keep only
+    # rows whose real list-cell date is in the current year, else treat the source
+    # as unavailable.  Never re-stamp an old item as today.
+    items = _fetch_html_list(
         "http://www.csrc.gov.cn/csrc/c100028/common_list.shtml",
         "证监会", include_sub=("c100028",), limit=30,
         base="http://www.csrc.gov.cn")
+    year = str(_now().year)
+    return [it for it in items if str(it.get("published_at") or "")[:4] == year]
 
 
 def fetch_mof() -> list[dict]:

@@ -24,6 +24,7 @@ POLICY_KW = (
     "央行", "证监会", "国常会", "国务院", "发改委", "财政部", "工信部",
     "国资委", "交易所", "商务部", "金融监管", "银保监", "外汇局", "政策",
     "条例", "办法", "部署", "降准", "降息", "MLF", "LPR", "并购六条",
+    "金融法", "草案", "三审", "成品油", "调价", "现场会",
 )
 MACRO_KW = (
     "CPI", "PPI", "PMI", "GDP", "社融", "M2", "进出口", "出口", "统计局",
@@ -43,8 +44,14 @@ OFFICIAL_NOTICE_RE = re.compile(r"(〔\d{4}〕|中国人民银行|澳门金管�
 COMPANY_ACTION_KW = (
     "回购", "备案", "增持", "减持", "中标", "签订", "订单", "业绩预告",
     "业绩快报", "停牌", "复牌", "股权激励", "招股", "配售",
+    "参股公司", "子公司", "交割品牌", "获批",
 )
-_OFFICIAL_TITLE_PREFIXES = ("证监会", "中国人民银行", "央行", "财政部", "发改委", "商务部", "国务院", "银保监")
+# A listed-company flash item usually starts with a 2-6 char stock name + colon.
+_LISTED_COMPANY_PREFIX_RE = re.compile(r"^[\u4e00-\u9fa5]{2,6}[：:]")
+# Market digest / price round-ups are行情, never policy.
+_MARKET_DIGEST_RE = re.compile(
+    r"(稀土价格|价格维持|价格弱稳|每日债券市场要闻|要闻速递|行情汇总)")
+_OFFICIAL_TITLE_PREFIXES = ("证监会", "中国人民银行", "央行", "财政部", "发改委", "商务部", "国务院", "银保监", "海关总署", "海关", "国家统计局", "统计局", "工信部", "国资委", "外汇局", "金融监管总局")
 
 # --- finance-relevance gate -------------------------------------------------
 # Professional financial / policy verticals: their rows are always kept (a
@@ -111,11 +118,15 @@ NON_FINANCE_BLOCK = (
     "泽连斯基", "和平计划", "俄乌", "换俘", "停火", "军事计划", "军演", "空袭",
     "导弹", "加沙", "以色列", "伊朗", "朝鲜", "也门", "战事", "冲突升级",
     # diplomacy / party-building / internal governance
-    "使馆", "安全提醒", "外交部", "全球治理", "G20", "党建", "党员", "政治引翠",
+    "使馆", "安全提醒", "外交部", "全球治理", "G20", "党建", "党员", "政治引领",
     "过紧日子", "领导干部", "违纪违法", "开除党籍", "老干部", "巡视", "换届",
     "国务院新闻办", "见面会", "总统会见", "会见以",
     # self-media soft ads / empty titles
     "点击查看", "扫码关注", "开户福利", "免责声明",
+    # military / diplomacy / weather / science soft-ads (gemini recheck M3)
+    "湄公河", "联合巡逻执法", "国防大臣", "寒潮", "供暖", "数据泄露",
+    "抗衰", "科普", "细胞治疗", "基因检测", "创业故事", "创刊", "特刊",
+    "网络攻击",
 )
 
 # Internal party/administrative-governance markers that are always non-finance,
@@ -123,6 +134,8 @@ NON_FINANCE_BLOCK = (
 HARD_NON_FINANCE = (
     "政治引领", "过紧日子", "党建", "党员", "违纪违法", "开除党籍", "老干部",
     "巡视", "换届", "领导干部会议", "严重违纪",
+    # publisher anniversary / column soft content (never a market fact)
+    "创刊", "特刊", "创业故事",
 )
 
 # Self-media columns that are never news, even when they mention a market word.
@@ -294,6 +307,15 @@ def normalize_title(title: str) -> str:
 
 def classify_news(title: str, raw: str = "") -> str:
     title_s = str(title or "")
+    # 行情/汇总 round-ups belong in flash, never policy (e.g. 包头稀交所稀土价格).
+    if _MARKET_DIGEST_RE.search(title_s):
+        return "flash"
+    # A stock-name-prefixed listed-company flash ("伟明环保：参股公司…") is company,
+    # even though it also mentions 上期所/注册.  Official regulator prefixes stay policy.
+    if (_LISTED_COMPANY_PREFIX_RE.match(title_s)
+            and not title_s.startswith(_OFFICIAL_TITLE_PREFIXES)
+            and not OFFICIAL_NOTICE_RE.search(title_s)):
+        return "company"
     # Individual-issuer action in the title → company, ahead of a generic 证监会 mention.
     if any(k in title_s for k in COMPANY_ACTION_KW) and not title_s.startswith(_OFFICIAL_TITLE_PREFIXES):
         return "company"
@@ -319,6 +341,9 @@ def dedupe_and_clean_news(items: list[dict[str, Any]], max_items: int = 300) -> 
     for item in items:
         raw_val = str(item.get("raw", "") or "")
         title = normalize_title(clean_news_title(str(item.get("title", "")), raw=raw_val, source=item.get("source")))
+        if re.match(r"^专题[·•]", title):
+            dropped += 1
+            continue
         if len(title) < 8 or _NOISE_NEWS_RE.search(title):
             dropped += 1
             continue
@@ -326,8 +351,18 @@ def dedupe_and_clean_news(items: list[dict[str, Any]], max_items: int = 300) -> 
         minute_key = published_at[:16]
         # Announcements share a date-only minute (00:00) and often a generic title, so include
         # code + url in the key to keep distinct company filings instead of collapsing them.
-        disc = f"{item.get('code') or ''}|{item.get('url') or ''}"
-        dedupe_key = hashlib.sha1(f"{title}|{minute_key}|{disc}".encode("utf-8")).hexdigest()
+        # Timed news dedupes by cleaned title alone, so the same story picked up by two
+        # feeds at slightly different minutes (e.g. 澎湃 "推荐…" vs 财联社) collapses to one.
+        # Curated announcements (code / _force_cat marker) legitimately share a
+        # date-only minute and a generic title; keep code+url to separate filings.
+        # All other news dedupes by cleaned title alone so a story carried at
+        # different times by different feeds (澎湃 00:00 vs 财联社 16:18) collapses.
+        is_announcement = bool(item.get("code") or item.get("_force_cat"))
+        if is_announcement:
+            disc = f"{item.get('code') or ''}|{item.get('url') or ''}"
+            dedupe_key = hashlib.sha1(f"{title}|{minute_key}|{disc}".encode("utf-8")).hexdigest()
+        else:
+            dedupe_key = hashlib.sha1(title.encode("utf-8")).hexdigest()
         if dedupe_key in seen:
             dropped += 1
             continue

@@ -392,6 +392,47 @@ def _copy_assets(public_dir: Path) -> None:
             shutil.copy2(s, dst / fname)
 
 
+def _compute_degraded_labels(data: dict[str, Any]) -> list[str]:
+    """Reader-facing banner labels: only genuinely missing instruments.
+
+    A source that fell back but returned complete rows (a_share.indices
+    status=fallback with all 5 indices present) must NOT raise the banner.
+    """
+    meta = data.get("meta") or {}
+    prov_all = meta.get("provenance") or {}
+    labels: list[str] = []
+
+    def _add_missing(name: str) -> None:
+        if name and name not in labels:
+            labels.append(name)
+
+    a_rows = (data.get("a_share") or {}).get("indices") or []
+    if not a_rows or any(r.get("value") is None for r in a_rows):
+        _add_missing("A股指数")
+    us = data.get("us") or {}
+    for idx in us.get("indices") or []:
+        if idx.get("value") is None:
+            _add_missing(str(idx.get("name") or "海外指数"))
+    bf = us.get("bond_fx") or {}
+    if bf.get("us10y_pct") is None:
+        _add_missing("美债10Y")
+    if bf.get("dxy") is None:
+        _add_missing("美元指数")
+    jpkr = data.get("jpkr") or {}
+    if jpkr.get("kospi") is None:
+        _add_missing("KOSPI")
+    if jpkr.get("nikkei225") is None:
+        _add_missing("日经225")
+    feed_labels = {"news.flash": "快讯", "news.company": "公司公告"}
+    for key, label in feed_labels.items():
+        pv = prov_all.get(key) or {}
+        if isinstance(pv, dict) and pv.get("status") in ("unavailable", "stale"):
+            rows = (data.get("news") or {}).get(key.split(".")[-1]) or []
+            if not rows:
+                _add_missing(label)
+    return labels
+
+
 def render_site(
     *,
     data_path: Path,
@@ -483,17 +524,7 @@ def render_site(
     for m in data.get("mainlines") or []:
         m["is_watch"] = any(t in watch_set for t in (m.get("tags") or [])) or m.get("name") in watch_set
 
-    degraded = [
-        k for k, v in (meta.get("provenance") or {}).items()
-        if isinstance(v, dict) and v.get("status") in ("unavailable", "stale", "fallback")
-    ]
-    _DEGRADED_LABELS = {
-        "us": "海外美股行情", "jpkr": "日韩行情", "news.flash": "快讯",
-        "news.company": "公司公告", "a_share.indices": "A股指数", "a_share.sectors": "行业板块",
-        "industry_ths": "同花顺行业", "industry_em": "东方财富行业", "industry_sw": "申万行业",
-        "breadth": "涨跌家数", "capital": "资金面", "sentiment": "情绪指标", "turnover": "成交额",
-    }
-    degraded_labels = list(dict.fromkeys(_DEGRADED_LABELS.get(k, "部分行情") for k in degraded))
+    degraded_labels = _compute_degraded_labels(data)
     # Dynamic source dropdown: unique real news sources in this issue.
     news_sources: list[str] = []
     for _cat in ("policy", "macro", "company", "flash"):
