@@ -1,0 +1,456 @@
+{
+  "schema_version": "1.0",
+  "meta": {
+    "issue_id": "2026-12-24.evening",
+    "issue_date": "2026-12-24",
+    "weekday": "周四",
+    "edition": "evening",
+    "slot": "17:30",
+    "data_ref": "data/fetched/2026/12/2026-12-24-evening.json",
+    "data_hash": "sha256:b977d6da66b12ad20ad2bc4dd3ebee6a3f4898d85cc21376d056b360493de2f2",
+    "title": "自动化设备领涨，上证指数-0.03%",
+    "dek": "上证指数3577.59点（-0.03%），两市成交9541.7亿，涨2655跌2335。",
+    "published_at": "2026-12-24T13:54:57+08:00",
+    "sections_present": [
+      "overview",
+      "watchlist",
+      "mainlines",
+      "news_group",
+      "markets",
+      "archive_nav"
+    ],
+    "label": "本地冒烟测试抓取",
+    "disclaimer": "本刊内容由程序自动抓取公开信息并整理，仅供研究参考，不构成投资建议。市场有风险，投资需谨慎；任何依据本刊内容作出的决策，其风险由决策者自行承担。所有数据以交易所及官方发布为准；如与官方数据不一致，以官方为准。"
+  },
+  "blocks": [
+    {
+      "type": "overview",
+      "id": "b_overview",
+      "heading": "盘面总览",
+      "source_refs": [
+        "overview"
+      ],
+      "cells": [
+        {
+          "label": "上证指数",
+          "display": "3577.59",
+          "delta_display": "-0.03%",
+          "tone": "down",
+          "ref": "overview.lead_index.value"
+        },
+        {
+          "label": "两市成交",
+          "display": "9541.7亿",
+          "delta_display": null,
+          "tone": "flat",
+          "ref": "overview.turnover_total_yi"
+        },
+        {
+          "label": "涨跌家数",
+          "display": "2655 / 2335",
+          "delta_display": "涨停61",
+          "tone": "neutral",
+          "ref": "overview.breadth.up"
+        },
+        {
+          "label": "主力净流入",
+          "display": "-495.7亿",
+          "delta_display": null,
+          "tone": "down",
+          "ref": "overview.capital.main_net_yi"
+        },
+        {
+          "label": "北向净流入",
+          "display": "—",
+          "delta_display": null,
+          "tone": "flat",
+          "ref": "overview.capital.north_net_yi"
+        },
+        {
+          "label": "赚钱效应",
+          "display": "50.9%",
+          "delta_display": "最高6板",
+          "tone": "neutral",
+          "ref": "overview.sentiment.money_effect_pct"
+        }
+      ],
+      "lede": "上证指数报 3577.59 点，涨跌幅 -0.03%。沪深两市成交额合计 9541.7亿（不含北交所）。全市场上涨 2655 家、下跌 2335 家，涨停 61 家。主力资金净额 -495.7 亿，北向单日净买额暂停披露。",
+      "clues": [
+        "板块涨幅居前：自动化设备 +3.29%，领涨 伟创电气。",
+        "两市成交 9541.7亿，后续量能变化待观察。",
+        "美债10Y 收益率 5.03%（+1bp），海外利率波动需跟踪。"
+      ]
+    },
+    {
+      "type": "watchlist",
+      "id": "b_watchlist",
+      "heading": "我的关注",
+      "source_refs": [
+        "watchlist_sectors"
+      ],
+      "items": [
+        {
+          "sector_id": "semiconductor",
+          "name": "半导体",
+          "display_chg": "+1.60%",
+          "leader": "伟创电气 +14.50%",
+          "badge": "★关注",
+          "ref": "watchlist_sectors[0]"
+        },
+        {
+          "sector_id": "solar",
+          "name": "光伏",
+          "display_chg": "—",
+          "leader": null,
+          "badge": "★关注",
+          "ref": "watchlist_sectors[1]"
+        },
+        {
+          "sector_id": "innovative_drug",
+          "name": "创新药",
+          "display_chg": "—",
+          "leader": null,
+          "badge": "★关注",
+          "ref": "watchlist_sectors[2]"
+        },
+        {
+          "sector_id": "broker",
+          "name": "券商",
+          "display_chg": "—",
+          "leader": null,
+          "badge": "★关注",
+          "ref": "watchlist_sectors[3]"
+        }
+      ]
+    },
+    {
+      "type": "mainlines",
+      "id": "b_mainlines",
+      "heading": "动态主线",
+      "source_refs": [
+        "mainlines"
+      ],
+      "edit_note": "主线按板块涨跌幅与关注配置排序，仅提示观察顺序，不构成建议。",
+      "items": [
+        {
+          "rank": 1,
+          "name": "自动化设备",
+          "display_chg": "+3.29%",
+          "leaders": [
+            "伟创电气"
+          ],
+          "note": null,
+          "news_ids": [],
+          "tags": [
+            "半导体"
+          ],
+          "is_watch": true
+        },
+        {
+          "rank": 2,
+          "name": "汽车零部件",
+          "display_chg": "+2.87%",
+          "leaders": [
+            "舜宇精工"
+          ],
+          "note": null,
+          "news_ids": [],
+          "tags": [
+            "汽车零部件"
+          ],
+          "is_watch": false
+        },
+        {
+          "rank": 3,
+          "name": "通用设备",
+          "display_chg": "+2.58%",
+          "leaders": [
+            "华曙高科"
+          ],
+          "note": null,
+          "news_ids": [],
+          "tags": [
+            "半导体"
+          ],
+          "is_watch": true
+        },
+        {
+          "rank": 4,
+          "name": "电机",
+          "display_chg": "+2.49%",
+          "leaders": [
+            "三协电机"
+          ],
+          "note": null,
+          "news_ids": [],
+          "tags": [
+            "电机"
+          ],
+          "is_watch": false
+        },
+        {
+          "rank": 5,
+          "name": "医疗服务",
+          "display_chg": "+2.08%",
+          "leaders": [
+            "南模生物"
+          ],
+          "note": null,
+          "news_ids": [],
+          "tags": [
+            "医疗服务"
+          ],
+          "is_watch": false
+        }
+      ]
+    },
+    {
+      "type": "news_group",
+      "id": "b_news_policy",
+      "heading": "政策",
+      "category": "policy",
+      "source_refs": [
+        "news.policy"
+      ],
+      "total": 2,
+      "items": [
+        {
+          "id": "n_80a0a03c18",
+          "title": "定增加码具身智能机器人、AGV、CTU等本体，分析师强call公司此前已实现物理AI应用落地，战略布局清晰，未来业绩及估值均有增厚空间",
+          "source": "财联社",
+          "time": "13:25",
+          "note": null,
+          "tags": [
+            "半导体"
+          ],
+          "url": null,
+          "badge": "★关注",
+          "tier": "lead"
+        },
+        {
+          "id": "n_ff0eb7f9ba",
+          "title": "技术领域突破不断，多地发布政策致力于打通产业化闭环，该行业发展有望逐渐转向商业化放量，这家企业已小批量供货",
+          "source": "财联社",
+          "time": "13:43",
+          "note": null,
+          "tags": [],
+          "url": null,
+          "badge": null,
+          "tier": "lead"
+        }
+      ]
+    },
+    {
+      "type": "news_group",
+      "id": "b_news_macro",
+      "heading": "宏观",
+      "category": "macro",
+      "source_refs": [
+        "news.macro"
+      ],
+      "total": 1,
+      "items": [
+        {
+          "id": "n_00cb28cc76",
+          "title": "3D打印概念午后再度拉升 华曙高科20CM涨停",
+          "source": "财联社",
+          "time": "13:49",
+          "note": null,
+          "tags": [
+            "半导体"
+          ],
+          "url": null,
+          "badge": "★关注",
+          "tier": "normal"
+        }
+      ]
+    },
+    {
+      "type": "news_group",
+      "id": "b_news_company",
+      "heading": "公司公告",
+      "category": "company",
+      "source_refs": [
+        "news.company"
+      ],
+      "total": 1,
+      "items": [
+        {
+          "id": "n_7d6474b455",
+          "title": "钢铁板块异动拉升 重庆钢铁上演“地天板”",
+          "source": "财联社",
+          "time": "13:19",
+          "note": null,
+          "tags": [],
+          "url": null,
+          "badge": null,
+          "tier": "normal"
+        }
+      ]
+    },
+    {
+      "type": "news_group",
+      "id": "b_news_flash",
+      "heading": "快讯",
+      "category": "flash",
+      "source_refs": [
+        "news.flash"
+      ],
+      "total": 10,
+      "items": [
+        {
+          "id": "n_5c3f5e1836",
+          "title": "告别浓硝酸 我国服装纺织原料生产迎来新工艺",
+          "source": "财联社",
+          "time": "13:03",
+          "note": null,
+          "tags": [],
+          "url": null,
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_8bc63af576",
+          "title": "日本计划大幅提高海上安保相关预算",
+          "source": "财联社",
+          "time": "13:09",
+          "note": null,
+          "tags": [],
+          "url": null,
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_eba59f5cf1",
+          "title": "河南：构建多场景人工智能气象预报模型",
+          "source": "财联社",
+          "time": "13:20",
+          "note": null,
+          "tags": [],
+          "url": null,
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_d75eb34dd0",
+          "title": "2026电影贺岁档票房已超15亿元",
+          "source": "财联社",
+          "time": "13:27",
+          "note": null,
+          "tags": [],
+          "url": null,
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_e8637143c2",
+          "title": "广东：开展产业技术攻关 最高给予5000万元财政支持",
+          "source": "财联社",
+          "time": "13:44",
+          "note": null,
+          "tags": [],
+          "url": null,
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_11e52be693",
+          "title": "安联首席警示：AI热潮明年或突然停滞",
+          "source": "财联社",
+          "time": "13:45",
+          "note": null,
+          "tags": [],
+          "url": null,
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_2d000a9717",
+          "title": "广东：重点培育各地市2至3个主导产业及重点产业链",
+          "source": "财联社",
+          "time": "13:45",
+          "note": null,
+          "tags": [],
+          "url": null,
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_f5713bb4a3",
+          "title": "俄称罗斯托夫州遭无人机袭击 已致1死6伤",
+          "source": "财联社",
+          "time": "13:48",
+          "note": null,
+          "tags": [],
+          "url": null,
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_c496194b93",
+          "title": "我国今年实施城市更新项目近4.8万个",
+          "source": "财联社",
+          "time": "13:50",
+          "note": null,
+          "tags": [],
+          "url": null,
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_ae88053df1",
+          "title": "机构：原厂扩大供应、加速产品迭代 三星明年有望重返HBM营收第一",
+          "source": "财联社",
+          "time": "13:54",
+          "note": null,
+          "tags": [
+            "半导体"
+          ],
+          "url": null,
+          "badge": "★关注",
+          "tier": "normal"
+        }
+      ]
+    },
+    {
+      "type": "markets",
+      "id": "b_markets_us",
+      "heading": "美股与美债汇率",
+      "region": "us",
+      "source_refs": [
+        "us"
+      ],
+      "items": [
+        {
+          "name": "标普500",
+          "display_value": "7378.44",
+          "display_chg": "+0.82%",
+          "tone": "up"
+        },
+        {
+          "name": "纳斯达克",
+          "display_value": "25028.96",
+          "display_chg": "+1.14%",
+          "tone": "up"
+        },
+        {
+          "name": "道琼斯",
+          "display_value": "50106.46",
+          "display_chg": "+0.65%",
+          "tone": "up"
+        }
+      ]
+    },
+    {
+      "type": "archive_nav",
+      "id": "b_archive_nav",
+      "heading": null,
+      "source_refs": [
+        "archive"
+      ],
+      "prev": null,
+      "next": null,
+      "archive_url": "archive/index.html"
+    }
+  ]
+}

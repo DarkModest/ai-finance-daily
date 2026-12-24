@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://darkmodest.github.io/ai-finance-daily/schemas/report.schema.json",
+  "title": "AI Finance Daily Report Layer",
+  "type": "object",
+  "required": ["schema_version", "meta", "blocks"],
+  "additionalProperties": true,
+  "properties": {
+    "schema_version": { "type": "string", "pattern": "^1\\." },
+    "meta": {
+      "type": "object",
+      "required": [
+        "issue_id", "issue_date", "weekday", "edition", "slot",
+        "data_ref", "data_hash", "title", "dek", "published_at",
+        "sections_present", "disclaimer"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "issue_id": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}\\.(morning|evening|single)$" },
+        "issue_date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "weekday": { "type": "string" },
+        "edition": { "type": "string", "enum": ["morning", "evening", "single"] },
+        "slot": { "type": "string", "enum": ["08:15", "17:30", "18:00"] },
+        "data_ref": { "type": "string" },
+        "data_hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 22 },
+        "dek": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "published_at": { "type": "string" },
+        "sections_present": { "type": "array", "items": { "type": "string" } },
+        "label": { "type": ["string", "null"] },
+        "disclaimer": { "type": "string", "minLength": 10 }
+      }
+    },
+    "blocks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["type", "id", "source_refs"],
+        "additionalProperties": true,
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["overview", "watchlist", "mainlines", "markets", "mapping", "news_group", "archive_nav", "note"]
+          },
+          "id": { "type": "string", "minLength": 1 },
+          "heading": { "type": ["string", "null"] },
+          "kicker": { "type": ["string", "null"] },
+          "source_refs": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

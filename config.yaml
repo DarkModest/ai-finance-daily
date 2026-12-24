@@ -1,0 +1,71 @@
+version: 1
+
+site:
+  name: "AI 财经日报"
+  repo: "DarkModest/ai-finance-daily"        # 后续阶段才创建，本阶段不建仓
+  base_url: "https://darkmodest.github.io/ai-finance-daily/"
+  timezone: "Asia/Shanghai"
+  locale: "zh-CN"
+
+watchlist:                                    # 「我的关注」置顶专区 + 正文 ★关注 角标来源
+  sectors: ["半导体", "光伏", "创新药", "券商"]
+  keywords: ["设备", "存储", "光模块", "CPO", "组件", "集采", "并购", "两融"]
+  alias:                                      # 板块 -> 匹配别名（命中即打角标，渲染层加，不改文案）
+    半导体: ["芯片", "IC", "晶圆", "封测", "设备", "材料", "存储", "半导体设备"]
+    光伏: ["组件", "硅料", "逆变器", "电池片", "光伏设备"]
+    创新药: ["生物医药", "临床", "BD", "License-out", "集采", "化学制药", "生物制品"]
+    券商: ["证券", "两融", "经纪", "投行"]
+
+mainlines:                                    # 动态主线白名单 + 置顶权重（LLM 只能在集合内命名主线）
+  allow: ["AI算力(CPO/光模块)", "半导体设备", "存储", "创新药", "券商", "光伏", "军工", "有色", "机器人"]
+  pin_top: ["半导体设备", "AI算力(CPO/光模块)"]
+
+schedule:                                     # 三档调度（Asia/Shanghai），实际档期以交易日历判定
+  morning: {edition: "早刊", at: "08:15", cron: "15 8 * * 1-5"}
+  evening: {edition: "晚刊", at: "17:30", cron: "30 17 * * 1-5"}
+  weekend: {edition: "周末单刊", at: "18:00", cron: "0 18 * * 6,0"}
+  catch_up: true                              # 错过档期后启动，60 分钟内补跑一次
+  early_wait_sec: 120                         # 提前唤醒 <=120s 原地等待
+  late_grace_min: 15                          # 标准窗口容忍 15 分钟
+  catch_up_max_min: 60                        # 补跑上限 60 分钟
+  max_retries: 3
+  retry_backoff_sec: [30, 120, 300]
+
+sources:
+  a_share:
+    primary: ["akshare", "efinance"]
+    fallback: ["easyquotation"]
+    timeout_sec: 20
+    http_timeout_sec: 6
+    retries: 2
+  cls:                                        # 财联社（防爬）
+    enabled: true
+    timeout_sec: 15
+    retries: 1
+    on_block: "degrade"                       # degrade=降级为 0 条并记 data_status；raise=中止
+  overseas:
+    provider: "yfinance"
+    markets: ["US", "JP", "KR"]
+    symbols:
+      US: ["^GSPC", "^IXIC", "^DJI", "^SOX", "^VIX", "^TNX", "DX-Y.NYB"]
+      JP: ["^N225", "JPY=X"]
+      KR: ["^KS11", "KRW=X"]
+    timeout_sec: 25
+    http_timeout_sec: 8
+    retries: 1
+
+archive:
+  retention_days: 365
+  min_keep_issues: 8
+  prune_on_build: true
+
+notify:
+  bot: "fin-daily"
+  home_chat: true
+  card_lines: [5, 8]                          # 推送卡行数上下限（发送前数 \n 门禁）
+  on_failure: "alert"
+
+render:
+  theme_default: "auto"                       # auto|light|dark
+  generate_search_index: true
+  minify: false

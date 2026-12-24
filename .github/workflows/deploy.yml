@@ -1,0 +1,52 @@
+# GitHub Pages 静态托管工作流（仅托管 public/，无 schedule、无 Python、无 pip、无抓数、无 secrets）。
+# 注意：以下 Action 当前以主版本号占位；M3 经 owner 批准首次部署前，请逐一核验并固定为完整 40 位 commit SHA。
+name: deploy-pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "public/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout static artifact
+        # TODO(M3): 固定为完整 commit SHA
+        uses: actions/checkout@v4
+
+      - name: Check artifact shape
+        run: |
+          test -f public/index.html
+          test -f public/.nojekyll
+          test -z "$(find public -type l -print -quit)"
+
+      - name: Configure Pages
+        # TODO(M3): 固定为完整 commit SHA
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        # TODO(M3): 固定为完整 commit SHA
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        # TODO(M3): 固定为完整 commit SHA
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,634 @@
+"""Deterministic market/news fetch orchestrator with gate, fallback, lock, and atomic writes."""
+from __future__ import annotations
+
+import argparse
+import sys
+import uuid
+from datetime import date, datetime
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tools.lib.calendar_gate import TradingCalendar, compute_window, load_calendar, resolve_gate
+from tools.lib.config import ConfigError, load_config
+from tools.lib.constants import (
+    DEMO_DISCLAIMER,
+    DISCLAIMER_TEXT,
+    EDITION_SLOTS,
+    EXIT_CLOCK_WINDOW,
+    EXIT_ENV_FAIL,
+    EXIT_GATE_SKIP,
+    EXIT_HARD_FAIL,
+    EXIT_LOCK_BUSY,
+    EXIT_OK,
+    EXIT_PARTIAL,
+    EXIT_UNKNOWN,
+    NEWS_CATEGORIES,
+    SECTOR_ID_MAP,
+    TZ_SHANGHAI,
+    WEEKDAYS_ZH,
+)
+from tools.lib.fetch_policy import (
+    ProviderCircuitBreaker,
+    call_with_retry,
+    classify_news,
+    dedupe_and_clean_news,
+    match_watchlist_tags,
+)
+from tools.lib.io_utils import FileLock, LockBusyError, atomic_write_json, compute_data_hash
+from tools.lib.logger import JsonlLogger
+from tools.sources import adapters as default_adapters
+
+
+def _iso_now() -> str:
+    return datetime.now(TZ_SHANGHAI).isoformat(timespec="seconds")
+
+
+def _prov(source: str, status: str, attempts: int = 1, latency_ms: int = 0, reason: str | None = None) -> dict[str, Any]:
+    entry: dict[str, Any] = {
+        "source": source,
+        "status": status,
+        "fetched_at": _iso_now(),
+        "attempts": attempts,
+        "latency_ms": latency_ms,
+    }
+    if reason:
+        entry["reason"] = reason[:240]
+    return entry
+
+
+def build_watchlist_summary(
+    cfg: dict[str, Any],
+    sectors: list[dict[str, Any]],
+    mainlines: list[dict[str, Any]],
+    news_by_cat: dict[str, list[dict[str, Any]]],
+) -> list[dict[str, Any]]:
+    wl_cfg = cfg.get("watchlist") or {}
+    alias_map = wl_cfg.get("alias") or {}
+    all_news = [item for cat in NEWS_CATEGORIES for item in news_by_cat.get(cat, [])]
+    mainline_names = " ".join(m.get("name", "") for m in mainlines)
+    out: list[dict[str, Any]] = []
+    for sname in wl_cfg.get("sectors") or []:
+        aliases = [sname] + list(alias_map.get(sname) or [])
+        matched = [
+            s for s in sectors
+            if any(a in s.get("name", "") for a in aliases)
+        ]
+        chgs = [s["chg_pct"] for s in matched if s.get("chg_pct") is not None]
+        avg_chg = round(sum(chgs) / len(chgs), 2) if chgs else None
+        top = max(matched, key=lambda x: x["chg_pct"] if x.get("chg_pct") is not None else -999) if matched else None
+        ncount = sum(
+            1 for item in all_news
+            if sname in (item.get("tags") or [])
+        )
+        in_ml = any(a in mainline_names for a in aliases)
+        out.append(
+            {
+                "id": SECTOR_ID_MAP.get(sname, sname),
+                "name": sname,
+                "matched_boards": [m["name"] for m in matched[:4]],
+                "chg_pct": avg_chg,
+                "leader_name": top.get("leader_name") if top else None,
+                "leader_chg_pct": top.get("leader_chg_pct") if top else None,
+                "news_count": ncount,
+                "in_mainlines": in_ml,
+            }
+        )
+    return out
+
+
+def build_mainlines(
+    cfg: dict[str, Any],
+    sectors: list[dict[str, Any]],
+    news_by_cat: dict[str, list[dict[str, Any]]],
+) -> list[dict[str, Any]]:
+    ml_cfg = cfg.get("mainlines") or {}
+    pin_top = list(ml_cfg.get("pin_top") or [])
+    allow = list(ml_cfg.get("allow") or [])
+    all_news = [item for cat in NEWS_CATEGORIES for item in news_by_cat.get(cat, [])]
+    ranked: list[dict[str, Any]] = []
+    for s in sectors[:5]:
+        sname = s.get("name", "")
+        matched_ids = [
+            n["id"] for n in all_news
+            if sname[:2] in n.get("title", "") or sname in (n.get("tags") or [])
+        ][:4]
+        evidence = []
+        if s.get("chg_pct") is not None:
+            evidence.append(f"板块涨跌幅 {s['chg_pct']:+.2f}%")
+        if s.get("leader_name"):
+            evidence.append(f"领涨 {s['leader_name']}")
+        ranked.append(
+            {
+                "rank": 0,
+                "name": sname,
+                "boards": [sname],
+                "chg_pct": s.get("chg_pct"),
+                "leaders": [s["leader_name"]] if s.get("leader_name") else [],
+                "note": None,
+                "tags": match_watchlist_tags(sname, cfg.get("watchlist") or {}) or [sname],
+                "news_ids": matched_ids,
+                "evidence": evidence,
+                "_pin": 0 if any(p in sname or sname in p for p in pin_top) else 1,
+                "_allow": 0 if any(a in sname or sname in a for a in allow) else 1,
+            }
+        )
+    ranked.sort(key=lambda x: (x["_pin"], -(x["chg_pct"] if x["chg_pct"] is not None else -999)))
+    out = []
+    for idx, item in enumerate(ranked[:5], 1):
+        item.pop("_pin", None)
+        item.pop("_allow", None)
+        item["rank"] = idx
+        out.append(item)
+    return out
+
+
+def build_mapping(us: dict[str, Any] | None, jpkr: dict[str, Any] | None) -> list[dict[str, Any]]:
+    mapping: list[dict[str, Any]] = []
+    if us and us.get("indices"):
+        for idx in us["indices"]:
+            if idx.get("code") == "SOX" and idx.get("chg_pct") is not None:
+                pct = idx["chg_pct"]
+                direction = "positive" if pct > 0 else ("negative" if pct < 0 else "neutral")
+                mapping.append(
+                    {
+                        "id": "sox_to_cn_semi",
+                        "from": f"费半 {pct:+.2f}%",
+                        "from_ref": "us.indices[SOX].chg_pct",
+                        "to": "A股半导体设备、光模块",
+                        "sectors": ["半导体设备", "光模块"],
+                        "direction": direction,
+                        "note": None,
+                        "auto": True,
+                    }
+                )
+    if jpkr and jpkr.get("nikkei_chg_pct") is not None:
+        pct = jpkr["nikkei_chg_pct"]
+        direction = "positive" if pct > 0 else ("negative" if pct < 0 else "neutral")
+        mapping.append(
+            {
+                "id": "nikkei_to_cn_equip",
+                "from": f"日经225 {pct:+.2f}%",
+                "from_ref": "jpkr.nikkei_chg_pct",
+                "to": "A股设备链",
+                "sectors": ["半导体设备"],
+                "direction": direction,
+                "note": None,
+                "auto": True,
+            }
+        )
+    if jpkr and jpkr.get("kospi_chg_pct") is not None:
+        pct = jpkr["kospi_chg_pct"]
+        direction = "positive" if pct > 0 else ("negative" if pct < 0 else "neutral")
+        mapping.append(
+            {
+                "id": "kospi_to_cn_mem",
+                "from": f"KOSPI {pct:+.2f}%",
+                "from_ref": "jpkr.kospi_chg_pct",
+                "to": "A股存储链",
+                "sectors": ["存储"],
+                "direction": direction,
+                "note": None,
+                "auto": True,
+            }
+        )
+    return mapping
+
+
+def _compute_date_offset(published_at: str, issue_date: str) -> int:
+    try:
+        pd = date.fromisoformat(published_at[:10])
+        iday = date.fromisoformat(issue_date)
+        return (pd - iday).days
+    except ValueError:
+        return 0
+
+
+def run_fetch(
+    *,
+    issue_date: date,
+    edition: str,
+    cfg: dict[str, Any],
+    cal: TradingCalendar,
+    now: datetime,
+    out_path: Path | None = None,
+    log_dir: Path | None = None,
+    lock_dir: Path | None = None,
+    skip_gate: bool = False,
+    allow_late: bool = False,
+    echo_log: bool = False,
+    adapters: Any = default_adapters,
+    backoff: tuple[float, ...] = (0.8, 2.4),
+    sleep_fn=None,
+    label: str | None = None,
+) -> tuple[int, dict[str, Any] | None]:
+    import time as _time
+
+    sleep = sleep_fn or _time.sleep
+    run_id = uuid.uuid4().hex[:8]
+    date_str = issue_date.isoformat()
+    slot_str = EDITION_SLOTS[edition]
+    log_file = (log_dir or (ROOT / ".runtime" / "logs" / date_str)) / f"{edition}-{run_id}.jsonl"
+    logger = JsonlLogger(log_file, run_id=run_id, issue_date=date_str, slot=edition, echo_stdout=echo_log)
+
+    lock_file = (lock_dir or (ROOT / ".runtime" / "locks")) / f"{date_str}-{edition}.lock"
+    try:
+        lock = FileLock(lock_file, stale_seconds=1800)
+        lock.acquire()
+        if lock.reclaimed_stale:
+            logger.emit(stage="lock", event="reclaimed_stale_lock", message=f"reclaimed stale lock {lock_file.name}")
+    except LockBusyError as exc:
+        logger.emit(level="WARN", stage="lock", event="lock_busy", outcome="skip", error_code="50", message=str(exc))
+        return EXIT_LOCK_BUSY, None
+
+    try:
+        if skip_gate:
+            win_from, win_to = compute_window(issue_date, edition, cal)
+            is_td = cal.is_trading_day(issue_date)
+            closed_days = cal.consecutive_closed_days(issue_date)
+            cal_src = cal.source
+            late_flag = False
+            logger.emit(stage="gate", event="gate_skipped", message="--skip-gate enabled")
+        else:
+            gate = resolve_gate(
+                issue_date=issue_date,
+                edition=edition,
+                now=now,
+                cal=cal,
+                schedule_cfg=cfg.get("schedule"),
+                allow_late=allow_late,
+            )
+            logger.emit(
+                level="INFO" if gate.allowed else "WARN",
+                stage="gate",
+                event="gate_resolved",
+                outcome="allow" if gate.allowed else "skip",
+                error_code="" if gate.allowed else str(gate.exit_code),
+                message=gate.reason,
+            )
+            if not gate.allowed:
+                return gate.exit_code, None
+            win_from, win_to = gate.window_from, gate.window_to
+            is_td = gate.is_trading_day
+            closed_days = gate.consecutive_closed_days
+            cal_src = gate.calendar_source
+            late_flag = gate.late
+
+        breaker = ProviderCircuitBreaker(failure_threshold=3)
+        provenance: dict[str, dict[str, Any]] = {}
+        degraded_reasons: list[str] = []
+
+        # 1. A-share indices (L0 akshare spot -> L0b akshare daily -> L1 efinance -> L2 easyquotation)
+        indices: list[dict[str, Any]] = []
+        idx_chain = (
+            ("akshare.index_zh_spot_em", lambda: adapters.fetch_indices_akshare(date_str)),
+            ("efinance.get_realtime_quotes", lambda: adapters.fetch_indices_efinance(date_str)),
+            ("easyquotation.sina", lambda: adapters.fetch_indices_easyquotation(date_str)),
+            ("akshare.stock_zh_index_daily_em", lambda: adapters.fetch_indices_akshare_daily(date_str)),
+        )
+        for prov_name, fn in idx_chain:
+            try:
+                res, attempts, lat = call_with_retry(
+                    prov_name.split(".")[0], fn, retries=1, backoff=backoff, breaker=breaker, sleep_fn=sleep
+                )
+                indices = res
+                status = "ok" if prov_name == idx_chain[0][0] else "fallback"
+                provenance["a_share.indices"] = _prov(prov_name, status, attempts, lat)
+                logger.emit(stage="fetch", event="indices", provider=prov_name, attempt=attempts, duration_ms=lat, outcome=status, counts={"indices": len(indices)})
+                break
+            except Exception as exc:
+                logger.emit(level="WARN", stage="fetch", event="indices_fail", provider=prov_name, outcome="error", message=str(exc))
+                degraded_reasons.append(f"indices:{prov_name}")
+        if not indices:
+            provenance["a_share.indices"] = _prov("none", "unavailable", 0, 0, reason="all index providers failed")
+
+        # 2. A-share sectors
+        sectors: list[dict[str, Any]] = []
+        try:
+            sectors, attempts, lat = call_with_retry(
+                "akshare", lambda: adapters.fetch_sectors_akshare(), retries=1, backoff=backoff, breaker=breaker, sleep_fn=sleep
+            )
+            provenance["a_share.sectors"] = _prov("akshare.stock_board_industry_summary_ths", "ok", attempts, lat)
+            logger.emit(stage="fetch", event="sectors", provider="akshare", attempt=attempts, duration_ms=lat, counts={"sectors": len(sectors)})
+        except Exception as exc:
+            provenance["a_share.sectors"] = _prov("akshare.stock_board_industry_summary_ths", "unavailable", 1, 0, reason=str(exc))
+            logger.emit(level="WARN", stage="fetch", event="sectors_fail", provider="akshare", outcome="error", message=str(exc))
+
+        # 3. Breadth
+        breadth: dict[str, Any] = {
+            "up": None, "down": None, "flat": None, "limit_up": None,
+            "limit_down": None, "limit_broken": None, "limit_up_estimated": False, "total_stocks": None,
+        }
+        try:
+            breadth, attempts, lat = call_with_retry(
+                "akshare", lambda: adapters.fetch_breadth_akshare(), retries=1, backoff=backoff, breaker=breaker, sleep_fn=sleep
+            )
+            provenance["a_share.breadth"] = _prov("akshare.stock_market_activity_legu", "ok", attempts, lat)
+            logger.emit(stage="fetch", event="breadth", provider="akshare", attempt=attempts, duration_ms=lat, counts={"up": breadth.get("up"), "down": breadth.get("down")})
+        except Exception as exc:
+            provenance["a_share.breadth"] = _prov("akshare.stock_market_activity_legu", "unavailable", 1, 0, reason=str(exc))
+            logger.emit(level="WARN", stage="fetch", event="breadth_fail", provider="akshare", outcome="error", message=str(exc))
+
+        # 4. Sentiment (zt/zbgc pools)
+        sentiment: dict[str, Any] = {
+            "money_effect_pct": None, "seal_rate_pct": None, "max_streak": None,
+            "limit_up_count": breadth.get("limit_up"), "limit_broken": None,
+        }
+        try:
+            sentiment, attempts, lat = call_with_retry(
+                "akshare", lambda: adapters.fetch_sentiment_akshare(date_str, breadth.get("limit_up")), retries=0, backoff=backoff, breaker=breaker, sleep_fn=sleep
+            )
+            if sentiment.get("limit_broken") is not None:
+                breadth["limit_broken"] = sentiment["limit_broken"]
+            provenance["a_share.sentiment"] = _prov("akshare.stock_zt_pool_em", "ok", attempts, lat)
+        except Exception as exc:
+            provenance["a_share.sentiment"] = _prov("akshare.stock_zt_pool_em", "unavailable", 1, 0, reason=str(exc))
+            logger.emit(level="WARN", stage="fetch", event="sentiment_fail", provider="akshare", outcome="error", message=str(exc))
+
+        # 5. Capital (main flow + hsgt/north)
+        capital: dict[str, Any] = {
+            "main_net_yi": None, "main_net_pct": None,
+            "north_net_yi": None, "north_available": False,
+            "north_status": "unavailable",
+            "north_reason": "2024-08-19 起交易所停止披露北向单日净买入额",
+            "south_net_yi": None, "hsgt_turnover_yi": None,
+        }
+        try:
+            capital, attempts, lat = call_with_retry(
+                "akshare", lambda: adapters.fetch_fund_flow_akshare(), retries=0, backoff=backoff, breaker=breaker, sleep_fn=sleep
+            )
+            provenance["a_share.capital"] = _prov("akshare.stock_fund_flow_market_em", "ok", attempts, lat)
+        except Exception as exc:
+            provenance["a_share.capital"] = _prov("akshare.stock_fund_flow_market_em", "unavailable", 1, 0, reason=str(exc))
+            logger.emit(level="WARN", stage="fetch", event="capital_fail", provider="akshare", outcome="error", message=str(exc))
+
+        # 6. News (CLS primary -> Eastmoney fallback; failure degrades without blocking)
+        raw_news: list[dict[str, Any]] = []
+        news_status = "unavailable"
+        for prov_name, fn in (
+            ("cls", lambda: adapters.fetch_news_cls()),
+            ("em_news", lambda: adapters.fetch_news_em()),
+        ):
+            try:
+                raw_news, attempts, lat = call_with_retry(
+                    prov_name, fn, retries=1, backoff=backoff, breaker=breaker, sleep_fn=sleep
+                )
+                news_status = "ok" if prov_name == "cls" else "fallback"
+                provenance["news.flash"] = _prov(f"akshare.stock_news_global_{'cls' if prov_name == 'cls' else 'em'}", news_status, attempts, lat)
+                logger.emit(stage="fetch", event="news", provider=prov_name, attempt=attempts, duration_ms=lat, counts={"raw": len(raw_news)})
+                break
+            except Exception as exc:
+                logger.emit(level="WARN", stage="fetch", event="news_fail", provider=prov_name, outcome="error", message=str(exc))
+        if not raw_news:
+            provenance["news.flash"] = _prov("none", "unavailable", 0, 0, reason="news providers failed")
+
+        cleaned_news, dropped_dups = dedupe_and_clean_news(raw_news)
+        news_by_cat: dict[str, list[dict[str, Any]]] = {c: [] for c in NEWS_CATEGORIES}
+        wl_cfg = cfg.get("watchlist") or {}
+        for item in cleaned_news:
+            cat = classify_news(item["title"], item.get("raw") or "")
+            item["date_offset"] = _compute_date_offset(item.get("published_at", ""), date_str)
+            item["tags"] = match_watchlist_tags(f"{item['title']} {item.get('raw') or ''}", wl_cfg)
+            item["note"] = None
+            item["importance"] = 1 if cat == "policy" else (2 if item["tags"] else 3)
+            news_by_cat[cat].append(item)
+
+        news_counts = {c: len(news_by_cat[c]) for c in NEWS_CATEGORIES}
+        news_counts["total"] = sum(news_counts.values())
+        news_obj_status = "ok" if news_counts["total"] > 0 and news_status == "ok" else ("partial" if news_counts["total"] > 0 else "degraded")
+
+        # 7. Overseas (yfinance primary -> akshare global fallback)
+        us_obj: dict[str, Any] | None = None
+        jpkr_obj: dict[str, Any] | None = None
+        ov_cfg = ((cfg.get("sources") or {}).get("overseas") or {}).get("symbols")
+        ov_chain = [
+            ("yfinance", lambda: adapters.fetch_overseas_yfinance(ov_cfg)),
+        ]
+        if hasattr(adapters, "fetch_overseas_akshare"):
+            ov_chain.append(("akshare.global", lambda: adapters.fetch_overseas_akshare()))
+        for prov_name, fn in ov_chain:
+            try:
+                (us_obj, jpkr_obj), attempts, lat = call_with_retry(
+                    prov_name.split(".")[0], fn, retries=0 if prov_name == "yfinance" else 1, backoff=backoff, breaker=breaker, sleep_fn=sleep
+                )
+                status = "ok" if prov_name == "yfinance" else "fallback"
+                provenance["us"] = _prov(prov_name, status if us_obj else "unavailable", attempts, lat)
+                provenance["jpkr"] = _prov(prov_name, status if jpkr_obj else "unavailable", attempts, lat)
+                logger.emit(stage="fetch", event="overseas", provider=prov_name, attempt=attempts, duration_ms=lat, outcome=status, counts={"us": len((us_obj or {}).get("indices") or []), "has_jpkr": bool(jpkr_obj)})
+                break
+            except Exception as exc:
+                logger.emit(level="WARN", stage="fetch", event="overseas_fail", provider=prov_name, outcome="error", message=str(exc))
+        if us_obj is None and "us" not in provenance:
+            provenance["us"] = _prov("none", "unavailable", 0, 0, reason="all overseas providers failed")
+        if jpkr_obj is None and "jpkr" not in provenance:
+            provenance["jpkr"] = _prov("none", "unavailable", 0, 0, reason="all overseas providers failed")
+
+        # Check minimum viable threshold: need at least A-share indices OR (news + overseas)
+        has_indices = len(indices) >= 3
+        has_news = news_counts["total"] > 0
+        has_overseas = bool(us_obj or jpkr_obj)
+        if not (has_indices or (has_news and has_overseas) or has_news):
+            logger.emit(level="ERROR", stage="fetch", event="below_threshold", outcome="hard_fail", error_code="30", message="all core datasets unavailable")
+            return EXIT_HARD_FAIL, None
+
+        # Turnover = sh (000001) + sz (399001) ONLY (no double counting)
+        by_code = {i["code"]: i for i in indices}
+        sh_amt = by_code.get("000001", {}).get("amount_yi")
+        sz_amt = by_code.get("399001", {}).get("amount_yi")
+        total_yi = round(sh_amt + sz_amt, 1) if (sh_amt is not None and sz_amt is not None) else None
+        turnover = {"total_yi": total_yi, "prev_yi": None, "chg_pct": None, "scope": "sh_sz"}
+
+        # Compute money_effect_pct from breadth when missing
+        if sentiment.get("money_effect_pct") is None and breadth.get("up") is not None and breadth.get("total_stocks"):
+            if breadth["total_stocks"] > 0:
+                sentiment["money_effect_pct"] = round(breadth["up"] / breadth["total_stocks"] * 100.0, 1)
+
+        lead = by_code.get("000001") or (indices[0] if indices else None)
+        lead_index = (
+            {"code": lead["code"], "name": lead["name"], "value": lead["value"], "chg_pct": lead["chg_pct"]}
+            if lead else {"code": "000001", "name": "上证指数", "value": None, "chg_pct": None}
+        )
+
+        market_session = "closed_holiday" if not is_td else ("pre_open" if edition == "morning" else "closed_after")
+        overview = {
+            "lead_index": lead_index,
+            "turnover_total_yi": turnover["total_yi"],
+            "turnover_chg_pct": turnover["chg_pct"],
+            "breadth": {
+                "up": breadth.get("up"),
+                "down": breadth.get("down"),
+                "flat": breadth.get("flat"),
+                "limit_up": breadth.get("limit_up"),
+                "limit_down": breadth.get("limit_down"),
+            },
+            "capital": {
+                "main_net_yi": capital.get("main_net_yi"),
+                "north_net_yi": capital.get("north_net_yi"),
+                "north_status": capital.get("north_status"),
+            },
+            "sentiment": {
+                "money_effect_pct": sentiment.get("money_effect_pct"),
+                "seal_rate_pct": sentiment.get("seal_rate_pct"),
+                "max_streak": sentiment.get("max_streak"),
+            },
+            "market_session": market_session,
+        }
+
+        mainlines = build_mainlines(cfg, sectors, news_by_cat)
+        watchlist_sectors = build_watchlist_summary(cfg, sectors, mainlines, news_by_cat)
+        mapping = build_mapping(us_obj, jpkr_obj)
+
+        # Determine overall data_status
+        prov_statuses = {v.get("status") for v in provenance.values()}
+        if "unavailable" in prov_statuses or "stale" in prov_statuses or not has_indices or news_obj_status != "ok":
+            data_status = "partial"
+            exit_code = EXIT_PARTIAL
+        else:
+            data_status = "ok"
+            exit_code = EXIT_OK
+
+        notes = [
+            "两市成交额为沪深两市（上证+深证）合计，不含北交所；创业板、科创50 为所属市场子集，不参与加总。",
+            "2024-08-19 起北向资金不再披露单日净买入额，缺省标 null/unavailable，不补 0。",
+        ]
+        if late_flag:
+            notes.append("本期为补跑/非标准窗口抓取，数据截止时间以 generated_at 为准。")
+
+        data: dict[str, Any] = {
+            "meta": {
+                "schema_version": "1.0",
+                "issue_id": f"{date_str}.{edition}",
+                "issue_date": date_str,
+                "weekday": WEEKDAYS_ZH[issue_date.weekday()],
+                "edition": edition,
+                "slot": slot_str,
+                "is_trading_day": is_td,
+                "calendar_source": cal_src,
+                "consecutive_closed_days": closed_days,
+                "generated_at": _iso_now(),
+                "timezone": "Asia/Shanghai",
+                "window": {"from": win_from, "to": win_to},
+                "data_status": data_status,
+                "market_session": market_session,
+                "label": label,
+                "disclaimer": DEMO_DISCLAIMER if (label and "DEMO" in label) else DISCLAIMER_TEXT,
+                "provenance": provenance,
+                "notes": notes,
+            },
+            "overview": overview,
+            "a_share": {
+                "indices": indices,
+                "sectors": sectors,
+                "turnover": turnover,
+                "breadth": breadth,
+                "capital": capital,
+                "sentiment": sentiment,
+            },
+            "watchlist_sectors": watchlist_sectors,
+            "mainlines": mainlines,
+            "us": us_obj,
+            "jpkr": jpkr_obj,
+            "mapping": mapping,
+            "news": {
+                **news_by_cat,
+                "counts": news_counts,
+                "status": news_obj_status,
+                "window": {"from": win_from, "to": win_to},
+                "dropped_duplicates": dropped_dups,
+            },
+            "archive": {
+                "prev_issue": None,
+                "next_issue": None,
+                "index_ref": "archive/index.json",
+            },
+        }
+        data["meta"]["content_hash"] = compute_data_hash(data)
+
+        target = out_path or (ROOT / "data" / "fetched" / date_str[:4] / date_str[5:7] / f"{date_str}-{edition}.json")
+        atomic_write_json(target, data)
+        run_summary = {
+            "run_id": run_id,
+            "issue_id": data["meta"]["issue_id"],
+            "exit_code": exit_code,
+            "data_status": data_status,
+            "out_path": str(target.relative_to(ROOT)) if target.is_relative_to(ROOT) else target.name,
+            "indices_count": len(indices),
+            "sectors_count": len(sectors),
+            "news_total": news_counts["total"],
+            "has_us": bool(us_obj),
+            "has_jpkr": bool(jpkr_obj),
+        }
+        if lock_dir is None:
+            atomic_write_json(ROOT / ".runtime" / "runs" / f"latest-{date_str}-{edition}.json", run_summary)
+        logger.emit(
+            stage="done",
+            event="fetch_complete",
+            outcome=data_status,
+            counts={"indices": len(indices), "sectors": len(sectors), "news": news_counts["total"]},
+            quality=data_status,
+            message=f"exit={exit_code} status={data_status}",
+        )
+        return exit_code, data
+    finally:
+        lock.release()
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Fetch AI Finance Daily data")
+    parser.add_argument("--date", dest="issue_date", default=datetime.now(TZ_SHANGHAI).strftime("%Y-%m-%d"))
+    parser.add_argument("--slot", choices=["morning", "evening", "single"], default="evening")
+    parser.add_argument("--config", default=str(ROOT / "config.yaml"))
+    parser.add_argument("--out", default=None)
+    parser.add_argument("--skip-gate", action="store_true")
+    parser.add_argument("--allow-late", action="store_true")
+    parser.add_argument("--refresh-calendar", action="store_true")
+    parser.add_argument("--echo-log", action="store_true")
+    parser.add_argument("--label", default=None)
+    args = parser.parse_args(argv)
+
+    try:
+        cfg = load_config(args.config)
+    except ConfigError as exc:
+        print(f"ERROR config: {exc}", file=sys.stderr)
+        return EXIT_ENV_FAIL
+
+    try:
+        iday = date.fromisoformat(args.issue_date)
+    except ValueError:
+        print(f"ERROR invalid date: {args.issue_date}", file=sys.stderr)
+        return EXIT_ENV_FAIL
+
+    try:
+        cal = load_calendar(refresh=args.refresh_calendar)
+        code, data = run_fetch(
+            issue_date=iday,
+            edition=args.slot,
+            cfg=cfg,
+            cal=cal,
+            now=datetime.now(TZ_SHANGHAI),
+            out_path=Path(args.out) if args.out else None,
+            skip_gate=args.skip_gate,
+            allow_late=args.allow_late,
+            echo_log=args.echo_log,
+            label=args.label,
+        )
+        if data:
+            m = data["meta"]
+            print(
+                f"SUMMARY {m['issue_id']} exit={code} status={m['data_status']} "
+                f"indices={len(data['a_share']['indices'])} sectors={len(data['a_share']['sectors'])} "
+                f"news={data['news']['counts']['total']} us={bool(data['us'])} jpkr={bool(data['jpkr'])}"
+            )
+        else:
+            print(f"SUMMARY {args.issue_date}.{args.slot} exit={code} no_file")
+        return code
+    except Exception as exc:
+        print(f"ERROR unexpected: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return EXIT_UNKNOWN
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

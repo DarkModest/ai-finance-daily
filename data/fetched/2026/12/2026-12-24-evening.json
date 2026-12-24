@@ -1,0 +1,872 @@
+{
+  "meta": {
+    "schema_version": "1.0",
+    "issue_id": "2026-12-24.evening",
+    "issue_date": "2026-12-24",
+    "weekday": "周四",
+    "edition": "evening",
+    "slot": "17:30",
+    "is_trading_day": true,
+    "calendar_source": "akshare",
+    "consecutive_closed_days": 0,
+    "generated_at": "2026-12-24T13:54:57+08:00",
+    "timezone": "Asia/Shanghai",
+    "window": {
+      "from": "2026-12-24T08:15:00+08:00",
+      "to": "2026-12-24T17:30:00+08:00"
+    },
+    "data_status": "partial",
+    "market_session": "closed_after",
+    "label": "本地冒烟测试抓取",
+    "disclaimer": "本刊内容由程序自动抓取公开信息并整理，仅供研究参考，不构成投资建议。市场有风险，投资需谨慎；任何依据本刊内容作出的决策，其风险由决策者自行承担。所有数据以交易所及官方发布为准；如与官方数据不一致，以官方为准。",
+    "provenance": {
+      "a_share.indices": {
+        "source": "easyquotation.sina",
+        "status": "fallback",
+        "fetched_at": "2026-12-24T13:54:48+08:00",
+        "attempts": 1,
+        "latency_ms": 61
+      },
+      "a_share.sectors": {
+        "source": "akshare.stock_board_industry_name_em",
+        "status": "ok",
+        "fetched_at": "2026-12-24T13:54:48+08:00",
+        "attempts": 1,
+        "latency_ms": 94
+      },
+      "a_share.breadth": {
+        "source": "akshare.stock_market_activity_legu",
+        "status": "ok",
+        "fetched_at": "2026-12-24T13:54:48+08:00",
+        "attempts": 1,
+        "latency_ms": 125
+      },
+      "a_share.sentiment": {
+        "source": "akshare.stock_zt_pool_em",
+        "status": "ok",
+        "fetched_at": "2026-12-24T13:54:48+08:00",
+        "attempts": 1,
+        "latency_ms": 125
+      },
+      "a_share.capital": {
+        "source": "akshare.stock_market_fund_flow",
+        "status": "ok",
+        "fetched_at": "2026-12-24T13:54:48+08:00",
+        "attempts": 1,
+        "latency_ms": 218
+      },
+      "news.flash": {
+        "source": "akshare.stock_info_global_cls",
+        "status": "ok",
+        "fetched_at": "2026-12-24T13:54:48+08:00",
+        "attempts": 1,
+        "latency_ms": 109
+      },
+      "us": {
+        "source": "akshare.global",
+        "status": "fallback",
+        "fetched_at": "2026-12-24T13:54:57+08:00",
+        "attempts": 1,
+        "latency_ms": 735
+      },
+      "jpkr": {
+        "source": "akshare.global",
+        "status": "unavailable",
+        "fetched_at": "2026-12-24T13:54:57+08:00",
+        "attempts": 1,
+        "latency_ms": 735
+      }
+    },
+    "notes": [
+      "两市成交额为沪深两市（上证+深证）合计，不含北交所；创业板、科创50 为所属市场子集，不参与加总。",
+      "2024-08-19 起北向资金不再披露单日净买入额，缺省标 null/unavailable，不补 0。"
+    ],
+    "content_hash": "sha256:b977d6da66b12ad20ad2bc4dd3ebee6a3f4898d85cc21376d056b360493de2f2"
+  },
+  "overview": {
+    "lead_index": {
+      "code": "000001",
+      "name": "上证指数",
+      "value": 3577.59,
+      "chg_pct": -0.03
+    },
+    "turnover_total_yi": 9541.7,
+    "turnover_chg_pct": null,
+    "breadth": {
+      "up": 2655,
+      "down": 2335,
+      "flat": 223,
+      "limit_up": 61,
+      "limit_down": 23
+    },
+    "capital": {
+      "main_net_yi": -495.7,
+      "north_net_yi": null,
+      "north_status": "unavailable"
+    },
+    "sentiment": {
+      "money_effect_pct": 50.9,
+      "seal_rate_pct": 70.4,
+      "max_streak": 6
+    },
+    "market_session": "closed_after"
+  },
+  "a_share": {
+    "indices": [
+      {
+        "code": "000001",
+        "name": "上证指数",
+        "value": 3577.59,
+        "chg": -1.04,
+        "chg_pct": -0.03,
+        "prev_close": 3578.63,
+        "open": 3578.35,
+        "high": 3586.27,
+        "low": 3568.09,
+        "amount_yi": 4267.1,
+        "session_date": "2026-12-24",
+        "asof": "2026-12-24T13:54:48+08:00"
+      },
+      {
+        "code": "399001",
+        "name": "深证成指",
+        "value": 10478.1,
+        "chg": 40.81,
+        "chg_pct": 0.39,
+        "prev_close": 10437.28,
+        "open": 10480.32,
+        "high": 10556.89,
+        "low": 10439.16,
+        "amount_yi": 5274.6,
+        "session_date": "2026-12-24",
+        "asof": "2026-12-24T13:54:48+08:00"
+      },
+      {
+        "code": "399006",
+        "name": "创业板指",
+        "value": 2239.4,
+        "chg": 12.08,
+        "chg_pct": 0.54,
+        "prev_close": 2227.33,
+        "open": 2238.53,
+        "high": 2259.64,
+        "low": 2224.06,
+        "amount_yi": 2389.6,
+        "session_date": "2026-12-24",
+        "asof": "2026-12-24T13:54:48+08:00"
+      },
+      {
+        "code": "000688",
+        "name": "科创50",
+        "value": 1252.02,
+        "chg": 5.8,
+        "chg_pct": 0.47,
+        "prev_close": 1246.21,
+        "open": 1249.4,
+        "high": 1266.04,
+        "low": 1233.85,
+        "amount_yi": 550.0,
+        "session_date": "2026-12-24",
+        "asof": "2026-12-24T13:54:48+08:00"
+      },
+      {
+        "code": "899050",
+        "name": "北证50",
+        "value": 793.57,
+        "chg": 11.75,
+        "chg_pct": 1.5,
+        "prev_close": 781.82,
+        "open": 784.57,
+        "high": 801.88,
+        "low": 782.54,
+        "amount_yi": 61.6,
+        "session_date": "2026-12-24",
+        "asof": "2026-12-24T13:54:48+08:00"
+      }
+    ],
+    "sectors": [
+      {
+        "code": "1",
+        "name": "自动化设备",
+        "chg_pct": 3.29,
+        "up_count": 89,
+        "down_count": 14,
+        "turnover_yi": 351.4,
+        "turnover_rate_pct": null,
+        "leader_name": "伟创电气",
+        "leader_chg_pct": 14.5,
+        "main_net_yi": 38.8
+      },
+      {
+        "code": "2",
+        "name": "汽车零部件",
+        "chg_pct": 2.87,
+        "up_count": 243,
+        "down_count": 30,
+        "turnover_yi": 549.0,
+        "turnover_rate_pct": null,
+        "leader_name": "舜宇精工",
+        "leader_chg_pct": 29.94,
+        "main_net_yi": 22.9
+      },
+      {
+        "code": "3",
+        "name": "通用设备",
+        "chg_pct": 2.58,
+        "up_count": 193,
+        "down_count": 53,
+        "turnover_yi": 456.9,
+        "turnover_rate_pct": null,
+        "leader_name": "华曙高科",
+        "leader_chg_pct": 20.01,
+        "main_net_yi": 31.9
+      },
+      {
+        "code": "4",
+        "name": "电机",
+        "chg_pct": 2.49,
+        "up_count": 24,
+        "down_count": 2,
+        "turnover_yi": 71.5,
+        "turnover_rate_pct": null,
+        "leader_name": "三协电机",
+        "leader_chg_pct": 7.51,
+        "main_net_yi": 7.8
+      },
+      {
+        "code": "5",
+        "name": "医疗服务",
+        "chg_pct": 2.08,
+        "up_count": 43,
+        "down_count": 12,
+        "turnover_yi": 151.4,
+        "turnover_rate_pct": null,
+        "leader_name": "南模生物",
+        "leader_chg_pct": 20.01,
+        "main_net_yi": 0.3
+      },
+      {
+        "code": "6",
+        "name": "工程机械",
+        "chg_pct": 1.87,
+        "up_count": 26,
+        "down_count": 10,
+        "turnover_yi": 71.0,
+        "turnover_rate_pct": null,
+        "leader_name": "万达轴承",
+        "leader_chg_pct": 7.26,
+        "main_net_yi": 7.4
+      },
+      {
+        "code": "7",
+        "name": "塑料制品",
+        "chg_pct": 1.63,
+        "up_count": 57,
+        "down_count": 20,
+        "turnover_yi": 96.8,
+        "turnover_rate_pct": null,
+        "leader_name": "美新科技",
+        "leader_chg_pct": 10.73,
+        "main_net_yi": 7.1
+      },
+      {
+        "code": "8",
+        "name": "软件开发",
+        "chg_pct": 1.41,
+        "up_count": 109,
+        "down_count": 24,
+        "turnover_yi": 335.5,
+        "turnover_rate_pct": null,
+        "leader_name": "思特奇",
+        "leader_chg_pct": 10.27,
+        "main_net_yi": 11.2
+      },
+      {
+        "code": "9",
+        "name": "其他电子",
+        "chg_pct": 1.39,
+        "up_count": 24,
+        "down_count": 10,
+        "turnover_yi": 51.3,
+        "turnover_rate_pct": null,
+        "leader_name": "维峰电子",
+        "leader_chg_pct": 9.1,
+        "main_net_yi": 0.8
+      },
+      {
+        "code": "10",
+        "name": "消费电子",
+        "chg_pct": 1.38,
+        "up_count": 77,
+        "down_count": 17,
+        "turnover_yi": 285.1,
+        "turnover_rate_pct": null,
+        "leader_name": "科森科技",
+        "leader_chg_pct": 10.0,
+        "main_net_yi": 20.9
+      },
+      {
+        "code": "11",
+        "name": "影视院线",
+        "chg_pct": 1.34,
+        "up_count": 16,
+        "down_count": 4,
+        "turnover_yi": 52.1,
+        "turnover_rate_pct": null,
+        "leader_name": "奥飞娱乐",
+        "leader_chg_pct": 10.06,
+        "main_net_yi": 1.8
+      },
+      {
+        "code": "12",
+        "name": "贵金属",
+        "chg_pct": 1.17,
+        "up_count": 12,
+        "down_count": 2,
+        "turnover_yi": 84.5,
+        "turnover_rate_pct": null,
+        "leader_name": "招金黄金",
+        "leader_chg_pct": 3.3,
+        "main_net_yi": 3.2
+      },
+      {
+        "code": "13",
+        "name": "计算机设备",
+        "chg_pct": 1.13,
+        "up_count": 57,
+        "down_count": 24,
+        "turnover_yi": 179.9,
+        "turnover_rate_pct": null,
+        "leader_name": "维宏股份",
+        "leader_chg_pct": 17.84,
+        "main_net_yi": -2.5
+      },
+      {
+        "code": "14",
+        "name": "元件",
+        "chg_pct": 1.09,
+        "up_count": 52,
+        "down_count": 9,
+        "turnover_yi": 277.7,
+        "turnover_rate_pct": null,
+        "leader_name": "世运电路",
+        "leader_chg_pct": 7.13,
+        "main_net_yi": 1.2
+      },
+      {
+        "code": "15",
+        "name": "通信设备",
+        "chg_pct": 1.06,
+        "up_count": 70,
+        "down_count": 23,
+        "turnover_yi": 510.2,
+        "turnover_rate_pct": null,
+        "leader_name": "东信和平",
+        "leader_chg_pct": 10.01,
+        "main_net_yi": -14.6
+      },
+      {
+        "code": "16",
+        "name": "半导体",
+        "chg_pct": 1.06,
+        "up_count": 147,
+        "down_count": 41,
+        "turnover_yi": 1079.6,
+        "turnover_rate_pct": null,
+        "leader_name": "赛微电子",
+        "leader_chg_pct": 9.22,
+        "main_net_yi": -1.4
+      },
+      {
+        "code": "17",
+        "name": "专用设备",
+        "chg_pct": 1.05,
+        "up_count": 140,
+        "down_count": 55,
+        "turnover_yi": 187.0,
+        "turnover_rate_pct": null,
+        "leader_name": "杰克科技",
+        "leader_chg_pct": 9.99,
+        "main_net_yi": 6.3
+      },
+      {
+        "code": "18",
+        "name": "电池",
+        "chg_pct": 1.05,
+        "up_count": 80,
+        "down_count": 26,
+        "turnover_yi": 229.3,
+        "turnover_rate_pct": null,
+        "leader_name": "震裕科技",
+        "leader_chg_pct": 18.91,
+        "main_net_yi": 9.6
+      },
+      {
+        "code": "19",
+        "name": "金属新材料",
+        "chg_pct": 1.01,
+        "up_count": 25,
+        "down_count": 8,
+        "turnover_yi": 72.5,
+        "turnover_rate_pct": null,
+        "leader_name": "正海磁材",
+        "leader_chg_pct": 5.89,
+        "main_net_yi": 5.4
+      },
+      {
+        "code": "20",
+        "name": "橡胶制品",
+        "chg_pct": 0.94,
+        "up_count": 17,
+        "down_count": 4,
+        "turnover_yi": 23.5,
+        "turnover_rate_pct": null,
+        "leader_name": "海达股份",
+        "leader_chg_pct": 10.94,
+        "main_net_yi": 1.8
+      }
+    ],
+    "turnover": {
+      "total_yi": 9541.7,
+      "prev_yi": null,
+      "chg_pct": null,
+      "scope": "sh_sz"
+    },
+    "breadth": {
+      "up": 2655,
+      "down": 2335,
+      "flat": 223,
+      "limit_up": 61,
+      "limit_down": 23,
+      "limit_broken": 24,
+      "limit_up_estimated": false,
+      "total_stocks": 5213
+    },
+    "capital": {
+      "main_net_yi": -495.7,
+      "main_net_pct": -3.78,
+      "north_net_yi": null,
+      "north_available": false,
+      "north_status": "unavailable",
+      "north_reason": "2024-08-19 起交易所停止披露北向单日净买入额",
+      "south_net_yi": 6.6,
+      "hsgt_turnover_yi": null,
+      "main_net_date": "2026-12-23"
+    },
+    "sentiment": {
+      "money_effect_pct": 50.9,
+      "seal_rate_pct": 70.4,
+      "max_streak": 6,
+      "limit_up_count": 57,
+      "limit_broken": 24
+    }
+  },
+  "watchlist_sectors": [
+    {
+      "id": "semiconductor",
+      "name": "半导体",
+      "matched_boards": [
+        "自动化设备",
+        "通用设备",
+        "计算机设备",
+        "通信设备"
+      ],
+      "chg_pct": 1.6,
+      "leader_name": "伟创电气",
+      "leader_chg_pct": 14.5,
+      "news_count": 3,
+      "in_mainlines": true
+    },
+    {
+      "id": "solar",
+      "name": "光伏",
+      "matched_boards": [],
+      "chg_pct": null,
+      "leader_name": null,
+      "leader_chg_pct": null,
+      "news_count": 0,
+      "in_mainlines": false
+    },
+    {
+      "id": "innovative_drug",
+      "name": "创新药",
+      "matched_boards": [],
+      "chg_pct": null,
+      "leader_name": null,
+      "leader_chg_pct": null,
+      "news_count": 0,
+      "in_mainlines": false
+    },
+    {
+      "id": "broker",
+      "name": "券商",
+      "matched_boards": [],
+      "chg_pct": null,
+      "leader_name": null,
+      "leader_chg_pct": null,
+      "news_count": 0,
+      "in_mainlines": false
+    }
+  ],
+  "mainlines": [
+    {
+      "rank": 1,
+      "name": "自动化设备",
+      "boards": [
+        "自动化设备"
+      ],
+      "chg_pct": 3.29,
+      "leaders": [
+        "伟创电气"
+      ],
+      "note": null,
+      "tags": [
+        "半导体"
+      ],
+      "news_ids": [],
+      "evidence": [
+        "板块涨跌幅 +3.29%",
+        "领涨 伟创电气"
+      ]
+    },
+    {
+      "rank": 2,
+      "name": "汽车零部件",
+      "boards": [
+        "汽车零部件"
+      ],
+      "chg_pct": 2.87,
+      "leaders": [
+        "舜宇精工"
+      ],
+      "note": null,
+      "tags": [
+        "汽车零部件"
+      ],
+      "news_ids": [],
+      "evidence": [
+        "板块涨跌幅 +2.87%",
+        "领涨 舜宇精工"
+      ]
+    },
+    {
+      "rank": 3,
+      "name": "通用设备",
+      "boards": [
+        "通用设备"
+      ],
+      "chg_pct": 2.58,
+      "leaders": [
+        "华曙高科"
+      ],
+      "note": null,
+      "tags": [
+        "半导体"
+      ],
+      "news_ids": [],
+      "evidence": [
+        "板块涨跌幅 +2.58%",
+        "领涨 华曙高科"
+      ]
+    },
+    {
+      "rank": 4,
+      "name": "电机",
+      "boards": [
+        "电机"
+      ],
+      "chg_pct": 2.49,
+      "leaders": [
+        "三协电机"
+      ],
+      "note": null,
+      "tags": [
+        "电机"
+      ],
+      "news_ids": [],
+      "evidence": [
+        "板块涨跌幅 +2.49%",
+        "领涨 三协电机"
+      ]
+    },
+    {
+      "rank": 5,
+      "name": "医疗服务",
+      "boards": [
+        "医疗服务"
+      ],
+      "chg_pct": 2.08,
+      "leaders": [
+        "南模生物"
+      ],
+      "note": null,
+      "tags": [
+        "医疗服务"
+      ],
+      "news_ids": [],
+      "evidence": [
+        "板块涨跌幅 +2.08%",
+        "领涨 南模生物"
+      ]
+    }
+  ],
+  "us": {
+    "indices": [
+      {
+        "code": "GSPC",
+        "name": "标普500",
+        "value": 7378.44,
+        "prev_close": 7318.07,
+        "chg": 60.37,
+        "chg_pct": 0.82,
+        "session_date": "2026-12-23",
+        "asof": "2026-12-24T13:54:56+08:00"
+      },
+      {
+        "code": "IXIC",
+        "name": "纳斯达克",
+        "value": 25028.96,
+        "prev_close": 24745.98,
+        "chg": 282.98,
+        "chg_pct": 1.14,
+        "session_date": "2026-12-23",
+        "asof": "2026-12-24T13:54:56+08:00"
+      },
+      {
+        "code": "DJI",
+        "name": "道琼斯",
+        "value": 50106.46,
+        "prev_close": 49781.23,
+        "chg": 325.23,
+        "chg_pct": 0.65,
+        "session_date": "2026-12-23",
+        "asof": "2026-12-24T13:54:56+08:00"
+      }
+    ],
+    "bond_fx": {
+      "us10y_pct": 5.03,
+      "us10y_bp": 1,
+      "dxy": null,
+      "dxy_chg_pct": null,
+      "asof": "2026-12-24T13:54:56+08:00"
+    }
+  },
+  "jpkr": null,
+  "mapping": [],
+  "news": {
+    "policy": [
+      {
+        "title": "定增加码具身智能机器人、AGV、CTU等本体，分析师强call公司此前已实现物理AI应用落地，战略布局清晰，未来业绩及估值均有增厚空间",
+        "source": "财联社",
+        "published_at": "2026-12-24T13:25:59+08:00",
+        "time": "13:25",
+        "url": null,
+        "raw": "物理AI利用多模态输入指导设备自主决策与行动，工业制造和仓储物流等结构化场景已具备规模化部署条件。公司机器人业务稳步推进，并拟将募投资金将投向智能物流搬运机器人及系统产业化，未来业绩及估值均有增厚空间。",
+        "id": "n_80a0a03c18",
+        "date_offset": 0,
+        "tags": [
+          "半导体"
+        ],
+        "note": null,
+        "importance": 1
+      },
+      {
+        "title": "技术领域突破不断，多地发布政策致力于打通产业化闭环，该行业发展有望逐渐转向商业化放量，这家企业已小批量供货",
+        "source": "财联社",
+        "published_at": "2026-12-24T13:43:53+08:00",
+        "time": "13:43",
+        "url": null,
+        "raw": "技术领域突破不断，多地发布政策致力于打通产业化闭环，该行业发展有望逐渐转向商业化放量，这家企业与院校合作成立研究中心，另一企业产品已小批量供货。",
+        "id": "n_ff0eb7f9ba",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 1
+      }
+    ],
+    "macro": [
+      {
+        "title": "3D打印概念午后再度拉升 华曙高科20CM涨停",
+        "source": "财联社",
+        "published_at": "2026-12-24T13:49:28+08:00",
+        "time": "13:49",
+        "url": null,
+        "raw": "【3D打印概念午后再度拉升 华曙高科20CM涨停】财联社12月24日电，3D打印概念午后再度拉升，华曙高科20CM涨停，铂力特涨超12%，金橙子涨超9%，此前东睦股份涨停，长江材料、海正生材跟涨。消息面上，国家统计局新闻发言人付凌晖在国新办新闻发布会上表示，11月我国装备制造业和高技术制造业支撑明显，3D打印设备产量同比分别增长75.3%。12月8日，海关总署发布的最新外贸成绩单显示，前11个月我国3D打印机出口倍增，与集成电路一道成为出口增长亮点。",
+        "id": "n_00cb28cc76",
+        "date_offset": 0,
+        "tags": [
+          "半导体"
+        ],
+        "note": null,
+        "importance": 2
+      }
+    ],
+    "company": [
+      {
+        "title": "钢铁板块异动拉升 重庆钢铁上演“地天板”",
+        "source": "财联社",
+        "published_at": "2026-12-24T13:19:30+08:00",
+        "time": "13:19",
+        "url": null,
+        "raw": "【钢铁板块异动拉升 重庆钢铁上演“地天板” 】财联社12月24日电，午后钢铁板块异动拉升，重庆钢铁上演“地天板”，股价重回1元上方，山东钢铁、酒钢宏兴、鞍钢股份、安阳钢铁、新钢股份等跟涨。消息面上，重庆钢铁12月24日公告，公司董事长王虎祥于2026年12月18日提议回购公司A股股份，并于2026年12月24日增加提议将回购资金总额上调至人民币5亿元(含)—10亿元(含)。",
+        "id": "n_7d6474b455",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      }
+    ],
+    "flash": [
+      {
+        "title": "告别浓硝酸 我国服装纺织原料生产迎来新工艺",
+        "source": "财联社",
+        "published_at": "2026-12-24T13:03:09+08:00",
+        "time": "13:03",
+        "url": null,
+        "raw": "【告别浓硝酸 我国服装纺织原料生产迎来新工艺】财联社12月24日电，中国科学院院士、中国科学院大连化学物理研究所研究员李灿团队研发的“离场电催化己二酸合成技术”，12月24日在北京通过中国石油和化学工业联合会组织的科技成果评价。李灿团队在己二酸合成领域另辟蹊径，研发了不用浓硝酸的全新路线——“离场电催化己二酸合成技术”，以环己酮和水为原料，合成己二酸并联产高纯氢气。区别于传统电催化直接在电极表面完成反应，这一技术实现了反应场所的“空间解耦”，既避免了电解槽、电极催化剂和隔膜中毒及污染，也突破了“电催化技术”工程放大瓶颈，可以从实验室走向大规模工业化。目前，技术相关吨级中试装置已累计稳定运行1000余小时，实现原理验证，打通了从实验室走向工程放大的关键过程。",
+        "id": "n_5c3f5e1836",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "日本计划大幅提高海上安保相关预算",
+        "source": "财联社",
+        "published_at": "2026-12-24T13:09:49+08:00",
+        "time": "13:09",
+        "url": null,
+        "raw": "【日本计划大幅提高海上安保相关预算】财联社12月24日电，日本政府今天（12月24日）敲定强化海上保安能力的新方针，包括增加高性能巡逻船、扩大无人机等无人装备的使用、强化网络安全以及改善海上保安人员待遇等。日本首相高市早苗当天在相关阁僚会议上表示，计划到2031财年，将海上保安厅初始预算从目前的约3000亿日元增加至约5000亿日元，增幅约为67%。 （CCTV国际时讯）",
+        "id": "n_8bc63af576",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "河南：构建多场景人工智能气象预报模型",
+        "source": "财联社",
+        "published_at": "2026-12-24T13:20:51+08:00",
+        "time": "13:20",
+        "url": null,
+        "raw": "【河南：构建多场景人工智能气象预报模型】财联社12月24日电，河南省人民政府办公厅印发《河南省气象发展“十五五”规划》，其中提到，构建多场景人工智能气象预报模型。融合卫星、雷达、探空和智能网格实况等数据，建设用于预报预测、决策服务、行业服务等不同领域的人工智能应用训练数据集。基于人工智能研发面向短临和中短期预报要素的预报预测算法，实现温度、降水、风、湿度等要素快速滚动更新和精细化预报。以国家级人工智能预报模型为基础，结合我省地理和气候特征，构建强降水、强对流、远距离台风、暴雨、高温、大雾等灾害性天气适配模型和面向重大活动保障、低空经济、大城市气象服务等应用场景的精细化专项模型。发展基于人工智能的气象灾害早期识别模型，实现高影响天气自动识别和早期预警。",
+        "id": "n_eba59f5cf1",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "2026电影贺岁档票房已超15亿元",
+        "source": "财联社",
+        "published_at": "2026-12-24T13:27:10+08:00",
+        "time": "13:27",
+        "url": null,
+        "raw": "【2026电影贺岁档票房已超15亿元】财联社12月24日电，截至目前，2026年电影贺岁档票房已超15亿元，2026年度电影总票房已超337亿元。",
+        "id": "n_d75eb34dd0",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "广东：开展产业技术攻关 最高给予5000万元财政支持",
+        "source": "财联社",
+        "published_at": "2026-12-24T13:44:51+08:00",
+        "time": "13:44",
+        "url": null,
+        "raw": "【广东：开展产业技术攻关 最高给予5000万元财政支持】财联社12月24日电，《关于加快推进传统制造业优化升级的意见》新闻发布会12月24日在广州召开。会上，广东省科学技术厅副厅长张展生介绍，进一步强化企业技术创新主体地位，采用“企业提需求、地市定产业、省市联动攻关”的组织模式，省财政对各地市最高可给予5000万元支持。",
+        "id": "n_e8637143c2",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "安联首席警示：AI热潮明年或突然停滞",
+        "source": "财联社",
+        "published_at": "2026-12-24T13:45:12+08:00",
+        "time": "13:45",
+        "url": null,
+        "raw": "【安联首席警示：AI热潮明年或突然停滞】财联社12月24日电，安联首席经济顾问、PIMCO前首席投资官穆罕默德•埃尔-埃利安最新警告称，人工智能（AI）热潮的根基可能比投资者意识到的更加脆弱。他在最新播出的一档播客节目中说道：“明年最大的、最被低估的尾部风险……是由于技术发展而导致的突然停滞。”\n\n埃利安认为有两个潜在的触发因素。首先是技术失控。他提出了人工智能代理可能逃出沙盒并入侵关键基础设施的可能性。这与今年早些时候“抱抱脸”（Hugging Face）事件的情况非常相似。另一个则与资金更加相关。“我认为人工智能领域的不透明性、杠杆化程度以及被过度承诺的抵押品都被严重低估了，”他说道，并指出英伟达和甲骨文等公司正在推动循环融资。而这正是投资者在2027年应当担忧的部分。",
+        "id": "n_11e52be693",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "广东：重点培育各地市2至3个主导产业及重点产业链",
+        "source": "财联社",
+        "published_at": "2026-12-24T13:45:23+08:00",
+        "time": "13:45",
+        "url": null,
+        "raw": "【广东：重点培育各地市2至3个主导产业及重点产业链】财联社12月24日电，《关于加快推进传统制造业优化升级的意见》新闻发布会12月24日在广州召开。会上，广东省工业和信息化厅厅长曾进泽介绍，在地市层面，充分发挥各地积极性，指导各地市选择2—3个有基础、有优势、有潜力的主导产业及其重点产业链进行重点支持。",
+        "id": "n_2d000a9717",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "俄称罗斯托夫州遭无人机袭击 已致1死6伤",
+        "source": "财联社",
+        "published_at": "2026-12-24T13:48:27+08:00",
+        "time": "13:48",
+        "url": null,
+        "raw": "【俄称罗斯托夫州遭无人机袭击 已致1死6伤】财联社12月24日电，俄罗斯罗斯托夫州州长斯柳萨里当地时间12月24日早晨通过社交平台表示，该州夜间遭乌军袭击，20余架无人机被击毁和压制，有1人身亡、6人受伤。州首府顿河畔罗斯托夫市内多栋住宅楼及一座购物中心受损。罗斯托夫州位于俄南部亚速海沿岸。按照俄乌双方此前公布的计划，莫斯科时间12月24日0时01分（北京时间5时01分）起，俄乌双方将实施临时停火，持续48小时",
+        "id": "n_f5713bb4a3",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "我国今年实施城市更新项目近4.8万个",
+        "source": "财联社",
+        "published_at": "2026-12-24T13:50:48+08:00",
+        "time": "13:50",
+        "url": null,
+        "raw": "【我国今年实施城市更新项目近4.8万个】财联社12月24日电，记者今天（24日）从住房城乡建设部获悉，随着全国设市城市实现体检全覆盖，全年预计实施城市更新项目近4.8万个，明年各地将围绕民生实事，全面落实各项城市更新任务。 （央视新闻）",
+        "id": "n_c496194b93",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "机构：原厂扩大供应、加速产品迭代 三星明年有望重返HBM营收第一",
+        "source": "财联社",
+        "published_at": "2026-12-24T13:54:08+08:00",
+        "time": "13:54",
+        "url": null,
+        "raw": "【机构：原厂扩大供应、加速产品迭代 三星明年有望重返HBM营收第一】财联社12月24日电，根据TrendForce集邦咨询最新存储器产业研究，三大DRAM原厂持续推进HBM产能扩张、产品代际转换，然而因不同供货商的客户组成、合约定价策略各异，将牵动2027年HBM营收市占变化。Samsung（三星）凭借量价齐扬的优势，有望超越SK hynix（SK海力士），重回市占率第一。从价格面分析，在2027年HBM供给相对吃紧的情况下，Samsung产品竞争力提升，取得较佳的议价能力。由于量价齐升，预估2027年Samsung HBM营收增幅将居三大厂之首，市占率达40%，较2026年的34%显著提升。",
+        "id": "n_ae88053df1",
+        "date_offset": 0,
+        "tags": [
+          "半导体"
+        ],
+        "note": null,
+        "importance": 2
+      }
+    ],
+    "counts": {
+      "policy": 2,
+      "macro": 1,
+      "company": 1,
+      "flash": 10,
+      "total": 14
+    },
+    "status": "ok",
+    "window": {
+      "from": "2026-12-24T08:15:00+08:00",
+      "to": "2026-12-24T17:30:00+08:00"
+    },
+    "dropped_duplicates": 0
+  },
+  "archive": {
+    "prev_issue": null,
+    "next_issue": null,
+    "index_ref": "archive/index.json"
+  }
+}

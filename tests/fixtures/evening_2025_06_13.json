@@ -1,0 +1,119 @@
+{
+  "meta": {
+    "schema_version": "1.0",
+    "issue_id": "2025-06-13.evening",
+    "issue_date": "2025-06-13",
+    "weekday": "周五",
+    "edition": "evening",
+    "slot": "17:30",
+    "is_trading_day": true,
+    "calendar_source": "akshare",
+    "consecutive_closed_days": 0,
+    "generated_at": "2025-06-13T17:31:04+08:00",
+    "timezone": "Asia/Shanghai",
+    "window": { "from": "2025-06-13T08:15:00+08:00", "to": "2025-06-13T17:30:00+08:00" },
+    "data_status": "ok",
+    "market_session": "closed_after",
+    "label": "示例假数据·DEMO",
+    "disclaimer": "本页为示例假数据，仅供研究与原型演示，不构成任何投资建议。",
+    "provenance": {
+      "a_share.indices": { "source": "akshare.index_zh_spot_em", "status": "ok", "fetched_at": "2025-06-13T17:30:12+08:00", "attempts": 1, "latency_ms": 640 },
+      "a_share.sectors": { "source": "akshare.stock_board_industry_summary_ths", "status": "ok", "fetched_at": "2025-06-13T17:30:15+08:00", "attempts": 1, "latency_ms": 480 },
+      "a_share.breadth": { "source": "akshare.stock_market_activity_legu", "status": "ok", "fetched_at": "2025-06-13T17:30:19+08:00", "attempts": 1, "latency_ms": 810 },
+      "a_share.capital": { "source": "akshare.stock_hsgt_fund_flow_summary_em", "status": "ok", "fetched_at": "2025-06-13T17:30:26+08:00", "attempts": 1, "latency_ms": 520 },
+      "us": { "source": "yfinance", "status": "ok", "fetched_at": "2025-06-13T17:30:40+08:00", "attempts": 1, "latency_ms": 2380 },
+      "jpkr": { "source": "yfinance", "status": "ok", "fetched_at": "2025-06-13T17:31:00+08:00", "attempts": 1, "latency_ms": 2210 },
+      "news.flash": { "source": "akshare.stock_news_global_cls", "status": "ok", "fetched_at": "2025-06-13T17:31:02+08:00", "attempts": 1, "latency_ms": 1130 }
+    },
+    "notes": ["两市成交额为沪深两市合计，不含北交所。"]
+  },
+  "overview": {
+    "lead_index": { "code": "000001", "name": "上证指数", "value": 3412.55, "chg_pct": 0.62 },
+    "turnover_total_yi": 11200.0,
+    "turnover_chg_pct": 8.3,
+    "breadth": { "up": 3120, "down": 1880, "flat": 210, "limit_up": 68, "limit_down": 9 },
+    "capital": { "main_net_yi": -18.7, "north_net_yi": 52.3, "north_status": "ok" },
+    "sentiment": { "money_effect_pct": 62.0, "seal_rate_pct": 78.2, "max_streak": 5 },
+    "market_session": "closed_after"
+  },
+  "a_share": {
+    "indices": [
+      { "code": "000001", "name": "上证指数", "value": 3412.55, "chg": 21.04, "chg_pct": 0.62, "prev_close": 3391.51, "amount_yi": 5230.0, "session_date": "2025-06-13", "asof": "2025-06-13T17:30:12+08:00" },
+      { "code": "399001", "name": "深证成指", "value": 10876.21, "chg": 94.84, "chg_pct": 0.88, "prev_close": 10781.37, "amount_yi": 5970.0, "session_date": "2025-06-13", "asof": "2025-06-13T17:30:12+08:00" },
+      { "code": "399006", "name": "创业板指", "value": 2198.44, "chg": 25.03, "chg_pct": 1.15, "prev_close": 2173.41, "amount_yi": 2610.0, "session_date": "2025-06-13", "asof": "2025-06-13T17:30:12+08:00" },
+      { "code": "000688", "name": "科创50", "value": 1024.33, "chg": 4.59, "chg_pct": 0.45, "prev_close": 1019.74, "amount_yi": 620.0, "session_date": "2025-06-13", "asof": "2025-06-13T17:30:12+08:00" },
+      { "code": "899050", "name": "北证50", "value": 1188.20, "chg": -3.81, "chg_pct": -0.32, "prev_close": 1192.01, "amount_yi": 180.0, "session_date": "2025-06-13", "asof": "2025-06-13T17:30:12+08:00" }
+    ],
+    "sectors": [
+      { "code": "BK1036", "name": "半导体", "chg_pct": 3.42, "leader_name": "北方华创", "leader_chg_pct": 6.80 },
+      { "code": "BK1090", "name": "光伏设备", "chg_pct": 2.60, "leader_name": "阳光电源", "leader_chg_pct": 4.20 },
+      { "code": "BK0465", "name": "化学制药", "chg_pct": 2.11, "leader_name": "恒瑞医药", "leader_chg_pct": 3.90 },
+      { "code": "BK0493", "name": "证券", "chg_pct": 0.40, "leader_name": "东方财富", "leader_chg_pct": 1.20 }
+    ],
+    "turnover": { "total_yi": 11200.0, "prev_yi": 10341.6, "chg_pct": 8.3, "scope": "sh_sz" },
+    "breadth": { "up": 3120, "down": 1880, "flat": 210, "limit_up": 68, "limit_down": 9, "limit_broken": 19, "limit_up_estimated": false, "total_stocks": 5210 },
+    "capital": { "main_net_yi": -18.7, "main_net_pct": -0.9, "north_net_yi": 52.3, "north_available": true, "north_status": "ok", "south_net_yi": 31.5, "hsgt_turnover_yi": 1420.0 },
+    "sentiment": { "money_effect_pct": 62.0, "seal_rate_pct": 78.2, "max_streak": 5, "limit_up_count": 68, "limit_broken": 19 }
+  },
+  "watchlist_sectors": [
+    { "id": "semiconductor", "name": "半导体", "matched_boards": ["半导体", "半导体设备"], "chg_pct": 3.42, "leader_name": "北方华创", "leader_chg_pct": 6.80, "news_count": 3, "in_mainlines": true },
+    { "id": "solar", "name": "光伏", "matched_boards": ["光伏设备"], "chg_pct": 2.60, "leader_name": "阳光电源", "leader_chg_pct": 4.20, "news_count": 2, "in_mainlines": false },
+    { "id": "innovative_drug", "name": "创新药", "matched_boards": ["化学制药"], "chg_pct": 2.11, "leader_name": "恒瑞医药", "leader_chg_pct": 3.90, "news_count": 1, "in_mainlines": true },
+    { "id": "broker", "name": "券商", "matched_boards": ["证券"], "chg_pct": 0.40, "leader_name": "东方财富", "leader_chg_pct": 1.20, "news_count": 1, "in_mainlines": false }
+  ],
+  "mainlines": [
+    { "rank": 1, "name": "半导体设备", "boards": ["半导体"], "chg_pct": 3.42, "leaders": ["北方华创", "中微公司"], "note": null, "tags": ["半导体"], "news_ids": ["n_b93c0e7a14"], "evidence": ["板块涨幅居前"] },
+    { "rank": 2, "name": "AI算力(CPO/光模块)", "boards": ["通信设备"], "chg_pct": 2.88, "leaders": ["中际旭创", "新易盛"], "note": null, "tags": ["AI算力"], "news_ids": ["n_6d9e2c4a27"], "evidence": ["海外加单"] },
+    { "rank": 3, "name": "创新药", "boards": ["化学制药"], "chg_pct": 2.11, "leaders": ["恒瑞医药"], "note": null, "tags": ["创新药"], "news_ids": ["n_3a5e9f7b18"], "evidence": ["三期临床进展"] },
+    { "rank": 4, "name": "光伏设备", "boards": ["光伏设备"], "chg_pct": 2.60, "leaders": ["阳光电源"], "note": null, "tags": ["光伏"], "news_ids": ["n_5c8d1b3f96"], "evidence": ["组件报价企稳"] },
+    { "rank": 5, "name": "券商", "boards": ["证券"], "chg_pct": 0.40, "leaders": ["东方财富"], "note": null, "tags": ["券商"], "news_ids": ["n_a1f0c93b21"], "evidence": ["流动性投放"] }
+  ],
+  "us": {
+    "indices": [
+      { "code": "GSPC", "name": "标普500", "value": 6012.34, "prev_close": 5985.42, "chg": 26.92, "chg_pct": 0.45, "session_date": "2025-06-12", "asof": "2025-06-13T04:05:10+08:00" },
+      { "code": "IXIC", "name": "纳斯达克", "value": 19876.12, "prev_close": 19694.98, "chg": 181.14, "chg_pct": 0.92, "session_date": "2025-06-12", "asof": "2025-06-13T04:05:10+08:00" },
+      { "code": "DJI", "name": "道琼斯", "value": 42880.10, "prev_close": 42927.30, "chg": -47.20, "chg_pct": -0.11, "session_date": "2025-06-12", "asof": "2025-06-13T04:05:10+08:00" },
+      { "code": "SOX", "name": "费城半导体", "value": 5432.20, "prev_close": 5333.50, "chg": 98.70, "chg_pct": 1.85, "session_date": "2025-06-12", "asof": "2025-06-13T04:05:10+08:00" },
+      { "code": "VIX", "name": "VIX", "value": 13.42, "prev_close": 13.71, "chg": -0.29, "chg_pct": -2.10, "session_date": "2025-06-12", "asof": "2025-06-13T04:05:10+08:00" }
+    ],
+    "bond_fx": { "us10y_pct": 4.28, "us10y_bp": -3, "dxy": 104.32, "dxy_chg_pct": -0.15, "asof": "2025-06-13T04:06:02+08:00" }
+  },
+  "jpkr": {
+    "nikkei225": 39210.50, "nikkei_chg_pct": 0.61, "nikkei_session_date": "2025-06-13",
+    "usdjpy": 156.82, "usdjpy_chg_pct": 0.12,
+    "kospi": 2745.30, "kospi_chg_pct": 0.38, "kospi_session_date": "2025-06-13",
+    "usdkrw": 1378.50, "asof": "2025-06-13T17:30:58+08:00"
+  },
+  "mapping": [
+    { "id": "sox_to_cn_semi", "from": "费半 +1.85%", "from_ref": "us.indices[SOX].chg_pct", "to": "A股半导体设备 / 光模块", "sectors": ["半导体设备", "光模块"], "direction": "positive", "note": null, "auto": true },
+    { "id": "nk_to_cn_equip", "from": "日经225 +0.61%", "from_ref": "jpkr.nikkei_chg_pct", "to": "A股设备链", "sectors": ["半导体设备"], "direction": "positive", "note": null, "auto": true },
+    { "id": "kospi_to_cn_mem", "from": "KOSPI +0.38%", "from_ref": "jpkr.kospi_chg_pct", "to": "A股存储链", "sectors": ["存储"], "direction": "positive", "note": null, "auto": true }
+  ],
+  "news": {
+    "policy": [
+      { "id": "n_a1f0c93b21", "title": "央行开展4000亿MLF操作，净投放1200亿", "source": "央行", "published_at": "2025-06-13T09:20:00+08:00", "time": "09:20", "date_offset": 0, "url": null, "note": null, "tags": ["券商"], "importance": 1 },
+      { "id": "n_b93c0e7a14", "title": "证监会优化并购重组配套落地", "source": "证监会", "published_at": "2025-06-13T10:05:00+08:00", "time": "10:05", "date_offset": 0, "url": null, "note": null, "tags": ["半导体", "创新药"], "importance": 1 },
+      { "id": "n_c71d8f2a66", "title": "国常会部署大规模设备更新", "source": "新华社", "published_at": "2025-06-12T19:30:00+08:00", "time": "19:30", "date_offset": -1, "url": null, "note": null, "tags": ["机械"], "importance": 1 }
+    ],
+    "macro": [
+      { "id": "n_d12a6b4c90", "title": "5月社融新增2.1万亿", "source": "央行", "published_at": "2025-06-12T16:00:00+08:00", "time": "16:00", "date_offset": -1, "url": null, "note": null, "tags": ["券商"], "importance": 1 },
+      { "id": "n_e44f2c8d51", "title": "5月CPI同比+0.3%", "source": "统计局", "published_at": "2025-06-13T09:30:00+08:00", "time": "09:30", "date_offset": 0, "url": null, "note": null, "tags": [], "importance": 2 },
+      { "id": "n_f8b1e35a07", "title": "美国5月CPI同比+2.4%", "source": "BLS", "published_at": "2025-06-12T20:30:00+08:00", "time": "20:30", "date_offset": -1, "url": null, "note": null, "tags": [], "importance": 2 }
+    ],
+    "company": [
+      { "id": "n_1c9a7de302", "title": "某半导体公司拟回购5-10亿元", "source": "公司公告", "published_at": "2025-06-13T08:02:00+08:00", "time": "08:02", "date_offset": 0, "url": null, "note": null, "tags": ["半导体"], "importance": 2 },
+      { "id": "n_2f6b8c1d44", "title": "某光伏公司签订32亿元海外大单", "source": "公司公告", "published_at": "2025-06-13T08:15:00+08:00", "time": "08:15", "date_offset": 0, "url": null, "note": null, "tags": ["光伏"], "importance": 2 },
+      { "id": "n_3a5e9f7b18", "title": "某创新药公司三期临床达主要终点", "source": "公司公告", "published_at": "2025-06-13T07:48:00+08:00", "time": "07:48", "date_offset": 0, "url": null, "note": null, "tags": ["创新药"], "importance": 1 }
+    ],
+    "flash": [
+      { "id": "n_4b7c0a2e85", "title": "半导体设备板块盘中拉升", "source": "财联社", "published_at": "2025-06-13T10:12:00+08:00", "time": "10:12", "date_offset": 0, "url": null, "note": null, "tags": ["半导体"], "importance": 2 },
+      { "id": "n_5c8d1b3f96", "title": "光伏组件价格环比企稳", "source": "SMM", "published_at": "2025-06-13T11:05:00+08:00", "time": "11:05", "date_offset": 0, "url": null, "note": null, "tags": ["光伏"], "importance": 3 },
+      { "id": "n_6d9e2c4a27", "title": "光模块龙头获海外大客户加单", "source": "财联社", "published_at": "2025-06-13T13:40:00+08:00", "time": "13:40", "date_offset": 0, "url": null, "note": null, "tags": ["AI算力"], "importance": 2 }
+    ],
+    "counts": { "policy": 3, "macro": 3, "company": 3, "flash": 3, "total": 12 },
+    "status": "ok",
+    "window": { "from": "2025-06-13T08:15:00+08:00", "to": "2025-06-13T17:30:00+08:00" },
+    "dropped_duplicates": 4
+  },
+  "archive": { "prev_issue": null, "next_issue": null, "index_ref": "archive/index.json" }
+}

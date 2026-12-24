@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-base="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>AI 财经日报｜365 天归档索引</title>
+<script>
+(function () {
+  try {
+    if (localStorage.getItem('afd-theme') === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+  } catch (e) {}
+})();
+</script>
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+<div class="wrap">
+  <header class="masthead">
+    <div class="masthead-top">
+      <a class="arc-back" href="../index.html">← 返回最新一期</a>
+      <button class="theme-btn" id="themeToggle" type="button" aria-label="切换为深色主题">
+        <span class="th-ico" aria-hidden="true">◐</span><span id="themeLabel">切换深色</span>
+      </button>
+    </div>
+    <div class="nameplate">
+      <div class="ear ear-l"><strong>归档索引</strong><span>滚动保留 365 天</span><span>截止 2025-12-25</span></div>
+      <h1>AI 财经日报</h1>
+      <div class="ear ear-r"><strong>全量可搜可筛</strong><span>按关键词 / 刊次 / 行业</span><span>纯静态零外链</span></div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="section" id="archive" aria-labelledby="arc-title">
+      <header class="sec-head">
+        <h2 id="arc-title"><span class="sec-no">06</span>365 天归档</h2>
+        <p class="sec-note">近一年早晚刊与合刊 ｜ <span id="arcCount">共 1 期</span></p>
+      </header>
+      <div class="arc-controls" id="arcFilters">
+        <div class="filter-line">
+          <div class="search-field">
+            <label for="arcSearch">搜索归档</label>
+            <input id="arcSearch" type="search" placeholder="输入日期或关键词" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="chip-row" role="group" aria-label="按刊次筛选">
+            <span class="filter-label" aria-hidden="true">刊次</span>
+            <button type="button" class="chip" data-group="edition" data-value="all" aria-pressed="true">全部</button>
+            <button type="button" class="chip" data-group="edition" data-value="morning" aria-pressed="false">早刊</button>
+            <button type="button" class="chip" data-group="edition" data-value="evening" aria-pressed="false">晚刊</button>
+            <button type="button" class="chip" data-group="edition" data-value="single" aria-pressed="false">单刊</button>
+          </div>
+          <button type="button" class="clear-btn" id="arcClear" hidden>清除筛选</button>
+        </div>
+        <div class="filter-line">
+          <div class="chip-row" role="group" aria-label="按行业筛选">
+            <span class="filter-label" aria-hidden="true">行业</span>
+            <button type="button" class="chip" data-group="sector" data-value="all" aria-pressed="true">全部</button>
+            
+            <button type="button" class="chip" data-group="sector" data-value="半导体" aria-pressed="false">半导体</button>
+            
+            <button type="button" class="chip" data-group="sector" data-value="光伏" aria-pressed="false">光伏</button>
+            
+            <button type="button" class="chip" data-group="sector" data-value="创新药" aria-pressed="false">创新药</button>
+            
+            <button type="button" class="chip" data-group="sector" data-value="券商" aria-pressed="false">券商</button>
+            
+            <button type="button" class="chip" data-group="sector" data-value="医疗服务" aria-pressed="false">医疗服务</button>
+            
+            <button type="button" class="chip" data-group="sector" data-value="汽车零部件" aria-pressed="false">汽车零部件</button>
+            
+            <button type="button" class="chip" data-group="sector" data-value="电机" aria-pressed="false">电机</button>
+            
+          </div>
+        </div>
+      </div>
+
+      <div class="reader-strip" id="readerStrip" role="status" aria-live="polite" aria-atomic="true">
+        <button type="button" class="rs-step" id="rsPrev" aria-label="上一期">‹ 上一期</button>
+        <div class="rs-body" id="rsBody"></div>
+        <button type="button" class="rs-step" id="rsNext" aria-label="下一期">下一期 ›</button>
+      </div>
+
+      <ol class="arc-list" id="arcList" aria-label="归档期次列表"></ol>
+
+      <div class="arc-empty" id="arcEmpty" hidden>
+        <p>没有匹配的期次。可以换个关键词，或清除筛选后重试。</p>
+        <button type="button" id="arcClearEmpty">清除全部筛选</button>
+      </div>
+
+      <nav class="pager" id="arcPager" aria-label="归档分页">
+        <button type="button" class="pg-btn" id="pgPrev">上一页</button>
+        <div class="pg-nums" id="pgNums"></div>
+        <button type="button" class="pg-btn" id="pgNext">下一页</button>
+        <p class="pg-info" id="pgInfo" aria-live="polite"></p>
+      </nav>
+    </section>
+  </main>
+</div>
+<footer class="footer">
+  <div class="wrap">
+    <p class="disc"><strong>免责声明</strong>本刊内容由程序自动抓取公开信息并整理，仅供研究参考，不构成投资建议。市场有风险，投资需谨慎；任何依据本刊内容作出的决策，其风险由决策者自行承担。所有数据以交易所及官方发布为准；如与官方数据不一致，以官方为准。</p>
+    <p class="colophon">AI 财经日报 ｜ 归档索引 ｜ 完</p>
+  </div>
+</footer>
+<script type="application/json" id="archive-data">{"schema_version": "1.0", "generated_at": "2026-12-24T13:57:30+08:00", "retention_days": 365, "cutoff_date": "2025-12-25", "count": 1, "sectors": ["医疗服务", "半导体", "汽车零部件", "电机"], "aliases": {"芯片": "半导体", "IC": "半导体", "晶圆": "半导体", "封测": "半导体", "设备": "半导体", "材料": "半导体", "存储": "半导体", "半导体设备": "半导体", "组件": "光伏", "硅料": "光伏", "逆变器": "光伏", "电池片": "光伏", "光伏设备": "光伏", "生物医药": "创新药", "临床": "创新药", "BD": "创新药", "License-out": "创新药", "集采": "创新药", "化学制药": "创新药", "生物制品": "创新药", "证券": "券商", "两融": "券商", "经纪": "券商", "投行": "券商"}, "entries": [{"id": "2026-12-24.evening", "date": "2026-12-24", "weekday": "周四", "edition": "evening", "edition_label": "晚刊", "slot": "17:30", "url": "issues/2026/12/24/evening/", "title": "自动化设备领涨，上证指数-0.03%", "headline": "上证指数3577.59点（-0.03%），两市成交9541.7亿，涨2655跌2", "sectors": ["半导体", "汽车零部件", "电机", "医疗服务"], "news_count": 14}]}</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

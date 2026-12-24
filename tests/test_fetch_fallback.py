@@ -1,0 +1,205 @@
+from __future__ import annotations
+
+import json
+from datetime import date, datetime
+from pathlib import Path
+from types import SimpleNamespace
+
+from tools.fetch import run_fetch
+from tools.lib.calendar_gate import calendar_from_holidays_file
+from tools.lib.constants import EXIT_HARD_FAIL, EXIT_LOCK_BUSY, EXIT_OK, EXIT_PARTIAL, TZ_SHANGHAI
+from tools.lib.fetch_policy import CaptchaError, NonRetryableError, ProviderCircuitBreaker, RetryableError, call_with_retry
+from tools.lib.io_utils import FileLock
+from tools.lib.logger import JsonlLogger
+
+
+def _good_indices():
+    return [
+        {"code": "000001", "name": "上证指数", "value": 3400.0, "chg": 10.0, "chg_pct": 0.29, "prev_close": 3390.0, "amount_yi": 5000.0, "session_date": "2025-06-13", "asof": "2025-06-13T17:30:00+08:00"},
+        {"code": "399001", "name": "深证成指", "value": 10800.0, "chg": 50.0, "chg_pct": 0.47, "prev_close": 10750.0, "amount_yi": 6000.0, "session_date": "2025-06-13", "asof": "2025-06-13T17:30:00+08:00"},
+        {"code": "399006", "name": "创业板指", "value": 2200.0, "chg": 20.0, "chg_pct": 0.92, "prev_close": 2180.0, "amount_yi": 2500.0, "session_date": "2025-06-13", "asof": "2025-06-13T17:30:00+08:00"},
+        {"code": "000688", "name": "科创50", "value": 1000.0, "chg": 5.0, "chg_pct": 0.50, "prev_close": 995.0, "amount_yi": 500.0, "session_date": "2025-06-13", "asof": "2025-06-13T17:30:00+08:00"},
+        {"code": "899050", "name": "北证50", "value": 1100.0, "chg": -2.0, "chg_pct": -0.18, "prev_close": 1102.0, "amount_yi": 150.0, "session_date": "2025-06-13", "asof": "2025-06-13T17:30:00+08:00"},
+    ]
+
+
+def test_retry_on_429_and_circuit_break_on_captcha():
+    calls = {"n": 0}
+    breaker = ProviderCircuitBreaker(failure_threshold=3)
+
+    def flaky():
+        calls["n"] += 1
+        if calls["n"] < 2:
+            raise RetryableError("HTTP 429 rate limit")
+        return "ok"
+
+    res, attempts, _ = call_with_retry("prov", flaky, retries=2, backoff=(0.0,), breaker=breaker, sleep_fn=lambda _: None)
+    assert res == "ok" and attempts == 2
+
+    cap_calls = {"n": 0}
+
+    def captcha_fn():
+        cap_calls["n"] += 1
+        raise CaptchaError("验证码 intercept")
+
+    try:
+        call_with_retry("cls", captcha_fn, retries=3, backoff=(0.0,), breaker=breaker, sleep_fn=lambda _: None)
+    except CaptchaError:
+        pass
+    assert cap_calls["n"] == 1
+    assert breaker.is_open("cls") is True
+
+    # 403 must not retry
+    f403 = {"n": 0}
+
+    def err403():
+        f403["n"] += 1
+        raise NonRetryableError("HTTP 403 Forbidden")
+
+    try:
+        call_with_retry("bad", err403, retries=3, backoff=(0.0,), sleep_fn=lambda _: None)
+    except NonRetryableError:
+        pass
+    assert f403["n"] == 1
+
+
+def test_fetch_fallback_and_partial_degrade_no_zero_fill(tmp_path, cfg):
+    cal = calendar_from_holidays_file()
+    fake = SimpleNamespace(
+        fetch_indices_akshare=lambda d: (_ for _ in ()).throw(RetryableError("timeout")),
+        fetch_indices_efinance=lambda d: _good_indices(),
+        fetch_indices_easyquotation=lambda d: [],
+        fetch_indices_akshare_daily=lambda d: [],
+        fetch_sectors_akshare=lambda: [{"code": "BK1", "name": "半导体", "chg_pct": 2.1, "leader_name": "北方华创", "leader_chg_pct": 4.0}],
+        fetch_breadth_akshare=lambda: {"up": 3000, "down": 1800, "flat": 200, "limit_up": 50, "limit_down": 5, "limit_broken": None, "limit_up_estimated": False, "total_stocks": 5000},
+        fetch_sentiment_akshare=lambda d, lu: {"money_effect_pct": 60.0, "seal_rate_pct": 80.0, "max_streak": 4, "limit_up_count": 50, "limit_broken": 12},
+        fetch_fund_flow_akshare=lambda: {"main_net_yi": -10.5, "main_net_pct": -0.5, "north_net_yi": None, "north_available": False, "north_status": "unavailable", "south_net_yi": 12.3, "hsgt_turnover_yi": None},
+        fetch_news_cls=lambda: (_ for _ in ()).throw(CaptchaError("验证码")),
+        fetch_news_em=lambda: (_ for _ in ()).throw(NonRetryableError("403")),
+        fetch_overseas_yfinance=lambda syms=None: (_ for _ in ()).throw(RetryableError("429")),
+    )
+    out = tmp_path / "out.json"
+    code, data = run_fetch(
+        issue_date=date(2025, 6, 13),
+        edition="evening",
+        cfg=cfg,
+        cal=cal,
+        now=datetime(2025, 6, 13, 17, 32, tzinfo=TZ_SHANGHAI),
+        out_path=out,
+        log_dir=tmp_path / "logs",
+        lock_dir=tmp_path / "locks",
+        adapters=fake,
+        backoff=(0.0,),
+        sleep_fn=lambda _: None,
+    )
+    assert code == EXIT_PARTIAL
+    assert out.is_file()
+    assert data["meta"]["provenance"]["a_share.indices"]["source"] == "efinance.get_realtime_quotes"
+    assert data["a_share"]["capital"]["north_net_yi"] is None
+    assert data["us"] is None and data["jpkr"] is None
+    assert data["a_share"]["turnover"]["total_yi"] == 11000.0  # sh 5000 + sz 6000 only
+
+
+def test_fetch_all_fail_returns_30_no_file(tmp_path, cfg):
+    cal = calendar_from_holidays_file()
+    boom = lambda *a, **kw: (_ for _ in ()).throw(NonRetryableError("down"))
+    fake = SimpleNamespace(
+        fetch_indices_akshare=boom,
+        fetch_indices_efinance=boom,
+        fetch_indices_easyquotation=boom,
+        fetch_indices_akshare_daily=boom,
+        fetch_sectors_akshare=boom,
+        fetch_breadth_akshare=boom,
+        fetch_sentiment_akshare=boom,
+        fetch_fund_flow_akshare=boom,
+        fetch_news_cls=boom,
+        fetch_news_em=boom,
+        fetch_overseas_yfinance=boom,
+    )
+    out = tmp_path / "should_not_exist.json"
+    code, data = run_fetch(
+        issue_date=date(2025, 6, 13),
+        edition="evening",
+        cfg=cfg,
+        cal=cal,
+        now=datetime(2025, 6, 13, 17, 32, tzinfo=TZ_SHANGHAI),
+        out_path=out,
+        log_dir=tmp_path / "logs",
+        lock_dir=tmp_path / "locks",
+        adapters=fake,
+        backoff=(0.0,),
+        sleep_fn=lambda _: None,
+    )
+    assert code == EXIT_HARD_FAIL
+    assert data is None
+    assert not out.exists()
+
+
+def test_lock_contention_and_stale_reclaim(tmp_path, cfg):
+    lock_dir = tmp_path / "locks"
+    lock_dir.mkdir()
+    lock_file = lock_dir / "2025-06-13-evening.lock"
+    with FileLock(lock_file):
+        cal = calendar_from_holidays_file()
+        code, _ = run_fetch(
+            issue_date=date(2025, 6, 13),
+            edition="evening",
+            cfg=cfg,
+            cal=cal,
+            now=datetime(2025, 6, 13, 17, 32, tzinfo=TZ_SHANGHAI),
+            log_dir=tmp_path / "logs",
+            lock_dir=lock_dir,
+            sleep_fn=lambda _: None,
+        )
+        assert code == EXIT_LOCK_BUSY
+
+    # Stale dead-pid lock reclaimed safely
+    lock_file.write_text(json.dumps({"pid": 999999, "host": "other-host", "started_at": 1.0}), encoding="utf-8")
+    reclaimed = FileLock(lock_file, stale_seconds=10)
+    with reclaimed:
+        assert reclaimed.reclaimed_stale is True
+
+
+def test_fetch_deterministic_content_hash(tmp_path, cfg):
+    cal = calendar_from_holidays_file()
+    fake = SimpleNamespace(
+        fetch_indices_akshare=lambda d: _good_indices(),
+        fetch_indices_efinance=lambda d: [],
+        fetch_indices_easyquotation=lambda d: [],
+        fetch_indices_akshare_daily=lambda d: [],
+        fetch_sectors_akshare=lambda: [{"code": "BK1", "name": "半导体", "chg_pct": 2.1, "leader_name": "北方华创", "leader_chg_pct": 4.0}],
+        fetch_breadth_akshare=lambda: {"up": 3000, "down": 1800, "flat": 200, "limit_up": 50, "limit_down": 5, "limit_broken": None, "limit_up_estimated": False, "total_stocks": 5000},
+        fetch_sentiment_akshare=lambda d, lu: {"money_effect_pct": 60.0, "seal_rate_pct": 80.0, "max_streak": 4, "limit_up_count": 50, "limit_broken": 12},
+        fetch_fund_flow_akshare=lambda: {"main_net_yi": -10.5, "main_net_pct": -0.5, "north_net_yi": 20.0, "north_available": True, "north_status": "ok", "south_net_yi": 12.3, "hsgt_turnover_yi": None},
+        fetch_news_cls=lambda: [{"title": "央行开展中期借贷便利操作净投放资金", "source": "财联社", "published_at": "2025-06-13T10:00:00+08:00", "time": "10:00", "url": None, "raw": "流动性保持充裕"}],
+        fetch_news_em=lambda: [],
+        fetch_overseas_yfinance=lambda syms=None: (
+            {"indices": [{"code": "GSPC", "name": "标普500", "value": 6000.0, "prev_close": 5990.0, "chg": 10.0, "chg_pct": 0.17, "session_date": "2025-06-12", "asof": "2025-06-13T04:00:00+08:00"}], "bond_fx": {"us10y_pct": 4.2, "us10y_bp": -1, "dxy": 104.0, "dxy_chg_pct": -0.1, "asof": "2025-06-13T04:00:00+08:00"}},
+            {"nikkei225": 39000.0, "nikkei_chg_pct": 0.5, "nikkei_session_date": "2025-06-13", "usdjpy": 156.0, "usdjpy_chg_pct": 0.1, "kospi": 2700.0, "kospi_chg_pct": 0.3, "kospi_session_date": "2025-06-13", "usdkrw": 1370.0, "asof": "2025-06-13T17:30:00+08:00"},
+        ),
+    )
+    c1, d1 = run_fetch(issue_date=date(2025, 6, 13), edition="evening", cfg=cfg, cal=cal, now=datetime(2025, 6, 13, 17, 32, tzinfo=TZ_SHANGHAI), out_path=tmp_path / "r1.json", log_dir=tmp_path / "logs", lock_dir=tmp_path / "locks", adapters=fake, sleep_fn=lambda _: None)
+    c2, d2 = run_fetch(issue_date=date(2025, 6, 13), edition="evening", cfg=cfg, cal=cal, now=datetime(2025, 6, 13, 17, 32, tzinfo=TZ_SHANGHAI), out_path=tmp_path / "r2.json", log_dir=tmp_path / "logs", lock_dir=tmp_path / "locks", adapters=fake, sleep_fn=lambda _: None)
+    assert c1 == EXIT_OK and c2 == EXIT_OK
+    assert d1["meta"]["content_hash"] == d2["meta"]["content_hash"]
+
+
+def test_jsonl_logger_redacts_secrets(tmp_path):
+    log_path = tmp_path / "audit.jsonl"
+    logger = JsonlLogger(log_path, run_id="r1", issue_date="2025-06-13", slot="evening")
+    logger.emit(
+        stage="fetch",
+        event="fail",
+        provider="yfinance",
+        outcome="error",
+        message="Authorization: Bearer supersecret123 Cookie: sid=abc token=xyz https://api.example.com/q?api_key=999",
+        counts={"api_token": "never_leak"},
+    )
+    raw = log_path.read_text(encoding="utf-8")
+    obj = json.loads(raw.strip())
+    assert obj["run_id"] == "r1"
+    assert "supersecret123" not in raw
+    assert "sid=abc" not in raw
+    assert "xyz" not in raw
+    assert "api_key=999" not in raw
+    assert "never_leak" not in raw

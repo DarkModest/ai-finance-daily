@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://darkmodest.github.io/ai-finance-daily/schemas/data.schema.json",
+  "title": "AI Finance Daily Data Layer",
+  "type": "object",
+  "required": ["meta", "overview", "a_share", "watchlist_sectors", "mainlines", "mapping", "news", "archive"],
+  "additionalProperties": true,
+  "properties": {
+    "meta": {
+      "type": "object",
+      "required": [
+        "schema_version", "issue_id", "issue_date", "weekday", "edition", "slot",
+        "is_trading_day", "calendar_source", "generated_at", "timezone",
+        "window", "data_status", "market_session", "disclaimer", "provenance"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "schema_version": { "type": "string", "pattern": "^1\\." },
+        "issue_id": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}\\.(morning|evening|single)$" },
+        "issue_date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "weekday": { "type": "string" },
+        "edition": { "type": "string", "enum": ["morning", "evening", "single"] },
+        "slot": { "type": "string", "enum": ["08:15", "17:30", "18:00"] },
+        "is_trading_day": { "type": "boolean" },
+        "calendar_source": { "type": "string" },
+        "consecutive_closed_days": { "type": "integer", "minimum": 0 },
+        "generated_at": { "type": "string" },
+        "timezone": { "type": "string", "const": "Asia/Shanghai" },
+        "window": {
+          "type": "object",
+          "required": ["from", "to"],
+          "properties": {
+            "from": { "type": "string" },
+            "to": { "type": "string" }
+          }
+        },
+        "data_status": { "type": "string", "enum": ["ok", "partial", "degraded"] },
+        "market_session": { "type": "string" },
+        "label": { "type": ["string", "null"] },
+        "disclaimer": { "type": "string" },
+        "provenance": { "type": "object" },
+        "notes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "overview": {
+      "type": "object",
+      "required": ["lead_index", "turnover_total_yi", "breadth", "capital", "sentiment", "market_session"],
+      "additionalProperties": true
+    },
+    "a_share": {
+      "type": "object",
+      "required": ["indices", "sectors", "turnover", "breadth", "capital", "sentiment"],
+      "additionalProperties": true,
+      "properties": {
+        "indices": { "type": "array" },
+        "sectors": { "type": "array" },
+        "turnover": { "type": "object" },
+        "breadth": { "type": "object" },
+        "capital": { "type": "object" },
+        "sentiment": { "type": "object" }
+      }
+    },
+    "watchlist_sectors": { "type": "array" },
+    "mainlines": { "type": "array" },
+    "us": { "type": ["object", "null"] },
+    "jpkr": { "type": ["object", "null"] },
+    "mapping": { "type": "array" },
+    "news": {
+      "type": "object",
+      "required": ["policy", "macro", "company", "flash", "counts", "status", "window"],
+      "additionalProperties": true,
+      "properties": {
+        "policy": { "type": "array" },
+        "macro": { "type": "array" },
+        "company": { "type": "array" },
+        "flash": { "type": "array" },
+        "counts": { "type": "object" },
+        "status": { "type": "string", "enum": ["ok", "partial", "degraded"] },
+        "window": { "type": "object" }
+      }
+    },
+    "archive": {
+      "type": "object",
+      "required": ["index_ref"],
+      "additionalProperties": true
+    }
+  }
+}
