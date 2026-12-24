@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime
@@ -37,6 +38,51 @@ from tools.lib.news_signals import (
 )
 
 _NUM_RE = re.compile(r"\d+(?:\.\d+)?")
+
+# Some OpenAI-compatible gateways reject urllib's default User-Agent
+# ("Python-urllib/x.y") at their upstream with 502 "access forbidden".
+_HTTP_USER_AGENT = "ai-finance-daily/1.0"
+
+# Transient gateway drops (SSL EOF / 502 / timeouts) are retried a few times;
+# auth/client errors (4xx) surface immediately so a bad key never silently retries.
+_LLM_MAX_ATTEMPTS = 3
+_LLM_RETRY_BACKOFF_SEC = (2, 5)
+
+
+_DOTENV_LOADED = False
+
+
+def _load_env_file(path: Path | None = None) -> None:
+    """Populate ``os.environ`` from a repo-root ``.env`` (stdlib only).
+
+    The global LLM config (``config.yaml``) only names the secret via
+    ``api_key_env``; the actual key lives in gitignored ``.env`` at runtime.
+    Existing process env always wins, so real env vars and tests are never
+    clobbered.
+    """
+    global _DOTENV_LOADED
+    if _DOTENV_LOADED:
+        return
+    _DOTENV_LOADED = True
+    env_path = Path(path) if path else (Path(__file__).resolve().parents[1] / ".env")
+    try:
+        lines = env_path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[len("export "):].strip()
+        if "=" not in line:
+            continue
+        key, _, val = line.partition("=")
+        key, val = key.strip(), val.strip()
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+            val = val[1:-1]
+        if key:
+            os.environ.setdefault(key, val)
 _BANNED_WORDS: tuple[str, ...] = (
     "荐股", "必涨", "翻倍", "目标价", "抄底", "稳赚", "稳赚不赔", "买入评级",
     "强烈推荐", "保证收益", "包赚", "牛股", "暴富", "涨停板推荐", "翻倍股",
@@ -63,6 +109,7 @@ def _endpoint(base_url: str) -> str:
 
 def http_chat(prompt: str, llm_cfg: dict[str, Any]) -> str:
     """Call an OpenAI-compatible chat endpoint. Raises on any failure."""
+    _load_env_file()
     api_key_env = str(llm_cfg.get("api_key_env") or "")
     api_key = os.environ.get(api_key_env) if api_key_env else None
     if not api_key:
@@ -79,13 +126,29 @@ def http_chat(prompt: str, llm_cfg: dict[str, Any]) -> str:
     req = urllib.request.Request(
         _endpoint(str(llm_cfg.get("base_url") or "")),
         data=data,
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}",
+                 "User-Agent": _HTTP_USER_AGENT},
         method="POST",
     )
     timeout = float(llm_cfg.get("timeout_sec", 30))
-    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - config-controlled URL
-        payload = json.loads(resp.read().decode("utf-8"))
-    return payload["choices"][0]["message"]["content"]
+    last_exc: Exception | None = None
+    for attempt in range(_LLM_MAX_ATTEMPTS):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - config-controlled URL
+                payload = json.loads(resp.read().decode("utf-8"))
+            return payload["choices"][0]["message"]["content"]
+        except urllib.error.HTTPError as exc:
+            last_exc = exc
+            if exc.code < 500 or attempt >= _LLM_MAX_ATTEMPTS - 1:
+                raise
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            last_exc = exc
+            if attempt >= _LLM_MAX_ATTEMPTS - 1:
+                raise
+        time.sleep(_LLM_RETRY_BACKOFF_SEC[min(attempt, len(_LLM_RETRY_BACKOFF_SEC) - 1)])
+    if last_exc is not None:  # pragma: no cover - defensive
+        raise last_exc
+    raise RuntimeError("llm_request_failed")
 
 
 # ---------------------------------------------------------------------------
@@ -493,6 +556,7 @@ def rank_news_data(
     now: datetime | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Return ``(news_rank_object, decisions)`` and optionally write the log."""
+    _load_env_file()
     news_cfg = cfg.get("news_rank") or {}
     generated_at = (now or datetime.now()).astimezone().isoformat(timespec="seconds")
     empty = {"items": [], "generated_at": generated_at, "count": 0}

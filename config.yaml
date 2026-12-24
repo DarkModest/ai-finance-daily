@@ -83,17 +83,17 @@ render:
   minify: false
 
 llm:                      # 全站唯一 LLM 配置，所有需要大模型的功能都复用这里
-  provider: deepseek      # deepseek / qwen / glm / openai_compatible
-  base_url: https://api.deepseek.com
-  api_key_env: DEEPSEEK_API_KEY
-  model: deepseek-chat
+  provider: openai_compatible  # deepseek / qwen / glm / openai_compatible
+  base_url: https://www.geek2api.com/v1
+  api_key_env: LLM_API_KEY
+  model: deepseek-v4.1-flash
   temperature: 0.2
-  timeout_sec: 30
+  timeout_sec: 120
 
 news_rank:                # 今日要闻筛选（引用上面的全局 llm，不单独配模型）
   enabled: true
   use_llm: llm
-  score_threshold: 65
+  score_threshold: 60
   min_items: 2
   max_items: 10
   weights: { llm: 0.75, rule: 0.25, a_share_bonus: 3 }
