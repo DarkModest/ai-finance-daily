@@ -13,7 +13,8 @@ def test_publish_refuses_without_env_flag(tmp_path):
 
 
 def test_publish_whitelist_and_commit_message():
-    assert check_staged_paths(["content/issues/2025/06/a.json", "data/fetched/2025/06/b.json", "public/index.html"]) == []
+    assert check_staged_paths(["content/issues/2025/06/a.json", "public/index.html"]) == []
+    assert check_staged_paths(["data/fetched/2025/06/b.json"]) == ["data/fetched/2025/06/b.json"]
     assert check_staged_paths(["config.yaml", "tools/fetch.py"]) == ["config.yaml", "tools/fetch.py"]
     assert format_commit_message("2025-06-13", "evening") == "daily(2025-06-13): evening 晚刊"
     assert format_commit_message("2025-06-08", "single") == "daily(2025-06-08): single 休市合刊"

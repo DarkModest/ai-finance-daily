@@ -1,0 +1,149 @@
+"""One-command daily runner for Orca Automations.
+
+Gate on the trading calendar, run fetch -> render -> validate -> publish, push the
+publish commit, and print a notification card as the final stdout block.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from datetime import date, datetime
+from pathlib import Path
+from typing import Any, Callable
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tools.lib.calendar_gate import load_calendar
+from tools.lib.constants import EXIT_ENV_FAIL, EXIT_HARD_FAIL, EXIT_OK, TZ_SHANGHAI
+from tools.notify import format_failure_card, format_success_card
+
+BASE_URL = "https://darkmodest.github.io/ai-finance-daily/"
+SLOTS = ("morning", "evening", "single")
+
+
+def _today_shanghai() -> str:
+    return datetime.now(TZ_SHANGHAI).strftime("%Y-%m-%d")
+
+
+def data_path_for(issue_date: str, slot: str, repo_root: Path = ROOT) -> Path:
+    y, m, _ = issue_date.split("-")
+    return Path(repo_root) / "data" / "fetched" / y / m / f"{issue_date}-{slot}.json"
+
+
+def _run(
+    cmd: list[str],
+    *,
+    repo_root: Path,
+    runner: Callable[..., Any],
+    env: dict[str, str] | None = None,
+) -> tuple[int, str]:
+    proc = runner(cmd, cwd=str(repo_root), text=True, capture_output=True, env=env)
+    code = int(getattr(proc, "returncode", 1))
+    out = (getattr(proc, "stdout", "") or "") + (getattr(proc, "stderr", "") or "")
+    return code, out.strip()
+
+
+def _fail(issue_date: str, slot: str, stage: str, error: str) -> tuple[int, str]:
+    card = format_failure_card(issue_date=issue_date, edition=slot, stage=stage, error=error)
+    return EXIT_HARD_FAIL, card
+
+
+def run_daily(
+    *,
+    issue_date: str,
+    slot: str,
+    repo_root: Path = ROOT,
+    runner: Callable[..., Any] = subprocess.run,
+    calendar: Any = None,
+    enable_publish: bool = True,
+    push: bool = True,
+    allow_late: bool = False,
+    base_url: str = BASE_URL,
+) -> tuple[int, str]:
+    """Run one daily edition. Returns (exit_code, final_card_or_skip_message)."""
+    try:
+        day = date.fromisoformat(issue_date)
+    except ValueError:
+        return EXIT_ENV_FAIL, f"ERROR invalid --date: {issue_date}"
+    if slot not in SLOTS:
+        return EXIT_ENV_FAIL, f"ERROR invalid --slot: {slot}"
+
+    cal = calendar if calendar is not None else load_calendar()
+    if not cal.is_trading_day(day) and slot in ("morning", "evening"):
+        return EXIT_OK, "休市，跳过"
+
+    py = sys.executable
+    tools = Path(repo_root) / "tools"
+    fetch_cmd = [py, str(tools / "fetch.py"), "--slot", slot, "--date", issue_date]
+    if allow_late:
+        fetch_cmd.append("--allow-late")
+    data_path = data_path_for(issue_date, slot, repo_root)
+
+    code, out = _run(fetch_cmd, repo_root=repo_root, runner=runner)
+    print(f"[daily] stage=fetch exit={code}", file=sys.stderr)
+    if code != EXIT_OK:
+        return _fail(issue_date, slot, "fetch", f"exit={code} {out[-300:]}")
+
+    render_cmd = [py, str(tools / "render.py"), "--data", str(data_path)]
+    code, out = _run(render_cmd, repo_root=repo_root, runner=runner)
+    print(f"[daily] stage=render exit={code}", file=sys.stderr)
+    if code != EXIT_OK:
+        return _fail(issue_date, slot, "render", f"exit={code} {out[-300:]}")
+
+    validate_cmd = [py, str(tools / "validate.py"), "--site", "public"]
+    code, out = _run(validate_cmd, repo_root=repo_root, runner=runner)
+    print(f"[daily] stage=validate exit={code}", file=sys.stderr)
+    if code != EXIT_OK:
+        return _fail(issue_date, slot, "validate", f"exit={code} {out[-300:]}")
+
+    publish_cmd = [py, str(tools / "publish.py"), "--date", issue_date, "--slot", slot]
+    publish_env = None
+    if enable_publish:
+        publish_env = os.environ.copy()
+        publish_env["FIN_DAILY_PUBLISH"] = "1"
+    code, out = _run(publish_cmd, repo_root=repo_root, runner=runner, env=publish_env)
+    print(f"[daily] stage=publish exit={code}", file=sys.stderr)
+    if code != EXIT_OK:
+        return _fail(issue_date, slot, "publish", f"exit={code} {out[-300:]}")
+
+    if enable_publish and push:
+        code, out = _run(["git", "push", "origin", "HEAD:main"], repo_root=repo_root, runner=runner)
+        if code != EXIT_OK:
+            setup_code, setup_out = _run(["gh", "auth", "setup-git"], repo_root=repo_root, runner=runner)
+            print(f"[daily] gh auth setup-git exit={setup_code}", file=sys.stderr)
+            code, out = _run(["git", "push", "origin", "HEAD:main"], repo_root=repo_root, runner=runner)
+        print(f"[daily] stage=push exit={code}", file=sys.stderr)
+        if code != EXIT_OK:
+            return _fail(issue_date, slot, "push", f"exit={code} {out[-300:]}")
+
+    try:
+        data = json.loads(data_path.read_text(encoding="utf-8"))
+        card = format_success_card(data, base_url=base_url)
+    except Exception as exc:  # card formatting must never turn a good publish into a silent success
+        return _fail(issue_date, slot, "notify", f"{type(exc).__name__}: {exc}")
+    return EXIT_OK, card
+
+
+def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+    parser = argparse.ArgumentParser(description="Run one AI Finance Daily edition end to end")
+    parser.add_argument("--slot", choices=SLOTS, default="evening")
+    parser.add_argument("--date", dest="issue_date", default=_today_shanghai())
+    parser.add_argument("--allow-late", action="store_true", help="Permit an off-schedule manual/e2e fetch")
+    args = parser.parse_args(argv)
+    code, card = run_daily(issue_date=args.issue_date, slot=args.slot, allow_late=args.allow_late)
+    print(card)
+    return code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

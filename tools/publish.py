@@ -14,7 +14,7 @@ if str(ROOT) not in sys.path:
 
 from tools.lib.constants import EDITION_LABELS, EXIT_ENV_FAIL, EXIT_OK
 
-WHITELIST_PREFIXES = ("content/issues", "data/fetched", "public")
+WHITELIST_PREFIXES = ("content/issues", "public")  # data/fetched is gitignored and inlined into public/report.json
 COMMIT_MSG_RE = re.compile(
     r"^(daily\(\d{4}-\d{2}-\d{2}\): (morning|evening|single) \S+|"
     r"fix\(daily\): \d{4}-\d{2}-\d{2} (morning|evening|single) .+)"
