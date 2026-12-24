@@ -32,7 +32,19 @@ MACRO_KW = (
 COMPANY_KW = (
     "公告", "回购", "增持", "减持", "中标", "签订", "订单", "三期临床",
     "临床", "业绩预告", "业绩快报", "分红", "停牌", "复牌", "收购", "重组",
+    "备案", "H股", "招股", "配售",
 )
+# Official central-bank / ministry notices that must bucket into policy, before the
+# generic individual-company "公告" rule can steal them.
+OFFICIAL_NOTICE_RE = re.compile(r"(〔\d{4}〕|中国人民银行|澳门金管局|联合公告)")
+# Private-issuer action verbs: when they appear in the TITLE, an individual company
+# announcement is company news even if the title also name-drops 证监会 (e.g.
+# "易点天下…获得证监会备案"), while official notices that START with a regulator stay policy.
+COMPANY_ACTION_KW = (
+    "回购", "备案", "增持", "减持", "中标", "签订", "订单", "业绩预告",
+    "业绩快报", "停牌", "复牌", "股权激励", "招股", "配售",
+)
+_OFFICIAL_TITLE_PREFIXES = ("证监会", "中国人民银行", "央行", "财政部", "发改委", "商务部", "国务院", "银保监")
 
 # --- finance-relevance gate -------------------------------------------------
 # Professional financial / policy verticals: their rows are always kept (a
@@ -87,19 +99,59 @@ FINANCE_KW = (
 )
 
 
+# Hard non-finance markers: social / political / disaster / war / party-building /
+# self-media soft-ads. Applied even to whitelisted verticals so a whitelist source
+# cannot leak a clearly non-finance row; a strong FINANCE_KW hit overrides the block.
+NON_FINANCE_BLOCK = (
+    "服刑", "捐血", "干细胞", "押解", "济公", "文化人物", "追忆", "渔船", "翻扣",
+    "树兰医院", "误导患者", "遇难", "失联", "走失", "判决", "刑拘", "被捕",
+    # disaster
+    "地震", "台风", "洪灾", "火灾", "爆炸", "救援", "遇险", "坍塌",
+    # war / geopolitics
+    "泽连斯基", "和平计划", "俄乌", "换俘", "停火", "军事计划", "军演", "空袭",
+    "导弹", "加沙", "以色列", "伊朗", "朝鲜", "也门", "战事", "冲突升级",
+    # diplomacy / party-building / internal governance
+    "使馆", "安全提醒", "外交部", "全球治理", "G20", "党建", "党员", "政治引翠",
+    "过紧日子", "领导干部", "违纪违法", "开除党籍", "老干部", "巡视", "换届",
+    "国务院新闻办", "见面会", "总统会见", "会见以",
+    # self-media soft ads / empty titles
+    "点击查看", "扫码关注", "开户福利", "免责声明",
+)
+
+# Internal party/administrative-governance markers that are always non-finance,
+# even when the text also contains a weak finance connector like 财政部/监管.
+HARD_NON_FINANCE = (
+    "政治引领", "过紧日子", "党建", "党员", "违纪违法", "开除党籍", "老干部",
+    "巡视", "换届", "领导干部会议", "严重违纪",
+)
+
+# Self-media columns that are never news, even when they mention a market word.
+SOFT_AD_MARKERS = ("盘中宝", "今日投资舆情热点")
+
+
 def is_finance_relevant(title: str, raw: str = "", source: str = "",
                         *, keep_sources: frozenset[str] | set[str] | None = None) -> bool:
     """Return True when a news row belongs in a finance/macro daily.
 
-    * Whitelisted vertical sources (``FINANCE_VERTICAL_SOURCES``) are always kept.
-    * Every other source (generic portals, CCTV, and any unknown feed) is kept
-      only when the title/raw contains one of ``FINANCE_KW``.
+    * A row carrying a hard NON_FINANCE_BLOCK marker is dropped unless it also hits
+      a strong finance keyword (so ``财政部 … 政治引翠`` is dropped but
+      ``中美经贸磋商`` survives).
+    * Whitelisted vertical sources (``FINANCE_VERTICAL_SOURCES``) are kept after that.
+    * Every other source is kept only when the title/raw contains ``FINANCE_KW``.
     """
     src = _WS_RE.sub("", str(source or ""))
     keep = FINANCE_VERTICAL_SOURCES if keep_sources is None else frozenset(keep_sources)
+    title_s = str(title or "")
+    if any(s in title_s for s in SOFT_AD_MARKERS):
+        return False
+    if any(h in title_s for h in HARD_NON_FINANCE):
+        return False
+    strong_fin = any(k in title_s for k in FINANCE_KW)
+    if any(b in title_s for b in NON_FINANCE_BLOCK) and not strong_fin:
+        return False
     if src in keep:
         return True
-    blob = f"{title or ''} {str(raw or '')[:200]}"
+    blob = f"{title_s} {str(raw or '')[:200]}"
     return any(k in blob for k in FINANCE_KW)
 
 
@@ -241,7 +293,15 @@ def normalize_title(title: str) -> str:
 
 
 def classify_news(title: str, raw: str = "") -> str:
+    title_s = str(title or "")
+    # Individual-issuer action in the title → company, ahead of a generic 证监会 mention.
+    if any(k in title_s for k in COMPANY_ACTION_KW) and not title_s.startswith(_OFFICIAL_TITLE_PREFIXES):
+        return "company"
     blob = f"{title} {raw[:120]}"
+    # Official central-bank / ministry notices are policy, even though they contain
+    # "公告"; individual-company filings (回购/备案/H股) fall through to company.
+    if OFFICIAL_NOTICE_RE.search(blob):
+        return "policy"
     if any(k in blob for k in POLICY_KW):
         return "policy"
     if any(k in blob for k in MACRO_KW):

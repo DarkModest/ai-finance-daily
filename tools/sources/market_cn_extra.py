@@ -402,7 +402,11 @@ def fetch_industry_boards_full() -> tuple[list[dict], dict[str, dict]]:
             added += 1
         return added
 
-    # --- industry: THS summary primary ---
+    # --- industry: THS 90-industry is the single primary 口径 ---
+    # Only ONE industry source feeds the sector table at a time. Shenwan (申万二级)
+    # and Eastmoney are fallbacks used solely when THS fails, never concatenated
+    # alongside THS (that produced 165 duplicated boards with no leader/turnover).
+    industry_rows: list[dict] = []
     ths_code_map: dict[str, str] = {}
     start = _now_ms()
     try:
@@ -414,36 +418,40 @@ def fetch_industry_boards_full() -> tuple[list[dict], dict[str, dict]]:
                 ths_code_map[n] = c
     except Exception:  # noqa: BLE001 - code map is optional
         ths_code_map = {}
-    _ = _elapsed_ms(start)
 
     start = _now_ms()
     try:
         df = ak.stock_board_industry_summary_ths()
         rows = _industry_from_ths_summary(df, ths_code_map) if df is not None else []
-        added = _add(rows)
-        provenance["industry_ths"] = _prov("ok" if added else "unavailable", added, None, _elapsed_ms(start))
+        if rows:
+            industry_rows = rows
+        provenance["industry_ths"] = _prov("ok" if rows else "unavailable", len(rows), None, _elapsed_ms(start))
     except Exception as exc:  # noqa: BLE001
         provenance["industry_ths"] = _prov(_classify_exc(exc), 0, str(exc)[:200], _elapsed_ms(start))
 
-    # --- industry: Eastmoney (secondary / may be throttled) ---
+    # --- industry: Eastmoney fallback (attempted for provenance; used only when THS failed) ---
     start = _now_ms()
     try:
         df = ak.stock_board_industry_name_em()
         rows = _industry_from_em(df) if df is not None else []
-        added = _add(rows)
-        provenance["industry_em"] = _prov("ok" if added else "unavailable", added, None, _elapsed_ms(start))
+        if rows and not industry_rows:
+            industry_rows = rows
+        provenance["industry_em"] = _prov("ok" if rows else "unavailable", len(rows), None, _elapsed_ms(start))
     except Exception as exc:  # noqa: BLE001
         provenance["industry_em"] = _prov(_classify_exc(exc), 0, str(exc)[:200], _elapsed_ms(start))
 
-    # --- industry: Shenwan (supplementary) ---
+    # --- industry: Shenwan fallback (used only when THS and EM both empty) ---
     start = _now_ms()
     try:
         df = ak.index_spot_sw()
         rows = _industry_from_sw(df) if df is not None else []
-        added = _add(rows)
-        provenance["industry_sw"] = _prov("ok" if added else "unavailable", added, None, _elapsed_ms(start))
+        if rows and not industry_rows:
+            industry_rows = rows
+        provenance["industry_sw"] = _prov("ok" if rows else "unavailable", len(rows), None, _elapsed_ms(start))
     except Exception as exc:  # noqa: BLE001
         provenance["industry_sw"] = _prov(_classify_exc(exc), 0, str(exc)[:200], _elapsed_ms(start))
+
+    _add(industry_rows)
 
     # --- concept: Eastmoney primary ---
     start = _now_ms()
@@ -624,7 +632,7 @@ def _load_watchlist() -> dict[str, Any]:
         "sectors": ["半导体", "光伏", "创新药", "券商"],
         "keywords": ["设备", "存储", "光模块", "CPO", "组件", "集采", "并购", "两融"],
         "alias": {
-            "半导体": ["芯片", "IC", "晶圆", "封测", "设备", "材料", "存储", "半导体设备"],
+            "半导体": ["芯片", "IC", "晶圆", "封测", "集成电路", "存储"],
             "光伏": ["组件", "硅料", "逆变器", "电池片", "光伏设备"],
             "创新药": ["生物医药", "临床", "BD", "License-out", "集采", "化学制药", "生物制品"],
             "券商": ["证券", "两融", "经纪", "投行"],

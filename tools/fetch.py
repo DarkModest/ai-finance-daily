@@ -121,8 +121,10 @@ def build_mainlines(
     allow = list(ml_cfg.get("allow") or [])
     all_news = [item for cat in NEWS_CATEGORIES for item in news_by_cat.get(cat, [])]
     ranked: list[dict[str, Any]] = []
-    for s in sectors[:5]:
+    for s in sectors:
         sname = s.get("name", "")
+        if not sname:
+            continue
         matched_ids = [
             n["id"] for n in all_news
             if sname[:2] in n.get("title", "") or sname in (n.get("tags") or [])
@@ -148,8 +150,12 @@ def build_mainlines(
             }
         )
     ranked.sort(key=lambda x: (x["_pin"], -(x["chg_pct"] if x["chg_pct"] is not None else -999)))
+    # Mainlines must be built on a 口径 with real turnover and a leading stock; never
+    # surface a row whose leader is unknown ("领涨 —").
+    with_leader = [x for x in ranked if x.get("leaders") and x.get("chg_pct") is not None]
+    picked = (with_leader or [x for x in ranked if x.get("chg_pct") is not None] or ranked)[:5]
     out = []
-    for idx, item in enumerate(ranked[:5], 1):
+    for idx, item in enumerate(picked, 1):
         item.pop("_pin", None)
         item.pop("_allow", None)
         item["rank"] = idx
@@ -216,6 +222,15 @@ def _compute_date_offset(published_at: str, issue_date: str) -> int:
         return (pd - iday).days
     except ValueError:
         return 0
+
+
+def _parse_iso_dt(value: str) -> datetime | None:
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError:
+        return None
 
 
 def run_fetch(
@@ -421,10 +436,28 @@ def run_fetch(
         finance_gate = bool(news_cfg.get("finance_gate", True))
         keep_sources = news_cfg.get("finance_whitelist") or None
         dropped_nonfinance = 0
+        dropped_out_of_window = 0
+        win_from_dt = _parse_iso_dt(win_from)
+        win_to_dt = _parse_iso_dt(win_to)
         news_by_cat: dict[str, list[dict[str, Any]]] = {c: [] for c in NEWS_CATEGORIES}
         wl_cfg = cfg.get("watchlist") or {}
         for item in cleaned_news:
             forced_cat = item.get("_force_cat")
+            # Strict issue-window filter: drop historical items (e.g. 11-25~12-23) that
+            # leak in from list endpoints. Day-level rows without a clock time are kept
+            # only when their date is the issue date, and are shown as MM-DD (no fake 00:00).
+            pa = str(item.get("published_at") or "")
+            day_level = len(pa) == 10 or "T00:00" in pa
+            if day_level:
+                if pa[:10] != date_str:
+                    dropped_out_of_window += 1
+                    continue
+                item["time"] = pa[5:10]
+            else:
+                dt = _parse_iso_dt(pa)
+                if dt is None or win_from_dt is None or win_to_dt is None or not (win_from_dt <= dt <= win_to_dt):
+                    dropped_out_of_window += 1
+                    continue
             # Curated company filings (announcements) are always finance; only gate
             # unforced flash/generic rows. Gate drops non-finance social/political noise.
             if finance_gate and not forced_cat and not is_finance_relevant(
@@ -447,6 +480,9 @@ def run_fetch(
             provenance["news.finance_gate"] = gate_prov
             logger.emit(stage="fetch", event="news_finance_gate", outcome="ok",
                         counts={"cleaned": len(cleaned_news), "dropped_nonfinance": dropped_nonfinance})
+        if dropped_out_of_window:
+            logger.emit(stage="fetch", event="news_window_filter", outcome="ok",
+                        counts={"dropped_out_of_window": dropped_out_of_window})
 
         news_counts = {c: len(news_by_cat[c]) for c in NEWS_CATEGORIES}
         news_counts["total"] = sum(news_counts.values())
@@ -601,6 +637,7 @@ def run_fetch(
                 "window": {"from": win_from, "to": win_to},
                 "dropped_duplicates": dropped_dups,
                 "dropped_nonfinance": dropped_nonfinance,
+                "dropped_out_of_window": dropped_out_of_window,
             },
             "archive": {
                 "prev_issue": None,

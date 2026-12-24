@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import json
 import time
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Callable
 
 import requests
@@ -125,15 +125,15 @@ US_LEADERS = [
     Spec("TSM", "leader", "US", "台积电", yahoo="TSM", sina="gb_tsm", tencent="usTSM"),
 ]
 JP_LEADERS = [
-    Spec("7203", "leader", "JP", "丰田汽车", yahoo="7203.T"),
-    Spec("6758", "leader", "JP", "索尼", yahoo="6758.T"),
-    Spec("9984", "leader", "JP", "软银", yahoo="9984.T"),
-    Spec("8035", "leader", "JP", "东京电子", yahoo="8035.T"),
-    Spec("6857", "leader", "JP", "爱德万测试", yahoo="6857.T"),
+    Spec("7203", "leader", "JP", "丰田汽车", yahoo="7203.T", tencent="jp7203"),
+    Spec("6758", "leader", "JP", "索尼", yahoo="6758.T", tencent="jp6758"),
+    Spec("9984", "leader", "JP", "软银", yahoo="9984.T", tencent="jp9984"),
+    Spec("8035", "leader", "JP", "东京电子", yahoo="8035.T", tencent="jp8035"),
+    Spec("6857", "leader", "JP", "爱德万测试", yahoo="6857.T", tencent="jp6857"),
 ]
 KR_LEADERS = [
-    Spec("005930", "leader", "KR", "三星电子", yahoo="005930.KS"),
-    Spec("000660", "leader", "KR", "SK海力士", yahoo="000660.KS"),
+    Spec("005930", "leader", "KR", "三星电子", yahoo="005930.KS", tencent="kr005930"),
+    Spec("000660", "leader", "KR", "SK海力士", yahoo="000660.KS", tencent="kr000660"),
 ]
 
 ALL_SPECS: list[Spec] = (
@@ -652,6 +652,7 @@ def fetch_overseas_multi(
         entry.pop("_primary", None)
         entry.pop("_fallback", None)
 
+    _apply_freshness(filled, asof)
     us_obj = _build_us_obj(filled, asof)
     jpkr_obj = _build_jpkr_obj(filled, asof)
     extras = _build_extras(filled)
@@ -660,6 +661,32 @@ def fetch_overseas_multi(
         raise RuntimeError("all overseas sources failed (no quotes from any provider)")
 
     return us_obj, jpkr_obj, extras, provenance
+
+
+def _apply_freshness(filled: dict[str, dict[str, Any]], asof: str, max_age_days: int = 3) -> None:
+    """Mark a quote stale (blank its change) when its session_date is too old.
+
+    Prevents an expired print (e.g. VIX session_date 2026-12-07) from showing a
+    fake +0.00% as if it were today's move. Missing session_date is left untouched.
+    """
+    try:
+        asof_d = date.fromisoformat(asof[:10])
+    except ValueError:
+        return
+    for q in filled.values():
+        if not q:
+            continue
+        sd = q.get("session_date")
+        if not sd:
+            continue
+        try:
+            sd_d = date.fromisoformat(str(sd)[:10])
+        except ValueError:
+            continue
+        if (asof_d - sd_d).days > max_age_days:
+            q["stale"] = True
+            q["chg"] = None
+            q["chg_pct"] = None
 
 
 def _build_us_obj(filled: dict[str, dict[str, Any]], asof: str) -> dict[str, Any] | None:
@@ -677,6 +704,7 @@ def _build_us_obj(filled: dict[str, dict[str, Any]], asof: str) -> dict[str, Any
                 "chg": q["chg"],
                 "chg_pct": q["chg_pct"],
                 "session_date": q["session_date"],
+                **({"stale": True} if q.get("stale") else {}),
                 "asof": asof,
             }
         )

@@ -124,7 +124,7 @@
                 <span class="seg down" style="width:{{ '%.2f'|format(br.down / btot * 100) }}%"></span>
               </div>
               <div class="breadth-foot meta">
-                <span>涨停 {{ br.limit_up if br.limit_up is not none else '—' }} 家 ｜ 跌停 {{ br.limit_down if br.limit_down is not none else '—' }} 家</span>
+                <span>涨停 {{ br.limit_up if br.limit_up is not none else '—' }} 家 ｜ 跌停 {{ br.limit_down if br.limit_down is not none else '—' }} 家（全市场涨跌口径）</span>
                 <span>上涨家数占比 {{ '%.1f%%'|format(br.up / btot * 100) }}</span>
               </div>
             {% else %}
@@ -312,11 +312,9 @@
           <label class="sr-only" for="wireSource">按来源筛选</label>
           <select id="wireSource">
             <option value="all">全部来源</option>
-            <option value="财联社">财联社</option>
-            <option value="东方财富">东方财富</option>
-            <option value="证监会">证监会</option>
-            <option value="财政部">财政部</option>
-            <option value="发改委">发改委</option>
+            {% for src in news_sources %}
+            <option value="{{ src }}">{{ src }}</option>
+            {% endfor %}
           </select>
         </div>
         <div class="wire-filters-row">
@@ -394,7 +392,7 @@
                 <tr>
                   <th scope="row">{{ u.name }}<span class="gl-sub">{{ u.code }}</span></th>
                   <td class="num g-val" data-label="最新">{{ '%.2f'|format(u.value) if u.value is not none else '—' }}</td>
-                  <td class="num g-chg {{ chgcls(u.chg_pct) }}" data-label="涨跌">{{ pct(u.chg_pct) }}</td>
+                  <td class="num g-chg {{ chgcls(u.chg_pct) }}" data-label="涨跌">{{ pct(u.chg_pct) }}{% if u.stale and u.session_date %}<span class="gl-sub">{{ u.session_date }}</span>{% endif %}</td>
                 </tr>
                 {% endfor %}
               {% else %}
@@ -422,13 +420,13 @@
             <div><dt>美债10Y<span class="gl-sub">收益率</span></dt><dd class="num">{{ '%.2f%%'|format(bf.us10y_pct) if (bf and bf.us10y_pct is not none) else '—' }}</dd><dd class="num small {{ chgcls(bf.us10y_bp) if bf else 'flat' }}">{{ '%+dbp'|format(bf.us10y_bp) if (bf and bf.us10y_bp is not none) else '—' }}</dd></div>
             <div><dt>美元指数<span class="gl-sub">DXY</span></dt><dd class="num">{{ '%.2f'|format(bf.dxy) if (bf and bf.dxy is not none) else '—' }}</dd><dd class="num small {{ chgcls(bf.dxy_chg_pct) if bf else 'flat' }}">{{ pct(bf.dxy_chg_pct) if (bf and bf.dxy_chg_pct is not none) else '—' }}</dd></div>
             {% for f in (ox.fx | default([])) %}
-            <div><dt>{{ f.pair }}</dt><dd class="num">{{ '%.2f'|format(f.value) if f.value is not none else '—' }}</dd><dd class="num small {{ chgcls(f.chg_pct) }}">{{ pct(f.chg_pct) }}</dd></div>
+            <div><dt>{{ f.pair }}</dt><dd class="num">{{ '%.4f'|format(f.value) if f.value is not none else '—' }}</dd><dd class="num small {{ chgcls(f.chg_pct) }}">{{ pct(f.chg_pct) }}</dd></div>
             {% endfor %}
             {% for c in (ox.commodities | default([])) %}
             <div><dt>{{ c.name }}<span class="gl-sub">{{ c.unit }}</span></dt><dd class="num">{{ '%.2f'|format(c.value) if c.value is not none else '—' }}</dd><dd class="num small {{ chgcls(c.chg_pct) }}">{{ pct(c.chg_pct) }}</dd></div>
             {% endfor %}
           </dl>
-          <p class="fine">缺失海外指标显示为 “—”（不补 0）；日韩汇率仅列水平值（见上表/下表）。</p>
+          <p class="fine">缺失海外指标显示为 “—”（不补 0）；过期报价不冒充当日涨跌。</p>
         </div>
       </div>
 

@@ -13,6 +13,15 @@ from typing import Any
 _DT_PREFIX_RE = re.compile(r"^\s*\d{1,2}\s*[-/]\s*\d{1,2}\s+\d{1,2}:\d{2}(?::\d{2})?\s*")
 _ENTITY_RE = re.compile(r"&(?:[a-zA-Z]{2,8}|#\d{1,6}|#x[0-9a-fA-F]{1,4});")
 _ORG_SUFFIX_RE = re.compile(r"^(?:[^\s]{2,16}(?:基金|证券|银行|期货|保险|信托|资管|公司|集团|报社|传媒|资讯))$")
+# Only strip benign formatting tags (br/p/span/...); never swallow arbitrary tags
+# such as <script> from untrusted titles (those must remain and be HTML-escaped).
+_HTML_TAG_RE = re.compile(
+    r"<\/?(?:br|p|div|span|font|a|em|strong|b|i|u|li|ul|ol|img|hr|table|tr|td|th)\b[^>]{0,60}>",
+    re.IGNORECASE,
+)
+_STRAY_CLOSE_BRACKET_RE = re.compile(r"(?<![【\[])\s*】")
+# Trailing portal feed furniture such as "快讯 · 商务部4小时前".
+_FEED_SUFFIX_RE = re.compile(r"\s*(?:快讯\s*)?[·•|]?\s*[^·•|\s]{0,12}\d+\s*(?:分钟|小时|天)前\s*$")
 
 
 def _unescape_text(s: str) -> str:
@@ -68,6 +77,20 @@ def _strip_noise_prefixes(s: str, source: str = "") -> tuple[str, bool]:
     # Remove consecutive '-->' fragments and bare HTML comment closers
     s = re.sub(r"(?:-{2,}>\s*)+", " ", s)
     s = s.replace("<!--", " ").replace("-->", " ")
+    # Strip literal HTML tags (<br/>, <p> ...) that survive entity unescaping
+    if _HTML_TAG_RE.search(s):
+        s = _HTML_TAG_RE.sub(" ", s)
+        had = True
+    # Drop a leading / isolated '】' fragment left over from a broken bracket prefix
+    if "】" in s and "【" not in s and "[" not in s:
+        s = _STRAY_CLOSE_BRACKET_RE.sub(" ", s)
+        had = True
+    s = re.sub(r"^[\s】\]]+", "", s)
+    if _FEED_SUFFIX_RE.search(s) and ("快讯" in s or "前" in s):
+        stripped = _FEED_SUFFIX_RE.sub("", s).strip()
+        if len(stripped) >= 8:
+            s = stripped
+            had = True
     s = re.sub(r"\s+", " ", s).strip(" -—|·:：\t\n\r")
     return s, had
 

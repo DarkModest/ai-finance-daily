@@ -67,7 +67,11 @@ def scan_entries(public_dir: str | Path, watchlist_sectors: list[str] | None = N
             if b.get("type") == "news_group"
         )
         dek = str(rmeta.get("dek") or "")
-        headline = dek.split("。", 1)[0][:40]
+        # Emit the first full semantic sentence (no fixed-width hard cut, which
+        # previously clipped "涨2717跌22" out of "涨2717跌2271").
+        headline = dek.split("。", 1)[0].strip() if dek else ""
+        if not headline:
+            headline = dek.strip()
         entries.append(
             {
                 "id": str(rmeta.get("issue_id") or f"{issue_date}.{edition}"),

@@ -194,3 +194,40 @@ def test_dedupe_and_clean_news_bakes_clean_titles():
     assert all("海富通基金" not in it["title"] for it in kept)
     assert any("扎实推动中央驻渝预算单位" in it["title"] for it in kept)
     assert all("--" not in it.get("raw", "") for it in kept)
+
+
+# --------------------------------------------------------------------------- #
+# requirement 3.2: HTML tags (<br/>) and isolated '】' are stripped
+# --------------------------------------------------------------------------- #
+def test_title_cleanup_html_tags_and_stray_bracket():
+    from tools.render import clean_news_title
+
+    out = clean_news_title("【重磅】<br/>央行开展4000亿元逆回购操作<br/>维护流动性合理充裕")
+    assert "<br/>" not in out and "<" not in out and ">" not in out
+    assert "央行" in out and "逆回购" in out
+
+    esc = clean_news_title("A &lt;br/&gt; B 公司公告")
+    assert "&lt;" not in esc and "<br" not in esc
+
+    stray = clean_news_title("】12-24 08:00 某公司：签订重大合同")
+    assert not stray.startswith("】")
+    assert "签订重大合同" in stray
+
+
+# --------------------------------------------------------------------------- #
+# requirement 3.1: whitelisted verticals still drop clear non-finance rows;
+# requirement 3.3: official notices vs individual company filings bucket correctly
+# --------------------------------------------------------------------------- #
+def test_whitelist_still_blocked_and_buckets():
+    from tools.lib.fetch_policy import classify_news
+
+    # Vertical source but clear party-building / soft-ad content -> dropped.
+    assert is_finance_relevant("财政部重庆监管局：强化政治引领 习惯过紧日子", "", "财政部") is False
+    assert is_finance_relevant("盘中宝】这家公司中标大单", "", "财联社") is False
+    # Vertical genuine finance kept.
+    assert is_finance_relevant("央行开展4000亿元MLF操作", "", "央行") is True
+
+    assert classify_news("中国人民银行公告〔2026〕第31号") == "policy"
+    assert classify_news("央行与澳门金管局联合公告") == "policy"
+    assert classify_news("易点天下发行H股备案获受理") == "company"
+    assert classify_news("三星电气首次回购公司股份") == "company"

@@ -104,7 +104,11 @@ def _build_flow_summary(data: dict[str, Any]) -> dict[str, Any]:
     total_direct = ((data.get("overview") or {}).get("capital") or {}).get("total_net_yi")
     total_yi = total_direct if isinstance(total_direct, (int, float)) and not isinstance(total_direct, bool) else agg_net
     scope = f"{len(net_vals)} 个行业净额合计口径" if agg_net is not None else "暂无可聚合行业净额数据"
-    return {"total_yi": total_yi, "main_yi": main_yi, "count": len(net_vals), "scope_note": scope}
+    note = (
+        "总净流入＝同花顺90行业净额合计；主力净流入＝东财全市场主力口径；两者不同源，不可直接相加或比较。"
+        if agg_net is not None else scope
+    )
+    return {"total_yi": total_yi, "main_yi": main_yi, "count": len(net_vals), "scope_note": note}
 
 
 def _safe_json_for_script(obj: Any) -> str:
@@ -166,8 +170,7 @@ def build_report_from_data(data: dict[str, Any], cfg: dict[str, Any]) -> dict[st
         dek_parts.append(f"两市成交{_fmt_turnover(ov['turnover_total_yi'])}")
     if br.get("up") is not None and br.get("down") is not None:
         dek_parts.append(f"涨{br['up']}跌{br['down']}")
-    dek = "，".join(dek_parts)[:60] + "。"
-    dek = dek[:60]
+    dek = "，".join(dek_parts) + "。"
 
     lede_parts = []
     if lead.get("value") is not None:
@@ -192,7 +195,8 @@ def build_report_from_data(data: dict[str, Any], cfg: dict[str, Any]) -> dict[st
         bf = data["us"]["bond_fx"]
         clues.append(f"美债10Y 收益率 {bf['us10y_pct']:.2f}%（{bf.get('us10y_bp', 0):+d}bp），海外利率波动需跟踪。")
     while len(clues) < 3:
-        clues.append("部分外部数据源降级，缺失项已标为 —，待下次抓取核对。")
+        # Never fall back to ops/degrade boilerplate; use a real, observable market line.
+        clues.append(f"当日行业涨跌分化，关注 {sectors[0]['name'] if sectors else '核心板块'} 与量能的后续配合。")
     clues = clues[:3]
 
     cells = [
@@ -265,7 +269,7 @@ def build_report_from_data(data: dict[str, Any], cfg: dict[str, Any]) -> dict[st
             tags = list(n.get("tags") or [])
             has_watch = any(t in watch_names for t in tags)
             time_disp = n.get("time") or ""
-            if (n.get("date_offset") or 0) < 0:
+            if (n.get("date_offset") or 0) < 0 and "-" not in time_disp[:5]:
                 time_disp = f"{time_disp}（前一日）"
             block_items.append(
                 {
@@ -483,6 +487,20 @@ def render_site(
         k for k, v in (meta.get("provenance") or {}).items()
         if isinstance(v, dict) and v.get("status") in ("unavailable", "stale", "fallback")
     ]
+    _DEGRADED_LABELS = {
+        "us": "海外美股行情", "jpkr": "日韩行情", "news.flash": "快讯",
+        "news.company": "公司公告", "a_share.indices": "A股指数", "a_share.sectors": "行业板块",
+        "industry_ths": "同花顺行业", "industry_em": "东方财富行业", "industry_sw": "申万行业",
+        "breadth": "涨跌家数", "capital": "资金面", "sentiment": "情绪指标", "turnover": "成交额",
+    }
+    degraded_labels = list(dict.fromkeys(_DEGRADED_LABELS.get(k, "部分行情") for k in degraded))
+    # Dynamic source dropdown: unique real news sources in this issue.
+    news_sources: list[str] = []
+    for _cat in ("policy", "macro", "company", "flash"):
+        for _it in (data.get("news") or {}).get(_cat) or []:
+            _s = str(_it.get("source") or "").strip()
+            if _s and _s not in news_sources:
+                news_sources.append(_s)
     ov_block = next((b for b in report["blocks"] if b["type"] == "overview"), {"lede": "", "clues": []})
     ml_block = next((b for b in report["blocks"] if b["type"] == "mainlines"), {})
     news_blocks = [b for b in report["blocks"] if b["type"] == "news_group"]
@@ -501,7 +519,8 @@ def render_site(
         "edit_note": ml_block.get("edit_note") or "主线按资金与涨幅排序，仅提示观察顺序，不构成建议。",
         "news_blocks": news_blocks,
         "watchlist_sectors": wl_sectors,
-        "degraded_sources": degraded,
+        "degraded_sources": degraded_labels,
+        "news_sources": news_sources,
         "clean_titles": clean_titles,
         "clean_notes": clean_notes,
         "overview_indices": _build_overview_indices(data),

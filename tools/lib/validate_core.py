@@ -156,7 +156,11 @@ def validate_data(data: dict[str, Any], *, strict_schema: bool = True) -> list[s
             pub = item.get("published_at") or ""
             tm = item.get("time") or ""
             if len(pub) >= 16 and tm and pub[11:16] != tm:
-                errors.append(f"A11 news {nid} time {tm} != published_at HH:MM {pub[11:16]}")
+                # Day-level rows carry no real clock time: a MM-DD display is valid
+                # (we never fake 00:00 for date-only announcements).
+                day_level_ok = pub[11:16] == "00:00" and tm == pub[5:10]
+                if not day_level_ok:
+                    errors.append(f"A11 news {nid} time {tm} != published_at HH:MM {pub[11:16]}")
 
     if meta.get("data_status") == "ok":
         prov = meta.get("provenance") or {}
