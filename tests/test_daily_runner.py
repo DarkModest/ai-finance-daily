@@ -101,3 +101,16 @@ def test_failure_stops_before_commit_and_push(tmp_path, sample_data):
     assert "render.py" not in joined
     assert "publish.py" not in joined
     assert "git push" not in joined
+
+
+def test_non_trading_single_still_generates_and_skips_fetch_gate(tmp_path, sample_data):
+    _write_data(tmp_path, sample_data, issue_date="2026-12-26", slot="single")
+    runner = FakeRunner()
+    code, card = run_daily(
+        issue_date="2026-12-26", slot="single", repo_root=tmp_path,
+        runner=runner, calendar=FixedCalendar(False),
+    )
+    assert code == 0
+    fetch_call = next(c for c in runner.calls if "fetch.py" in " ".join(c[0]))
+    assert "--skip-gate" in fetch_call[0]
+    assert "publish.py" in runner.joined()

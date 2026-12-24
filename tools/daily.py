@@ -74,12 +74,17 @@ def run_daily(
         return EXIT_ENV_FAIL, f"ERROR invalid --slot: {slot}"
 
     cal = calendar if calendar is not None else load_calendar()
-    if not cal.is_trading_day(day) and slot in ("morning", "evening"):
+    is_trading = cal.is_trading_day(day)
+    if not is_trading and slot in ("morning", "evening"):
         return EXIT_OK, "休市，跳过"
 
     py = sys.executable
     tools = Path(repo_root) / "tools"
     fetch_cmd = [py, str(tools / "fetch.py"), "--slot", slot, "--date", issue_date]
+    if not is_trading and slot == "single":
+        # single must still produce a 休市合刊 on any closed day; fetch's own
+        # single gate only fires on the final closed day, so bypass it here.
+        fetch_cmd.append("--skip-gate")
     if allow_late:
         fetch_cmd.append("--allow-late")
     data_path = data_path_for(issue_date, slot, repo_root)
