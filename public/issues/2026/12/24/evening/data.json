@@ -104,7 +104,7 @@
       "2024-08-19 起北向资金不再披露单日净买入额，缺省标 null/unavailable，不补 0。",
       "本期为补跑/非标准窗口抓取，数据截止时间以 generated_at 为准。"
     ],
-    "content_hash": "sha256:16d364b05d94688ff9d27ed637d564cff71a5955201ba680570f9674a34024ac"
+    "content_hash": "sha256:47a7d96cc0ecece26062790892e366ed239f1fb1b77677610463bc9156e9d1d6"
   },
   "overview": {
     "lead_index": {
@@ -31929,10 +31929,31 @@
       {
         "rank": 1,
         "category": "基本面",
-        "headline": "央行25日开展2000亿元MLF操作",
-        "summary": "央行公告，为保持银行体系流动性充裕，2026年12月25日将以固定数量、利率招标、多重价位中标方式开展2000亿元MLF操作，期限为1年期。",
-        "reason": "央行MLF操作直接关系银行体系流动性，属于资金面政策信息，对市场流动性预期有影响。",
-        "score": 71,
+        "headline": "上交所研究推出REITs ETF产品",
+        "summary": "上交所发布关于进一步优化不动产投资信托基金（REITs）发行交易机制有关事项的通知，称将在中国证监会指导下丰富REITs指数体系，研究推出REITs交易型开放式基金（ETF）产品。通知还提出推动将REITs纳入沪深港通，并持续推动保险资金、社保基金、年金基金等中长期资金参与REITs投资。",
+        "reason": "交易所层面优化REITs发行交易机制，涉及ETF产品、沪深港通及中长期资金参与，属于资金入市制度类重大政策。",
+        "score": 76,
+        "ids": [
+          "n_e7b252f022"
+        ],
+        "sectors": [
+          "REITs",
+          "券商",
+          "公募基金"
+        ],
+        "sources": [
+          "财联社"
+        ],
+        "direction": "利好",
+        "key_numbers": []
+      },
+      {
+        "rank": 2,
+        "category": "基本面",
+        "headline": "央行开展2000亿元MLF操作",
+        "summary": "央行公告称，为保持银行体系流动性充裕，2026年12月25日，中国人民银行将以固定数量、利率招标、多重价位中标方式开展2000亿元MLF操作，期限为1年期。",
+        "reason": "央行公开市场中期流动性操作，规模与期限明确，关系银行体系流动性充裕预期；原文未披露到期量，方向按中性处理。",
+        "score": 73,
         "ids": [
           "n_aa54d2e2e7"
         ],
@@ -31943,42 +31964,22 @@
         "sources": [
           "财联社"
         ],
-        "direction": "利好",
+        "direction": "中性",
         "key_numbers": [
-          "2026年12月25日",
           "2000亿元",
-          "1年期"
+          "1年期",
+          "2026年12月25日"
         ]
-      },
-      {
-        "rank": 2,
-        "category": "基本面",
-        "headline": "上交所研究推出REITs ETF产品",
-        "summary": "上交所发布通知，将丰富REITs指数体系、研究推出REITs交易型开放式基金（ETF）产品，并推动公募基金加大REITs配置、推动REITs纳入沪深港通。",
-        "reason": "交易所优化REITs发行交易机制，涉及ETF产品、公募配置与中长期资金入市，属资本市场制度性利好。",
-        "score": 63,
-        "ids": [
-          "n_e7b252f022"
-        ],
-        "sectors": [
-          "REITs",
-          "公募基金"
-        ],
-        "sources": [
-          "财联社"
-        ],
-        "direction": "利好",
-        "key_numbers": []
       }
     ],
-    "generated_at": "2026-12-24T22:03:05+08:00",
+    "generated_at": "2026-12-24T22:57:24+08:00",
     "count": 2,
     "mode": "llm",
     "llm_available": true,
     "status": "ok"
   },
   "news_rank_ids": [
-    "n_aa54d2e2e7",
-    "n_e7b252f022"
+    "n_e7b252f022",
+    "n_aa54d2e2e7"
   ]
 }
