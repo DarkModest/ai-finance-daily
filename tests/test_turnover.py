@@ -80,4 +80,26 @@ def test_render_shows_yesterday_and_change(sample_data, cfg, tmp_path):
     assert code == 0
     html = (pub / "index.html").read_text(encoding="utf-8")
     assert "昨日" in html and "较昨日" in html and "%" in html
-    assert "1.03万亿" in html
+    stat_html = html.split("stat stat-turnover", 1)[1].split("资金 · 净流入", 1)[0]
+    assert "万亿" not in stat_html and "沪深两市合计" not in stat_html
+    assert "11200.0<span class=\"unit\">亿</span>" in stat_html
+    assert "昨日 10341.6 亿" in stat_html
+    assert '<span class="turnover-chg up">较昨日 +8.3%</span>' in stat_html
+
+    # 昨日值/涨跌幅缺失时只显示可用部分，互不残留多余分隔符
+    for prev, chg, expect_prev, expect_chg in (
+        (None, 2.5, False, True),
+        (10000.0, None, True, False),
+        (None, None, False, False),
+    ):
+        d2 = json.loads(json.dumps(sample_data, ensure_ascii=False))
+        t2 = d2["a_share"]["turnover"]
+        t2["prev_yi"], t2["chg_pct"] = prev, chg
+        data_file2 = tmp_path / f"data_{prev}_{chg}.json"
+        data_file2.write_text(json.dumps(d2, ensure_ascii=False), encoding="utf-8")
+        code2, _ = render_site(data_path=data_file2, public_dir=tmp_path / f"pub_{prev}_{chg}", content_dir=tmp_path / "content", cfg=cfg)
+        assert code2 == 0
+        html2 = (tmp_path / f"pub_{prev}_{chg}" / "index.html").read_text(encoding="utf-8")
+        stat = html2.split('stat stat-turnover', 1)[1].split("资金 · 净流入", 1)[0]
+        assert ('class="turnover-prev"' in stat) is expect_prev
+        assert ("较昨日" in stat) is expect_chg

@@ -264,7 +264,6 @@ main{display:block}
 .idx-val{font-family:var(--num);font-weight:600;font-size:17px;padding-left:10px!important;white-space:nowrap}
 .idx-chg{font-family:var(--sans);font-weight:600;font-size:13px;padding-left:10px!important;white-space:nowrap}
 .tri{font-size:11px;margin-right:3px;vertical-align:0}
-.idx-amt{padding-left:12px!important;font-family:var(--sans);font-size:12.5px;color:var(--ink-soft);white-space:nowrap}
 
 .breadth{margin-top:16px;padding-top:13px;border-top:1px solid var(--rule)}
 .breadth-head{display:flex;flex-wrap:wrap;gap:4px 18px;margin-bottom:7px;font:600 12.5px/1.4 var(--sans)}
@@ -786,7 +785,6 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
 .idx-val{font-size:17px;font-weight:700;}
 .idx-chg{font-family:var(--sans);font-size:14px;font-weight:700;}
 .tri{margin-right:3px;font-size:14px;}
-.idx-amt{font-size:13px;color:var(--ink-soft);}
 
 .breadth{margin-top:18px;padding:14px 16px;background:var(--paper-2);border:1px solid var(--rule);border-top:3px solid var(--ink);}
 .breadth-head{font:700 15px/1.4 var(--sans);gap:6px 22px;align-items:baseline;}
@@ -1412,7 +1410,8 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
 .idx-code{font-size:11px;color:var(--muted);margin-top:1px;}
 .idx-val{font-size:16px;font-weight:700;text-align:right;}
 .idx-chg{font-family:var(--sans);font-size:14px;font-weight:700;text-align:right;white-space:nowrap;}
-.idx-amt{font-size:13px;color:var(--ink-soft);text-align:right;}
+.idx-link{color:inherit;text-decoration:none;}
+.idx-link:hover{color:inherit;text-decoration:none;}
 .idx-note{font-size:12px;color:var(--muted);margin:6px 0 0;line-height:1.45;}
 
 .ov-stats{display:flex;flex-direction:column;justify-content:flex-start;gap:14px;padding:2px 0 0 22px;margin:0;border:0;border-left:1px solid var(--rule-2);background:transparent;box-shadow:none;width:100%;}
@@ -1467,8 +1466,7 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
   .idx-code{display:inline;font-size:10.5px;margin-left:4px;margin-top:0;line-height:1.2;color:var(--muted);}
   .idx-table .idx-val{display:table-cell;font-size:14px;font-weight:700;text-align:right;padding:6px 0 6px 6px;}
   .idx-table .idx-chg{display:table-cell;font-size:13.5px;text-align:right;padding:6px 0 6px 6px;border:0;border-radius:0;white-space:nowrap;}
-  .idx-table .idx-amt{display:table-cell;font-size:12px;text-align:right;padding:6px 0 6px 6px;color:var(--ink-soft);}
-  .idx-table .idx-val::before,.idx-table .idx-amt::before{content:none;}
+  .idx-table .idx-val::before{content:none;}
   .idx-note{font-size:11.5px;margin-top:5px;line-height:1.4;}
 
   .ov-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;padding:10px 0 0;margin:0;border-left:0;border-top:1px solid var(--rule-2);background:transparent;}
@@ -1535,4 +1533,18 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
   .nr-summary{font-size:14px;}
   .wire-master-btn{min-height:54px;padding:11px 12px;gap:8px;}
   .wire-master-label{font-size:16px;}
+}
+
+/* 成交量卡字号与涨跌幅强调（不影响资金卡） */
+.stat-turnover .stat-k{font-size:13px;}
+.stat-turnover .stat-big{font-size:40px;line-height:1.08;letter-spacing:-.01em;white-space:nowrap;}
+.stat-turnover .stat-big .unit{font-size:15px;margin-left:5px;}
+.stat-turnover .turnover-prev{white-space:nowrap;}
+.stat-turnover .turnover-chg{font-weight:700;font-size:14px;white-space:nowrap;}
+@media (max-width:760px){
+  .stat-turnover .stat-k{font-size:12px;}
+  .stat-turnover .stat-big{font-size:32px;}
+  .stat-turnover .stat-big .unit{font-size:13px;margin-left:4px;}
+  .stat-turnover .stat-sub{font-size:12px;}
+  .stat-turnover .turnover-chg{font-size:13px;}
 }

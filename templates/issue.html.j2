@@ -101,17 +101,18 @@
           <div class="idx-group">
             <h3 class="idx-group-h">A股指数</h3>
             <table class="idx-table idx-table-a">
-              <caption class="sr-only">A股三大指数行情（含成交额）</caption>
+              <caption class="sr-only">A股三大指数行情</caption>
               <thead>
-                <tr><th scope="col" class="meta">指数</th><th scope="col" class="num">点位</th><th scope="col" class="num">涨跌幅</th><th scope="col" class="num">成交额</th></tr>
+                <tr><th scope="col" class="meta">指数</th><th scope="col" class="num">点位</th><th scope="col" class="num">涨跌幅</th></tr>
               </thead>
               <tbody>
                 {% for idx in overview_indices if idx.market == 'a' %}
+                {% set icode = idx.code|string %}
+                {% set secid = {'000001': '1.000001', '000688': '1.000688', '399001': '0.399001', '399006': '0.399006', '899050': '0.899050'}.get(icode) or ('1.' ~ icode if icode.startswith('000') else '0.' ~ icode) %}
                 <tr>
-                  <th scope="row"><span class="idx-name">{{ idx.name }}</span><span class="idx-code">{{ idx.code }}</span></th>
+                  <th scope="row"><span class="idx-name"><a class="idx-link" href="https://quote.eastmoney.com/unify/r/{{ secid }}" target="_blank" rel="noopener noreferrer">{{ idx.name }}</a></span><span class="idx-code">{{ idx.code }}</span></th>
                   <td class="num idx-val" data-label="点位">{{ '%.2f'|format(idx.value) if idx.value is not none else '—' }}</td>
                   <td class="num idx-chg {{ chgcls(idx.chg_pct) }}" data-label="涨跌幅">{% if idx.chg_pct is not none %}<span class="tri" aria-hidden="true">{{ '▲' if idx.chg_pct > 0 else ('▼' if idx.chg_pct < 0 else '■') }}</span>{{ '%+.2f%%'|format(idx.chg_pct) }}{% else %}—{% endif %}</td>
-                  <td class="num idx-amt" data-label="成交额">{{ '%.1f 亿'|format(idx.amount_yi) if idx.amount_yi is not none else '—' }}</td>
                 </tr>
                 {% endfor %}
               </tbody>
@@ -139,20 +140,19 @@
 
         <div class="ov-side">
         <aside class="ov-stats" aria-label="量能与净流入">
-          <div class="stat">
-            <div class="stat-k meta">量能 · 两市成交</div>
+          <div class="stat stat-turnover">
+            <div class="stat-k meta">成交量</div>
             {% set tyi = data.a_share.turnover.total_yi %}
             {% if tyi is not none %}
-              {% if tyi >= 10000 %}
-              <div class="stat-big">{{ '%.2f'|format(tyi / 10000) }}<span class="unit">万亿</span></div>
-              {% else %}
               <div class="stat-big">{{ '%.1f'|format(tyi) }}<span class="unit">亿</span></div>
-              {% endif %}
             {% else %}
               <div class="stat-big">—</div>
             {% endif %}
             {% set pyi = data.a_share.turnover.prev_yi %}
-            <p class="stat-sub meta">沪深两市合计{% if pyi is not none %} · 昨日 {% if pyi >= 10000 %}{{ '%.2f'|format(pyi / 10000) }}万亿{% else %}{{ '%.1f'|format(pyi) }}亿{% endif %}{% if data.a_share.turnover.chg_pct is not none %} · 较昨日 <span class="{{ 'up' if data.a_share.turnover.chg_pct > 0 else 'down' }}">{{ '%+.1f%%'|format(data.a_share.turnover.chg_pct) }}</span>{% endif %}{% endif %}</p>
+            {% set tchg = data.a_share.turnover.chg_pct %}
+            {% if pyi is not none or tchg is not none %}
+            <p class="stat-sub meta">{% if pyi is not none %}<span class="turnover-prev">昨日 {{ '%.1f'|format(pyi) }} 亿</span>{% endif %}{% if pyi is not none and tchg is not none %} · {% endif %}{% if tchg is not none %}<span class="turnover-chg {{ chgcls(tchg) }}">较昨日 {{ '%+.1f%%'|format(tchg) }}</span>{% endif %}</p>
+            {% endif %}
           </div>
           <div class="stat">
             <div class="stat-k meta">资金 · 净流入</div>
@@ -160,7 +160,6 @@
               <div><dt>总净流入</dt><dd class="{{ chgcls(flow_summary.total_yi) }}">{{ '%+.2f 亿'|format(flow_summary.total_yi) if flow_summary.total_yi is not none else '—' }}</dd></div>
               <div><dt>主力净流入</dt><dd class="{{ chgcls(flow_summary.main_yi) }}">{{ '%+.2f 亿'|format(flow_summary.main_yi) if flow_summary.main_yi is not none else '—' }}</dd></div>
             </dl>
-            <p class="stat-sub meta">{{ flow_summary.scope_note }} ｜ 北向：—（已停披露）</p>
           </div>
         </aside>
 

@@ -99,7 +99,7 @@ def test_v2_site_contract_with_fixture(tmp_path, sample_data, cfg):
 
     expected_wire = sum(len(grp["items"]) for grp in _wire_groups(d))
     assert probe.wire_items == expected_wire
-    assert "—（已停披露）" in html
+    assert "—（已停披露）" not in html
     assert "<script>alert(1)</script>" not in html
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
     assert 'meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"' in html
@@ -281,10 +281,15 @@ def test_gemini_review_visual_and_mobile_fixes(tmp_path, sample_data, cfg):
     assert 'class="idx-table idx-table-a"' in html and 'class="idx-table idx-table-os"' in html
     assert "海外指数仅列点位与涨跌幅" not in html
     assert "idx-note" not in html
-    # 海外表头不含「成交额」列，全页仅 A 股表出现一次「成交额」表头
+    # A股/海外表头均不含「成交额」列；A股指数名带东财链接
     os_table = html.split("idx-table idx-table-os", 1)[1].split("</table>", 1)[0]
-    assert "成交额" not in os_table
-    assert html.count(">成交额<" ) == 1
+    a_table = html.split("idx-table idx-table-a", 1)[1].split("</table>", 1)[0]
+    assert "成交额" not in os_table and "成交额" not in a_table
+    assert html.count(">成交额<" ) == 0
+    assert 'class="idx-amt"' not in html
+    assert "https://quote.eastmoney.com/unify/r/1.000001" in a_table
+    assert "https://quote.eastmoney.com/unify/r/0.399001" in a_table
+    assert "https://quote.eastmoney.com/unify/r/0.399006" in a_table
 
     # 2.4: archive placeholder shortened so 390px never clips it
     assert 'placeholder="日期或关键词，如 半导体、' in html

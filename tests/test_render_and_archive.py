@@ -37,7 +37,7 @@ def test_render_deterministic_and_autoescape_and_null_safe(tmp_path, sample_data
     assert html1 == html2
     assert "<script>alert(1)</script>" not in html1
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html1
-    assert "—（已停披露）" in html1
+    assert "—（已停披露）" not in html1
 
 
 def test_archive_366_day_rolling_prune_and_idempotency(tmp_path):
