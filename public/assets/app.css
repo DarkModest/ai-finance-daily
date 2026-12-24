@@ -947,9 +947,9 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
 .wire-h{font-size:15.5px;font-weight:700;line-height:1.55;color:var(--ink);overflow-wrap:anywhere;}
 .wire-h .mark{font-size:11px;margin-left:6px;padding:1px 5px;border:1px solid var(--accent);color:var(--accent);white-space:nowrap;font-weight:600;vertical-align:1px;}
 .wire-note{font-size:13.5px;line-height:1.65;color:var(--ink-soft);margin-top:5px;overflow-wrap:anywhere;}
-.wire-src{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:6px;font-size:12px;color:var(--muted);}
-.w-src-name{font-size:12px;color:var(--ink-soft);font-weight:600;}
-.wire-url.meta{min-height:44px;min-width:44px;padding:0 10px;margin:2px 0;display:inline-flex;align-items:center;font-size:12px;color:var(--accent);border:1px solid var(--rule);background:var(--paper-2);border-radius:2px;text-decoration:none;}
+.wire-src{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-top:6px;font-size:12px;line-height:1.5;color:var(--muted);}
+.w-src-name{font-size:12px;line-height:1.5;color:var(--ink-soft);font-weight:600;}
+.wire-url.meta{min-height:0;min-width:44px;padding:0 10px;margin:2px 0;display:inline-flex;align-items:center;font-size:12px;line-height:1.5;color:var(--accent);border:1px solid var(--rule);background:var(--paper-2);border-radius:2px;text-decoration:none;}
 .wire-empty{font-size:14px;padding:14px 0;}
 
 /* ---------- 05 美日韩 ---------- */
@@ -1186,7 +1186,7 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
   .wire-h{font-size:15.5px;line-height:1.55;}
   .wire-note{font-size:14px;line-height:1.6;}
   .wire-src{gap:2px 10px;}
-  .wire-url.meta{min-height:44px;font-size:12.5px;padding:0 11px;}
+  .wire-url.meta{min-height:44px;font-size:12px;line-height:1.5;padding:0 11px;}
 
   /* 05 外盘紧凑三列表格 + 双列龙头卡 */
   .gl-top{gap:16px;}
@@ -1306,9 +1306,9 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
 .wire-item{padding:9px 0;}
 .wire-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 14px;}
 .wire-h{flex:1 1 220px;min-width:0;font-size:18px;font-weight:700;line-height:1.42;}
-.wire-line .wire-src{margin:0 0 0 auto;flex:0 0 auto;display:inline-flex;flex-wrap:nowrap;align-items:center;gap:8px;white-space:nowrap;}
-.wire-line .wire-src .w-src-name{white-space:nowrap;}
-.wire-url.meta{min-height:44px;min-width:44px;margin:0;padding:0 9px;font-size:12px;}
+.wire-line .wire-src{margin:0 0 0 auto;flex:0 1 auto;min-width:0;max-width:100%;display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;white-space:normal;font-size:12px;line-height:1.5;}
+.wire-line .wire-src .w-src-name{white-space:normal;overflow-wrap:anywhere;line-height:1.5;}
+.wire-url.meta{min-height:0;min-width:44px;margin:0;padding:0 9px;font-size:12px;line-height:1.5;}
 .wire-note{margin-top:4px;font-size:14px;line-height:1.5;}
 
 .stat-big{font-size:28px;}
@@ -1340,8 +1340,8 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
   .wire-item{padding:10px 0;}
   .wire-line{align-items:flex-start;gap:2px 8px;}
   .wire-h{flex:1 1 100%;font-size:17.5px;line-height:1.4;}
-  .wire-line .wire-src{width:100%;justify-content:flex-end;margin-left:0;gap:6px;font-size:12px;}
-  .wire-url.meta{font-size:12px;padding:0 10px;min-height:44px;}
+  .wire-line .wire-src{width:100%;justify-content:flex-end;margin-left:0;gap:2px 6px;font-size:12px;line-height:1.5;}
+  .wire-url.meta{font-size:12px;line-height:1.5;padding:0 10px;min-height:44px;}
 
 
   .heat.sector-summary{margin-top:14px;padding-top:12px;}
@@ -1393,7 +1393,7 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
 .wire-url.meta{border:0;background:transparent;padding:0 2px;text-decoration:none;border-bottom:1px solid transparent;border-radius:0;}
 .wire-url.meta:hover{border-bottom-color:currentColor;background:transparent;}
 @media (max-width:760px){
-  .wire-url.meta{padding:0 4px;min-height:44px;}
+  .wire-url.meta{padding:0 4px;min-height:44px;font-size:12px;line-height:1.5;}
 }
 
 /* ============================================================
