@@ -36,6 +36,7 @@ from tools.lib.fetch_policy import (
     call_with_retry,
     classify_news,
     dedupe_and_clean_news,
+    is_finance_relevant,
     match_watchlist_tags,
 )
 from tools.lib.io_utils import FileLock, LockBusyError, atomic_write_json, compute_data_hash
@@ -416,15 +417,36 @@ def run_fetch(
                 logger.emit(level="WARN", stage="fetch", event="announcements_fail", provider="cninfo+em", outcome="error", message=str(exc))
 
         cleaned_news, dropped_dups = dedupe_and_clean_news(raw_news, max_items=max(len(raw_news), 300))
+        news_cfg = ((cfg.get("sources") or {}).get("news") or {})
+        finance_gate = bool(news_cfg.get("finance_gate", True))
+        keep_sources = news_cfg.get("finance_whitelist") or None
+        dropped_nonfinance = 0
         news_by_cat: dict[str, list[dict[str, Any]]] = {c: [] for c in NEWS_CATEGORIES}
         wl_cfg = cfg.get("watchlist") or {}
         for item in cleaned_news:
-            cat = item.pop("_force_cat", None) or classify_news(item["title"], item.get("raw") or "")
+            forced_cat = item.get("_force_cat")
+            # Curated company filings (announcements) are always finance; only gate
+            # unforced flash/generic rows. Gate drops non-finance social/political noise.
+            if finance_gate and not forced_cat and not is_finance_relevant(
+                item.get("title", ""), item.get("raw") or "", item.get("source", ""),
+                keep_sources=keep_sources,
+            ):
+                dropped_nonfinance += 1
+                continue
+            cat = forced_cat or classify_news(item["title"], item.get("raw") or "")
+            item.pop("_force_cat", None)
             item["date_offset"] = _compute_date_offset(item.get("published_at", ""), date_str)
             item["tags"] = match_watchlist_tags(f"{item['title']} {item.get('raw') or ''}", wl_cfg)
             item["note"] = None
             item["importance"] = 1 if cat == "policy" else (2 if item["tags"] else 3)
             news_by_cat[cat].append(item)
+
+        if finance_gate:
+            gate_prov = _prov("is_finance_relevant", "ok", 1, 0)
+            gate_prov["dropped_nonfinance"] = dropped_nonfinance
+            provenance["news.finance_gate"] = gate_prov
+            logger.emit(stage="fetch", event="news_finance_gate", outcome="ok",
+                        counts={"cleaned": len(cleaned_news), "dropped_nonfinance": dropped_nonfinance})
 
         news_counts = {c: len(news_by_cat[c]) for c in NEWS_CATEGORIES}
         news_counts["total"] = sum(news_counts.values())
@@ -578,6 +600,7 @@ def run_fetch(
                 "status": news_obj_status,
                 "window": {"from": win_from, "to": win_to},
                 "dropped_duplicates": dropped_dups,
+                "dropped_nonfinance": dropped_nonfinance,
             },
             "archive": {
                 "prev_issue": None,

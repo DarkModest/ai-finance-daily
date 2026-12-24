@@ -32,6 +32,75 @@ COMPANY_KW = (
     "临床", "业绩预告", "业绩快报", "分红", "停牌", "复牌", "收购", "重组",
 )
 
+# --- finance-relevance gate -------------------------------------------------
+# Professional financial / policy verticals: their rows are always kept (a
+# whitelist prevents the keyword gate from ever false-killing genuine finance).
+FINANCE_VERTICAL_SOURCES = frozenset({
+    "财联社", "金十数据", "中国证券网", "中国证券报", "第一财经",
+    "央行", "证监会", "财政部", "发改委", "统计局", "巨潮资讯",
+})
+
+# Broad general-purpose feeds (portals + TV news + WeChat-style push feeds).
+# Their rows only survive when they contain a finance keyword below. 东方财富 /
+# 新浪财经 / 同花顺 are market portals whose *flash* feeds also carry social
+# fluff, so they are gated too; their company filings are exempted separately via
+# the ``_force_cat`` marker in tools/fetch.py.
+GENERIC_NEWS_SOURCES = frozenset({
+    "澎湃新闻", "央视新闻联播", "央视快评", "央视", "新华网", "人民网",
+    "中国新闻网", "环球网", "观察者网", "界面新闻", "东方财富", "新浪财经",
+    "同花顺", "新浪", "网易", "搜狐", "腾讯新闻", "凤凰网",
+})
+
+# Substrings that mark a row as finance / macro relevant.  Compound market words
+# (涨停/上涨/……) are used instead of bare 涨/跌 so social words like "黄瓜涨价"
+# are not accidentally kept.
+FINANCE_KW = (
+    # securities / market
+    "证券", "股票", "A股", "港股", "美股", "指数", "板块", "题材", "概念股",
+    "涨停", "跌停", "上涨", "下跌", "涨幅", "跌幅", "大涨", "大跌", "拉升",
+    "走弱", "走高", "走低", "异动", "主力", "成交额", "成交量", "成交", "换手",
+    "北向", "沪股通", "深股通", "融资", "融券", "打新", "两融", "宽基", "ETF",
+    # fundamentals / corporate actions
+    "营收", "净利", "利润", "业绩", "财报", "年报", "季报", "中报", "预告",
+    "IPO", "上市", "退市", "并购", "重组", "减持", "增持", "回购", "分红",
+    "定增", "增发", "配股", "股权", "质押", "商誉", "市值", "估值", "中标",
+    "合同", "订单", "扩产", "减产", "产能", "供货", "客户", "毛利",
+    # money / banking / policy
+    "社融", "信贷", "贷款", "货币", "银行", "保险", "券商", "基金", "债",
+    "利率", "汇率", "降准", "降息", "加息", "央行", "财政", "税收", "监管",
+    "证监会", "银保监", "金融监管", "外汇", "逆回购", "MLF", "LPR", "流动性",
+    "存款", "准备金", "专项资金", "国债", "地方债",
+    # property
+    "楼市", "房地产", "房贷", "住房", "土拍", "拿地", "房企", "公积金",
+    "现房销售", "保障房", "城市更新",
+    # trade / macro
+    "关税", "贸易", "进出口", "出口", "进口", "经济", "GDP", "CPI", "PPI",
+    "PMI", "工业", "制造业", "消费", "零售", "投资", "供需", "库存", "大宗",
+    "原油", "黄金", "白银", "铜", "铝", "钢", "煤", "锂", "芯片", "半导体",
+    "新能源", "光伏", "汽车", "医药", "创新药", "临床", "白酒", "电价", "油价",
+    "天然气", "期货", "主力合约", "现货", "涨停板",
+    # macro / industrial-policy connectors that must not be false-killed
+    "经贸", "磋商", "服务业", "数据要素", "扩能提质", "以旧换新", "稳增长",
+    "逆周期", "产业链", "供应链", "对外开放", "专项债",
+)
+
+
+def is_finance_relevant(title: str, raw: str = "", source: str = "",
+                        *, keep_sources: frozenset[str] | set[str] | None = None) -> bool:
+    """Return True when a news row belongs in a finance/macro daily.
+
+    * Whitelisted vertical sources (``FINANCE_VERTICAL_SOURCES``) are always kept.
+    * Every other source (generic portals, CCTV, and any unknown feed) is kept
+      only when the title/raw contains one of ``FINANCE_KW``.
+    """
+    src = _WS_RE.sub("", str(source or ""))
+    keep = FINANCE_VERTICAL_SOURCES if keep_sources is None else frozenset(keep_sources)
+    if src in keep:
+        return True
+    blob = f"{title or ''} {str(raw or '')[:200]}"
+    return any(k in blob for k in FINANCE_KW)
+
+
 
 class NonRetryableError(RuntimeError):
     """Error that must degrade immediately without retry."""

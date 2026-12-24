@@ -124,7 +124,10 @@ def test_real_data_v2_render_and_archive_page(tmp_path):
     html = _render(tmp_path, fetched, cfg)
     probe = DomProbe()
     probe.feed(html)
-    assert probe.wire_items == 1516, f"expected 1516 wire items, got {probe.wire_items}"
+    import json
+    _d = json.loads(fetched.read_text(encoding="utf-8"))
+    expected_wire = sum(len(_d["news"].get(c, [])) for c in ("policy", "macro", "company", "flash"))
+    assert probe.wire_items == expected_wire, f"expected {expected_wire} wire items, got {probe.wire_items}"
     assert probe.header_tags == 0
     assert html.count("★关注") >= 4
     assert "undefined" not in re.sub(r"<script[^>]*>.*?</script>", "", html, flags=re.S)
@@ -230,8 +233,12 @@ def test_owner_v2_revision_overview_and_wire(tmp_path):
     assert "165 板块热力带" not in html and 'class="heat-grid"' not in html
     assert "dist-rows" in ov  # 直方图保留
 
-    # Real flow aggregate: sum of 90 industry_flow.net_yi = -8.99
-    assert "-8.99 亿" in ov
+    # Real flow aggregate: sum of industry_flow.net_yi, derived from the dataset
+    import json
+    _d = json.loads(fetched.read_text(encoding="utf-8"))
+    _flow = _d.get("market_extras", {}).get("industry_flow") or []
+    _flow_sum = sum(float(it.get("net_yi") or 0) for it in _flow)
+    assert f"{_flow_sum:.2f} 亿" in ov
 
     # Dirty real-data items cleaned in rendered HTML
     assert "-->" not in ov_clean

@@ -47,6 +47,9 @@ sources:
     enabled: true
     max_total: 300                            # 去重后总量上限
     per_source_timeout_sec: 12
+    finance_gate: true                        # 通用源做财经相关性门控，丢弃社会/时政条目
+    finance_whitelist:                        # 财经垂直源白名单：一律保留，不误杀
+      [财联社, 金十数据, 中国证券网, 中国证券报, 第一财经, 央行, 证监会, 财政部, 发改委, 统计局, 巨潮资讯]
   market_cn:                                  # 公告 / 全行业 / 资金情绪（tools/sources/market_cn_extra.py）
     announcements_enabled: true
     industry_full: true                       # 全行业（THS/东财/申万），不截断前 20
