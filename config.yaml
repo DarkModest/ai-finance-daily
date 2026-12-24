@@ -86,7 +86,7 @@ llm:                      # 全站唯一 LLM 配置，所有需要大模型的�
   provider: openai_compatible  # deepseek / qwen / glm / openai_compatible
   base_url: https://cf.a6api.net/v1
   api_key_env: LLM_API_KEY
-  model: hy4-flash
+  model: deepseek-v4.1-flash-1017
   temperature: 0.2
   timeout_sec: 120
 
