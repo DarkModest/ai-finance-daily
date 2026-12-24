@@ -9,7 +9,7 @@
     "is_trading_day": true,
     "calendar_source": "akshare",
     "consecutive_closed_days": 0,
-    "generated_at": "2026-12-24T18:41:22+08:00",
+    "generated_at": "2026-12-24T20:10:14+08:00",
     "timezone": "Asia/Shanghai",
     "window": {
       "from": "2026-12-24T08:15:00+08:00",
@@ -23,78 +23,78 @@
       "a_share.indices": {
         "source": "easyquotation.sina",
         "status": "fallback",
-        "fetched_at": "2026-12-24T18:40:45+08:00",
+        "fetched_at": "2026-12-24T20:09:19+08:00",
         "attempts": 1,
-        "latency_ms": 78
+        "latency_ms": 63
       },
       "a_share.sectors": {
         "source": "adapters.fetch_sectors_full",
         "status": "ok",
-        "fetched_at": "2026-12-24T18:40:51+08:00",
+        "fetched_at": "2026-12-24T20:09:27+08:00",
         "attempts": 1,
-        "latency_ms": 5593
+        "latency_ms": 7811
       },
       "a_share.breadth": {
         "source": "akshare.stock_market_activity_legu",
         "status": "ok",
-        "fetched_at": "2026-12-24T18:40:51+08:00",
+        "fetched_at": "2026-12-24T20:09:27+08:00",
         "attempts": 1,
-        "latency_ms": 172
+        "latency_ms": 171
       },
       "a_share.sentiment": {
         "source": "akshare.stock_zt_pool_em",
         "status": "ok",
-        "fetched_at": "2026-12-24T18:40:51+08:00",
+        "fetched_at": "2026-12-24T20:09:27+08:00",
         "attempts": 1,
-        "latency_ms": 218
+        "latency_ms": 110
       },
       "a_share.capital": {
         "source": "akshare.stock_fund_flow_market_em",
         "status": "ok",
-        "fetched_at": "2026-12-24T18:40:52+08:00",
+        "fetched_at": "2026-12-24T20:09:28+08:00",
         "attempts": 1,
-        "latency_ms": 375
+        "latency_ms": 139
       },
       "news.flash": {
         "source": "news_cn.collect_news",
         "status": "ok",
-        "fetched_at": "2026-12-24T18:40:58+08:00",
+        "fetched_at": "2026-12-24T20:09:33+08:00",
         "attempts": 1,
-        "latency_ms": 5906
+        "latency_ms": 4953
       },
       "news.company": {
         "source": "cninfo+em_notice",
         "status": "ok",
-        "fetched_at": "2026-12-24T18:41:01+08:00",
+        "fetched_at": "2026-12-24T20:09:36+08:00",
         "attempts": 1,
         "latency_ms": 0
       },
       "news.finance_gate": {
         "source": "is_finance_relevant",
         "status": "ok",
-        "fetched_at": "2026-12-24T18:41:01+08:00",
+        "fetched_at": "2026-12-24T20:09:36+08:00",
         "attempts": 1,
         "latency_ms": 0,
-        "dropped_nonfinance": 11
+        "dropped_nonfinance": 4
       },
       "us": {
         "source": "multi_source",
         "status": "ok",
-        "fetched_at": "2026-12-24T18:41:15+08:00",
+        "fetched_at": "2026-12-24T20:09:50+08:00",
         "attempts": 1,
-        "latency_ms": 13781
+        "latency_ms": 14000
       },
       "jpkr": {
         "source": "multi_source",
         "status": "ok",
-        "fetched_at": "2026-12-24T18:41:15+08:00",
+        "fetched_at": "2026-12-24T20:09:50+08:00",
         "attempts": 1,
-        "latency_ms": 13781
+        "latency_ms": 14000
       },
       "a_share.turnover_prev": {
         "source": "sse_szse",
         "status": "ok",
-        "fetched_at": "2026-12-24T18:41:15+08:00",
+        "fetched_at": "2026-12-24T20:09:54+08:00",
         "attempts": 1,
         "latency_ms": 0
       }
@@ -104,7 +104,7 @@
       "2024-08-19 起北向资金不再披露单日净买入额，缺省标 null/unavailable，不补 0。",
       "本期为补跑/非标准窗口抓取，数据截止时间以 generated_at 为准。"
     ],
-    "content_hash": "sha256:9eaf24b2f8e30d6188e6b3a8b24d3fc8bf73dcc382cfb9a1cae9e2d77b8c21ca"
+    "content_hash": "sha256:703241dacb6dd7a9c967f7a7eb4b9b50a89e0c9d4d90ac03032cb0c736432648"
   },
   "overview": {
     "lead_index": {
@@ -148,7 +148,7 @@
         "low": 3568.09,
         "amount_yi": 5403.7,
         "session_date": "2026-12-24",
-        "asof": "2026-12-24T18:40:45+08:00"
+        "asof": "2026-12-24T20:09:19+08:00"
       },
       {
         "code": "399001",
@@ -162,7 +162,7 @@
         "low": 10439.16,
         "amount_yi": 6579.0,
         "session_date": "2026-12-24",
-        "asof": "2026-12-24T18:40:45+08:00"
+        "asof": "2026-12-24T20:09:19+08:00"
       },
       {
         "code": "399006",
@@ -176,7 +176,7 @@
         "low": 2224.06,
         "amount_yi": 2975.6,
         "session_date": "2026-12-24",
-        "asof": "2026-12-24T18:40:45+08:00"
+        "asof": "2026-12-24T20:09:19+08:00"
       },
       {
         "code": "000688",
@@ -190,7 +190,7 @@
         "low": 1233.85,
         "amount_yi": 730.7,
         "session_date": "2026-12-24",
-        "asof": "2026-12-24T18:40:45+08:00"
+        "asof": "2026-12-24T20:09:19+08:00"
       },
       {
         "code": "899050",
@@ -204,7 +204,7 @@
         "low": 782.54,
         "amount_yi": 77.0,
         "session_date": "2026-12-24",
-        "asof": "2026-12-24T18:40:45+08:00"
+        "asof": "2026-12-24T20:09:19+08:00"
       }
     ],
     "sectors": [
@@ -1245,7 +1245,7 @@
       "chg_pct": 1.15,
       "leader_name": "赛微电子",
       "leader_chg_pct": 9.55,
-      "news_count": 19,
+      "news_count": 18,
       "in_mainlines": true
     },
     {
@@ -1270,7 +1270,7 @@
       "chg_pct": 0.54,
       "leader_name": "百普赛斯",
       "leader_chg_pct": 8.16,
-      "news_count": 4,
+      "news_count": 3,
       "in_mainlines": false
     },
     {
@@ -1282,7 +1282,7 @@
       "chg_pct": 0.11,
       "leader_name": "国盛证券",
       "leader_chg_pct": 1.76,
-      "news_count": 115,
+      "news_count": 122,
       "in_mainlines": false
     }
   ],
@@ -1302,10 +1302,10 @@
         "半导体"
       ],
       "news_ids": [
-        "n_c5fc1be755",
         "n_d56fba9396",
         "n_9c001a79be",
-        "n_edcf029405"
+        "n_edcf029405",
+        "n_e9d1b9d889"
       ],
       "evidence": [
         "板块涨跌幅 +1.15%",
@@ -1349,10 +1349,10 @@
         "汽车零部件"
       ],
       "news_ids": [
-        "n_ee1fef48a4",
-        "n_3f1c3ee7da",
-        "n_85561bac6c",
-        "n_df87dc22ee"
+        "n_11f2f8a542",
+        "n_55e535d719",
+        "n_aa48c5af40",
+        "n_925fbafa66"
       ],
       "evidence": [
         "板块涨跌幅 +2.68%",
@@ -1420,7 +1420,7 @@
         "chg": 60.37,
         "chg_pct": 0.82,
         "session_date": "2026-12-24",
-        "asof": "2026-12-24T18:41:01+08:00"
+        "asof": "2026-12-24T20:09:36+08:00"
       },
       {
         "code": "IXIC",
@@ -1430,7 +1430,7 @@
         "chg": 282.98,
         "chg_pct": 1.14,
         "session_date": "2026-12-24",
-        "asof": "2026-12-24T18:41:01+08:00"
+        "asof": "2026-12-24T20:09:36+08:00"
       },
       {
         "code": "DJI",
@@ -1440,7 +1440,7 @@
         "chg": 325.23,
         "chg_pct": 0.65,
         "session_date": "2026-12-24",
-        "asof": "2026-12-24T18:41:01+08:00"
+        "asof": "2026-12-24T20:09:36+08:00"
       },
       {
         "code": "SOX",
@@ -1450,28 +1450,28 @@
         "chg": 168.63,
         "chg_pct": 1.75,
         "session_date": "2026-12-24",
-        "asof": "2026-12-24T18:41:01+08:00"
+        "asof": "2026-12-24T20:09:36+08:00"
       }
     ],
     "bond_fx": {
-      "us10y_pct": null,
-      "us10y_bp": null,
-      "dxy": 106.29,
-      "dxy_chg_pct": -0.07,
-      "asof": "2026-12-24T18:41:01+08:00"
+      "us10y_pct": 5.03,
+      "us10y_bp": 1,
+      "dxy": 106.23,
+      "dxy_chg_pct": -0.13,
+      "asof": "2026-12-24T20:09:36+08:00"
     }
   },
   "jpkr": {
     "nikkei225": 44946.64,
     "nikkei_chg_pct": -0.9,
     "nikkei_session_date": null,
-    "usdjpy": 161.93,
-    "usdjpy_chg_pct": 0.1,
+    "usdjpy": null,
+    "usdjpy_chg_pct": null,
     "kospi": 5246.43,
     "kospi_chg_pct": 0.44,
     "kospi_session_date": "2026-12-24",
-    "usdkrw": 1334.5,
-    "asof": "2026-12-24T18:41:01+08:00"
+    "usdkrw": null,
+    "asof": "2026-12-24T20:09:36+08:00"
   },
   "mapping": [
     {
@@ -2208,17 +2208,6 @@
         "board_type": "concept"
       },
       {
-        "code": "308384",
-        "name": "消费电子概念",
-        "chg_pct": 1.36,
-        "up_count": null,
-        "down_count": null,
-        "turnover_yi": null,
-        "leader_name": "云天励飞",
-        "leader_chg_pct": 17.79,
-        "board_type": "concept"
-      },
-      {
         "code": "301286",
         "name": "无人驾驶",
         "chg_pct": 1.36,
@@ -2227,6 +2216,17 @@
         "turnover_yi": null,
         "leader_name": "舜宇精工",
         "leader_chg_pct": 28.32,
+        "board_type": "concept"
+      },
+      {
+        "code": "308384",
+        "name": "消费电子概念",
+        "chg_pct": 1.36,
+        "up_count": null,
+        "down_count": null,
+        "turnover_yi": null,
+        "leader_name": "云天励飞",
+        "leader_chg_pct": 17.79,
         "board_type": "concept"
       },
       {
@@ -2934,17 +2934,6 @@
         "board_type": "concept"
       },
       {
-        "code": "301259",
-        "name": "百度概念",
-        "chg_pct": 0.85,
-        "up_count": null,
-        "down_count": null,
-        "turnover_yi": null,
-        "leader_name": "宇信科技",
-        "leader_chg_pct": 15.52,
-        "board_type": "concept"
-      },
-      {
         "code": "301505",
         "name": "医疗器械概念",
         "chg_pct": 0.85,
@@ -2953,6 +2942,17 @@
         "turnover_yi": null,
         "leader_name": "恒勃股份",
         "leader_chg_pct": 13.86,
+        "board_type": "concept"
+      },
+      {
+        "code": "301259",
+        "name": "百度概念",
+        "chg_pct": 0.85,
+        "up_count": null,
+        "down_count": null,
+        "turnover_yi": null,
+        "leader_name": "宇信科技",
+        "leader_chg_pct": 15.52,
         "board_type": "concept"
       },
       {
@@ -3517,17 +3517,6 @@
         "board_type": "concept"
       },
       {
-        "code": "309128",
-        "name": "军工信息化",
-        "chg_pct": 0.56,
-        "up_count": null,
-        "down_count": null,
-        "turnover_yi": null,
-        "leader_name": "格尔软件",
-        "leader_chg_pct": 5.87,
-        "board_type": "concept"
-      },
-      {
         "code": "308366",
         "name": "抖音概念(字节概念)",
         "chg_pct": 0.56,
@@ -3536,6 +3525,17 @@
         "turnover_yi": null,
         "leader_name": "宇信科技",
         "leader_chg_pct": 15.52,
+        "board_type": "concept"
+      },
+      {
+        "code": "309128",
+        "name": "军工信息化",
+        "chg_pct": 0.56,
+        "up_count": null,
+        "down_count": null,
+        "turnover_yi": null,
+        "leader_name": "格尔软件",
+        "leader_chg_pct": 5.87,
         "board_type": "concept"
       },
       {
@@ -4980,17 +4980,6 @@
         "board_type": "concept"
       },
       {
-        "code": "300841",
-        "name": "新型城镇化",
-        "chg_pct": -0.28,
-        "up_count": null,
-        "down_count": null,
-        "turnover_yi": null,
-        "leader_name": "高新发展",
-        "leader_chg_pct": 10.01,
-        "board_type": "concept"
-      },
-      {
         "code": "300374",
         "name": "污水处理",
         "chg_pct": -0.28,
@@ -4999,6 +4988,17 @@
         "turnover_yi": null,
         "leader_name": "清研环境",
         "leader_chg_pct": 8.71,
+        "board_type": "concept"
+      },
+      {
+        "code": "300841",
+        "name": "新型城镇化",
+        "chg_pct": -0.28,
+        "up_count": null,
+        "down_count": null,
+        "turnover_yi": null,
+        "leader_name": "高新发展",
+        "leader_chg_pct": 10.01,
         "board_type": "concept"
       },
       {
@@ -5123,17 +5123,6 @@
         "board_type": "concept"
       },
       {
-        "code": "301032",
-        "name": "净水概念",
-        "chg_pct": -0.39,
-        "up_count": null,
-        "down_count": null,
-        "turnover_yi": null,
-        "leader_name": "狮头股份",
-        "leader_chg_pct": 8.03,
-        "board_type": "concept"
-      },
-      {
         "code": "301171",
         "name": "深圳国企改革",
         "chg_pct": -0.39,
@@ -5142,6 +5131,17 @@
         "turnover_yi": null,
         "leader_name": "深赛格",
         "leader_chg_pct": 3.23,
+        "board_type": "concept"
+      },
+      {
+        "code": "301032",
+        "name": "净水概念",
+        "chg_pct": -0.39,
+        "up_count": null,
+        "down_count": null,
+        "turnover_yi": null,
+        "leader_name": "狮头股份",
+        "leader_chg_pct": 8.03,
         "board_type": "concept"
       },
       {
@@ -10582,31 +10582,21 @@
     "commodities": [
       {
         "name": "黄金",
-        "value": 3663.43,
-        "chg_pct": 0.6,
+        "value": 3657.85,
+        "chg_pct": 0.45,
         "unit": "USD/oz"
       },
       {
         "name": "原油",
-        "value": 81.13,
-        "chg_pct": -0.07,
+        "value": 81.09,
+        "chg_pct": -0.11,
         "unit": "USD/bbl"
       }
     ],
     "fx": [
       {
-        "pair": "美元/日元",
-        "value": 161.93,
-        "chg_pct": 0.1
-      },
-      {
-        "pair": "美元/韩元",
-        "value": 1334.5,
-        "chg_pct": -3.1
-      },
-      {
         "pair": "美元/人民币",
-        "value": 6.6785,
+        "value": 6.6786,
         "chg_pct": -0.03
       }
     ]
@@ -10627,13 +10617,26 @@
         "importance": 1
       },
       {
-        "title": "商务部：明年将进一步优化消费品以旧换新实施机制",
+        "title": "最高法、国家金融监管总局发布金融纠纷多元化解典型案例",
         "source": "中国证券报",
         "published_at": "2026-12-24T00:00:00+08:00",
         "time": "12-24",
-        "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061785.html",
-        "raw": "商务部：明年将进一步优化消费品以旧换新实施机制",
-        "id": "n_a351dcebc4",
+        "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061807.html",
+        "raw": "最高法、国家金融监管总局发布金融纠纷多元化解典型案例",
+        "id": "n_64a17f09b3",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 1
+      },
+      {
+        "title": "国务院食安办要求加强元旦、春节期间食品安全监管",
+        "source": "中国证券报",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061802.html",
+        "raw": "国务院食安办要求加强元旦、春节期间食品安全监管",
+        "id": "n_60698f2fc3",
         "date_offset": 0,
         "tags": [],
         "note": null,
@@ -10729,142 +10732,9 @@
         "tags": [],
         "note": null,
         "importance": 1
-      },
-      {
-        "title": "香港交易所信息显示，美国银行在中际旭创H股的持股比例于12月18日从4.54%升至5.06%",
-        "source": "财联社",
-        "published_at": "2026-12-24T17:18:55+08:00",
-        "time": "17:18",
-        "url": "https://api3.cls.cn/share/article/2571907?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "财联社12月24日电，香港交易所信息显示，美国银行在中际旭创H股的持股比例于12月18日从4.54%升至5.06%。",
-        "id": "n_c2c7367d26",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 1
-      },
-      {
-        "title": "香港交易所信息显示，花旗集团在康方生物H股的持股比例于12月18日从5.04%降至4.48%",
-        "source": "财联社",
-        "published_at": "2026-12-24T17:18:35+08:00",
-        "time": "17:18",
-        "url": "https://api3.cls.cn/share/article/2571905?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "财联社12月24日电，香港交易所信息显示，花旗集团在康方生物H股的持股比例于12月18日从5.04%降至4.48%。",
-        "id": "n_6bdb2dc66c",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 1
-      },
-      {
-        "title": "香港交易所信息显示，贝莱德在药明生物H股的持股比例于12月21日从4.94%升至5.27%",
-        "source": "财联社",
-        "published_at": "2026-12-24T17:18:01+08:00",
-        "time": "17:18",
-        "url": "https://api3.cls.cn/share/article/2571904?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "财联社12月24日电，香港交易所信息显示，贝莱德在药明生物H股的持股比例于12月21日从4.94%升至5.27%。",
-        "id": "n_e864227fb1",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 1
-      },
-      {
-        "title": "伦铜库存增加1400吨",
-        "source": "财联社",
-        "published_at": "2026-12-24T17:02:34+08:00",
-        "time": "17:02",
-        "url": "https://api3.cls.cn/share/article/2571886?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【伦铜库存增加1400吨】财联社12月24日电，伦敦金属交易所（LME）数据显示：铝库存减少100吨，铜库存增加1400吨，锌库存减少1425吨，锡库存减少25吨，铅库存减少1650吨，镍库存减少2082吨。",
-        "id": "n_ab65d0b466",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 1
-      },
-      {
-        "title": "金融监管总局、最高法联合发布金融领域纠纷多元化解典型案例",
-        "source": "财联社",
-        "published_at": "2026-12-24T17:02:31+08:00",
-        "time": "17:02",
-        "url": "https://api3.cls.cn/share/article/2571885?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【金融监管总局、最高法联合发布金融领域纠纷多元化解典型案例】财联社12月24日电，近年来，金融监管总局联合最高人民法院，坚持在金融领域把非诉讼纠纷解决机制挺在前面，持续深化“总对总”多元解纷机制，推动金融纠纷行业调解积极融入社会矛盾纠纷预防化解网络，切实维护金融消费者合法权益。为持续发挥好典型案例的示范引领作用，两部门围绕金融行业热点难点问题，共同遴选出一批金融纠纷多元化解典型案例，现面向社会公开发布。本期案例体现出如下特点：\n\n一是多元解纷机制效能不断彰显。各地金融监管部门会同当地人民法院、综治中心，将调解服务主动下沉基层，打通金融解纷“最后一公里”。灵活运用“法院+行业+综治”模式，实现司法、行业、基层综合治理资源协同互补，凝聚纠纷预防化解合力，解纷与帮困双向并举，实现法、理、情有机统一，在金融领域深入践行新时代“枫桥经验”，大量矛盾纠纷在诉前妥善化解。\n\n二是行业调解专业优势进一步显",
-        "id": "n_c17d8ac23a",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 1
-      },
-      {
-        "title": "商务部：2027年将加快智能产品推广应用，全链条扩大汽车消费",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:21:30+08:00",
-        "time": "16:21",
-        "url": "https://api3.cls.cn/share/article/2571833?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【商务部：2027年将加快智能产品推广应用，全链条扩大汽车消费】财联社12月24日电，商务部举行例行新闻发布会。商务部新闻发言人黄玲介绍了明年扩内需的相关举措。黄玲表示，商品消费方面，我们将加快智能产品推广应用，全链条扩大汽车消费，大力发展入境消费，实施零售业创新提升工程，推动商品消费持续扩容升级。服务消费方面，我们将深入实施服务消费提质惠民行动，推进新业态新模式新场景试点，加快培育银发经济、体验消费、文旅康养、家政服务等消费增长点，更好满足不同群体的消费需求。 （澎湃）",
-        "id": "n_ee1fef48a4",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 1
-      },
-      {
-        "title": "金融法草案拟提请三审 进一步加强金融消费者、投资者保护",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:17:51+08:00",
-        "time": "16:17",
-        "url": "https://api3.cls.cn/share/article/2571827?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【金融法草案拟提请三审 进一步加强金融消费者、投资者保护】财联社12月24日电，金融法草案拟进一步加强金融消费者、投资者保护。2026年12月24日，全国人大常委会法制工作委员会举行记者会，发言人施春风介绍立法工作有关情况并回答记者提问。\n\n十四届全国人大常委会第七十七次委员长会议决定，十四届全国人大常委会第二十六次会议于12月28日至31日在北京举行。其中，金融法草案拟提请三次审议。\n\n施春风介绍，2026年11月，常委会第二十五次会议对金融法草案进行了二次审议。根据各方面意见，草案拟作以下主要修改：一是进一步加强金融消费者、投资者保护；二是进一步明确金融监管要求；三是充实关于金融发展的规定。 \n\n金融法草案对于加强金融消费者、投资者保护作出了哪些制度安排？施春风表示，金融法草案围绕加强金融消费者、投资者权益保护，作出一系列制度安排：\n\n一是在“总则”部分明确，金融工作坚持以人民为中心，",
-        "id": "n_52ae50fa9e",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 1
       }
     ],
-    "macro": [
-      {
-        "title": "中国贸促会新闻发言人就美国国会审议通过《2026年出口管制现代化法案》发表谈话",
-        "source": "中国证券报",
-        "published_at": "2026-12-24T00:00:00+08:00",
-        "time": "12-24",
-        "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061786.html",
-        "raw": "中国贸促会新闻发言人就美国国会审议通过《2026年出口管制现代化法案》发表谈话",
-        "id": "n_763c80efcf",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "坚决反对！中国贸促会回应美国国会审议通过《2026年出口管制现代化法案》",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:18:47+08:00",
-        "time": "16:18",
-        "url": "https://api3.cls.cn/share/article/2571829?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【坚决反对！中国贸促会回应美国国会审议通过《2026年出口管制现代化法案》】财联社12月24日电，今天下午，中国贸促会就美国国会审议通过《2026年出口管制现代化法案》作出回应。美国国会近日审议通过《2026年出口管制现代化法案》，该法案将经贸科技问题政治化、工具化，是美方推行单边主义和保护主义的又一例证。中国工商界对此坚决反对。\n\n该法案对向中国等所谓“受关注国家”及相关企业出口特定芯片设置严格许可限制，同时还以扩大域外管辖迫使其他国家同步实施半导体设备管制措施，实施差别待遇，具有明显歧视性。这是美方泛化国家安全概念、滥用出口管制的集中体现，实质是以国家安全之名维护技术垄断、遏制他国产业发展，严重损害各国企业自主经营权和正当发展权益。\n\n全球分工合作促进半导体和人工智能产业快速发展，人为切割产业链供应链，将抬高生产研发成本，阻断跨境协作，既损害中国企业正当权益，也使美国及第三国企业失去市",
-        "id": "n_c5fc1be755",
-        "date_offset": 0,
-        "tags": [
-          "半导体"
-        ],
-        "note": null,
-        "importance": 2
-      },
-      {
-        "title": "日本拟将面向散户的国债发行额增逾一倍 以助缓解收益率上行压力",
-        "source": "财联社",
-        "published_at": "2026-12-24T15:50:08+08:00",
-        "time": "15:50",
-        "url": "https://api3.cls.cn/share/article/2571795?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【日本拟将面向散户的国债发行额增逾一倍 以助缓解收益率上行压力】日本财务省计划在4月开始的财年向散户投资者出售约15.5万亿日元（958亿美元）的日本国债，高于本财年计划的5.9万亿日元。日本政府债券发行大致分为面向市场和面向个人投资者两部分。知情人士称，明年面向市场发行的日本国债规模将与2026财年的最初计划持平，仍为168.5万亿日元。",
-        "id": "n_4bf0a9ebff",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      }
-    ],
+    "macro": [],
     "company": [
       {
         "title": "华斯股份：聚焦全渠道运营策略 盈利迎来改善迹象",
@@ -10880,26 +10750,13 @@
         "importance": 3
       },
       {
-        "title": "北京：前三季度机器人产业产值同比增加超4成",
+        "title": "人力资源社会保障部就所谓养老App发布公告",
         "source": "中国证券报",
         "published_at": "2026-12-24T00:00:00+08:00",
         "time": "12-24",
-        "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061781.html",
-        "raw": "北京：前三季度机器人产业产值同比增加超4成",
-        "id": "n_fc99a2de44",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "新华社快讯：我国明年将组织实施嫦娥七号、揽月一号等八次飞行任务，任务标识向社会公开征集",
-        "source": "中国证券报",
-        "published_at": "2026-12-24T00:00:00+08:00",
-        "time": "12-24",
-        "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061782.html",
-        "raw": "新华社快讯：我国明年将组织实施嫦娥七号、揽月一号等八次飞行任务，任务标识向社会公开征集",
-        "id": "n_65429c12ce",
+        "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061812.html",
+        "raw": "人力资源社会保障部就所谓养老App发布公告",
+        "id": "n_e5a5508442",
         "date_offset": 0,
         "tags": [],
         "note": null,
@@ -10971,52 +10828,39 @@
         "importance": 3
       },
       {
-        "title": "中国神华：博州项目2号机组通过168小时试运行",
-        "source": "财联社",
-        "published_at": "2026-12-24T17:08:06+08:00",
-        "time": "17:08",
-        "url": "https://api3.cls.cn/share/article/2571896?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【中国神华：博州项目2号机组通过168小时试运行】财联社12月24日电，中国神华(601088.SH)公告称，公司间接全资子公司国能博州新能源所属博州2×660MW煤电项目2号机组通过168小时试运行并投入商业运营，至此该项目2台660兆瓦超超临界直接空冷热电联产机组全部建成投运。试运期间机组运行平稳，环保指标优秀，实现大气污染物超低排放及生产废水零排放。项目投运后预计每年可提供约60亿千瓦时电能，满足不少于1400万平方米城市集中供热需求及具备200吨/台/小时工业供汽能力。",
-        "id": "n_a9a04b1fa5",
+        "title": "3-3-1上海市锦天城律师事务所关于浙江锐鹰传感技术股份有限公司首次公开发行股票并在科创板上市的法律意见书(申报稿)(浙江锐鹰传感技术股份有限公司)",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/A26333/AN202612241833098734.html",
+        "raw": "{'代码': 'A26333', '名称': '锐鹰传感', '公告标题': '3-3-1上海市锦天城律师事务所关于浙江锐鹰传感技术股份有限公司首次公开发行股票并在科创板上市的法律意见书(申报稿)(浙江锐鹰传感技术股份有限公司)', '公告类型': '科创板发行上市法律意见书', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/A26333/AN202612241833098734.html'}",
+        "id": "n_b2f824c7a2",
         "date_offset": 0,
         "tags": [],
         "note": null,
         "importance": 3
       },
       {
-        "title": "恒基达鑫：控股子公司武汉二期项目进入试生产阶段",
-        "source": "财联社",
-        "published_at": "2026-12-24T17:06:14+08:00",
-        "time": "17:06",
-        "url": "https://api3.cls.cn/share/article/2571892?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【恒基达鑫：控股子公司武汉二期项目进入试生产阶段】财联社12月24日电，恒基达鑫(002492.SZ)公告称，公司控股子公司武汉恒基达鑫投资建设的危化品仓储武汉二期项目已完成工程建设、设备安装及联动调试，经专家组评审具备试生产条件，同意启动试生产。该项目仓库面积2.4万平方米，配套危化品堆场0.75万平方米，计划试生产约6个月至2027年6月。项目投产后将丰富公司电子化学品等危化品仓储品类，增强华中地区服务能力。2026年度预计不形成规模化收入，对公司业绩无重大影响。",
-        "id": "n_992d3aaa20",
+        "title": "1-1浙江锐鹰传感技术股份有限公司科创板首次公开发行股票招股说明书(申报稿)",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/A26333/AN202612241833098708.html",
+        "raw": "{'代码': 'A26333', '名称': '锐鹰传感', '公告标题': '1-1浙江锐鹰传感技术股份有限公司科创板首次公开发行股票招股说明书(申报稿)', '公告类型': '科创板发行上市招股说明书申报稿', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/A26333/AN202612241833098708.html'}",
+        "id": "n_c9a7d12db0",
         "date_offset": 0,
         "tags": [],
         "note": null,
         "importance": 3
       },
       {
-        "title": "汇金股份：控股股东拟无偿赠与8000万元现金",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:58:49+08:00",
-        "time": "16:58",
-        "url": "https://api3.cls.cn/share/article/2571881?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【汇金股份：控股股东拟无偿赠与8000万元现金】财联社12月24日电，汇金股份(300368.SZ)公告称，公司控股股东邯郸建投拟向公司无偿赠与现金8000万元，本次赠与为不附加任何条件、不可变更、不可撤销的赠与行为，公司无需支付任何对价。此次交易构成关联交易，不构成重大资产重组，无需提交股东会审议。公司表示，受赠资金将用于改善资产负债结构，补充营运资金，提升持续经营能力。",
-        "id": "n_0307e577c3",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "泰国证交所：Uptick Rule实施后卖空比例明显下降",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:54:45+08:00",
-        "time": "16:54",
-        "url": "https://api3.cls.cn/share/article/2571877?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【泰国证交所：Uptick Rule实施后卖空比例明显下降】财联社12月24日电，泰国证券交易所副总经理Rongrak Panapuwutikul表示，在全球科技股及人工智能相关股票遭遇抛售、市场波动加剧期间，泰国市场卖空交易占比从2026年11月2日至13日的平均3.47%，升至11月16日至27日的12.90%。因此，交易所自11月30日起对所有证券临时实施更严格的Uptick Rule。该规则实施首日，卖空交易占比便降至4.10%，此后一直维持在10%以下。交易所随后决定将该措施延长至2027年6月30日，作为预防性监管措施。不过，交易所强调，交易规则本身并不决定股指走势。例如，Uptick Rule自2024年7月持续实施以来，泰国股市指数在2025年下跌10%，但在2026年1月至2月因选举结果明朗而上涨21.3%，期间并未调整相关规则。股市表现主要取决于基本面及国际因素，包括油",
-        "id": "n_2bb60b9555",
+        "title": "3-1-3国信证券股份有限公司关于浙江锐鹰传感技术股份有限公司首次公开发行股票并在科创板上市的上市保荐书(申报稿)(浙江锐鹰传感技术股份有限公司)",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/A26333/AN202612241833098736.html",
+        "raw": "{'代码': 'A26333', '名称': '锐鹰传感', '公告标题': '3-1-3国信证券股份有限公司关于浙江锐鹰传感技术股份有限公司首次公开发行股票并在科创板上市的上市保荐书(申报稿)(浙江锐鹰传感技术股份有限公司)', '公告类型': '科创板发行上市上市保荐书', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/A26333/AN202612241833098736.html'}",
+        "id": "n_58694196cd",
         "date_offset": 0,
         "tags": [
           "券商"
@@ -11025,78 +10869,41 @@
         "importance": 2
       },
       {
-        "title": "普源精电：签订约4874万元SPQ数字化阵列测控系统合同",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:40:39+08:00",
-        "time": "16:40",
-        "url": "https://api3.cls.cn/share/article/2571856?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【普源精电：签订约4874万元SPQ数字化阵列测控系统合同】财联社12月24日电，普源精电(688337.SH)公告称，公司通过代理商以公开招投标形式与Q客户签署SPQ数字化阵列测控系统解决方案类合同，合计金额约4874.40万元(含税)。截至2026年第三季度末，该产品相关合同累计确认收入5336.09万元，同比增长58.80%。本次交易预计不会对本年度经营业绩产生重大影响，但若合同顺利履约将对后续年度业绩带来积极影响。",
-        "id": "n_1f40c1da80",
+        "title": "3-1-2国信证券股份有限公司关于浙江锐鹰传感技术股份有限公司首次公开发行股票并在科创板上市的发行保荐书(申报稿)(浙江锐鹰传感技术股份有限公司)",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/A26333/AN202612241833098735.html",
+        "raw": "{'代码': 'A26333', '名称': '锐鹰传感', '公告标题': '3-1-2国信证券股份有限公司关于浙江锐鹰传感技术股份有限公司首次公开发行股票并在科创板上市的发行保荐书(申报稿)(浙江锐鹰传感技术股份有限公司)', '公告类型': '科创板发行上市发行保荐书', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/A26333/AN202612241833098735.html'}",
+        "id": "n_fdf42954e3",
+        "date_offset": 0,
+        "tags": [
+          "券商"
+        ],
+        "note": null,
+        "importance": 2
+      },
+      {
+        "title": "3-2-1容诚会计师事务所(特殊普通合伙)关于浙江锐鹰传感技术股份有限公司首次公开发行股票并在科创板上市的财务报告及审计报告(申报稿)(浙江锐鹰传感技术股份有限公司)",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/A26333/AN202612241833098733.html",
+        "raw": "{'代码': 'A26333', '名称': '锐鹰传感', '公告标题': '3-2-1容诚会计师事务所(特殊普通合伙)关于浙江锐鹰传感技术股份有限公司首次公开发行股票并在科创板上市的财务报告及审计报告(申报稿)(浙江锐鹰传感技术股份有限公司)', '公告类型': '科创板发行上市审计报告', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/A26333/AN202612241833098733.html'}",
+        "id": "n_62fca80ea7",
         "date_offset": 0,
         "tags": [],
         "note": null,
         "importance": 3
       },
       {
-        "title": "泰国财政部：上调增值税1个百分点可增收980亿泰铢 但现阶段暂无必要",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:37:48+08:00",
-        "time": "16:37",
-        "url": "https://api3.cls.cn/share/article/2571853?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【泰国财政部：上调增值税1个百分点可增收980亿泰铢 但现阶段暂无必要】财联社12月24日电，泰国财政部估算，若将增值税（VAT）税率从目前的7%提高至8%，政府每年可增加约980亿泰铢收入。不过，财政部表示，目前尚未决定上调税率，且根据最新中期财政框架，基准情景下即使维持7%的税率，政府也有望实现既定收入目标。泰国此前的2027年至2030年财政框架曾计划在2028财年将增值税提高1.5个百分点至8.5%，并于2030财年进一步提高1.5个百分点至10%，以使政府收入维持在国内生产总值（GDP）的约15%。不过，内阁于2026年12月15日批准的修订版2028年至2031年财政框架显示，在基准情景下，即使增值税维持7%，政府收入占GDP的比例也有望在四年内保持在15.1%。若未来需要增加收入，政府仍可考虑提高增值税，或采取其他税收措施实现相近的增收效果。",
-        "id": "n_99fdbfb567",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "兆易创新：实控人朱一明12月14日至12月24日期间增持456.48万股 累计增持金额约10.11亿元",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:35:07+08:00",
-        "time": "16:35",
-        "url": "https://api3.cls.cn/share/article/2571850?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【兆易创新：实控人朱一明12月14日至12月24日期间增持456.48万股 累计增持金额约10.11亿元】财联社12月24日电，兆易创新(603986.SH)公告称，公司控股股东、实际控制人朱一明于2026年12月14日至12月24日期间，通过集中竞价交易方式累计增持公司股份456.48万股，占公司总股本的0.65%，累计增持金额约10.11亿元，本次增持计划已实施完毕。增持完成后，朱一明与其一致行动人香港赢富得有限公司合计持有公司股份5226.56万股，占公司总股本的7.42%。小财注：兆易创新7月29日公告，公司控股股东、实控人朱一明拟自2026年12月13日至2027年7月29日期间内，通过集中竞价交易及/或大宗交易，以自有及/或自筹资金增持公司股份，增持金额不低于10亿元(含)。",
-        "id": "n_8a376a9296",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "万华化学：烟台产业园乙烯二期装置复产",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:23:32+08:00",
-        "time": "16:23",
-        "url": "https://api3.cls.cn/share/article/2571838?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【万华化学：烟台产业园乙烯二期装置复产】财联社12月24日电，万华化学(600309.SH)公告称，公司烟台产业园120万吨/年乙烯二期装置停产检修结束，恢复正常生产。",
-        "id": "n_936aec5292",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "格尔软件：将数据安全管理平台项目延期至2028年12月",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:22:56+08:00",
-        "time": "16:22",
-        "url": "https://api3.cls.cn/share/article/2571837?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【格尔软件：将数据安全管理平台项目延期至2028年12月】财联社12月24日电，格尔软件(603232.SH)公告称，公司于2026年12月24日召开第九届董事会第九次会议及第九届董事会审计委员会第七次会议，审议通过了《关于募集资金投资项目延期的议案》，同意公司在募集资金投资项目（简称“募投项目”）实施主体、募集资金投资用途及投资规模不发生变化的情况下，将“数据安全管理平台研发与业务拓展项目”达到预定可使用状态的时间延长至2028年12月。延期原因为“人工智能技术与产业快速发展、数据安全保护对象及防护边界拓展、客户安全需求变化”等。",
-        "id": "n_bb700ae139",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "易点天下网络科技的香港上市申请获得证监会备案",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:10:24+08:00",
-        "time": "16:10",
-        "url": "https://api3.cls.cn/share/article/2571822?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "财联社12月24日电，易点天下网络科技的香港上市申请获得证监会备案。",
-        "id": "n_54774502c5",
+        "title": "北京卓镭激光技术股份有限公司科创板首次公开发行股票招股说明书(申报稿)",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/A26238/AN202612241833097783.html",
+        "raw": "{'代码': 'A26238', '名称': '卓镭股份', '公告标题': '北京卓镭激光技术股份有限公司科创板首次公开发行股票招股说明书(申报稿)', '公告类型': '科创板发行上市招股说明书申报稿', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/A26238/AN202612241833097783.html'}",
+        "id": "n_db16c3f246",
         "date_offset": 0,
         "tags": [],
         "note": null,
@@ -11229,6 +11036,32 @@
         "url": "https://data.eastmoney.com/notices/detail/920961/AN202612241833098112.html",
         "raw": "{'代码': '920961', '名称': '创远信科', '公告标题': '创远信科:董事会秘书变动公告', '公告类型': '高管人员任职变动', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920961/AN202612241833098112.html'}",
         "id": "n_94dd7462c8",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "森萱医药:2026年第三次临时股东会决议公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920946/AN202612241833098254.html",
+        "raw": "{'代码': '920946', '名称': '森萱医药', '公告标题': '森萱医药:2026年第三次临时股东会决议公告', '公告类型': '股东大会决议公告', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920946/AN202612241833098254.html'}",
+        "id": "n_65a09a291f",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "森萱医药:江苏世纪同仁律师事务所关于江苏森萱医药股份有限公司2026年第三次临时股东会的法律意见书",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920946/AN202612241833098253.html",
+        "raw": "{'代码': '920946', '名称': '森萱医药', '公告标题': '森萱医药:江苏世纪同仁律师事务所关于江苏森萱医药股份有限公司2026年第三次临时股东会的法律意见书', '公告类型': '法律意见书', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920946/AN202612241833098253.html'}",
+        "id": "n_6a6fcfa4cc",
         "date_offset": 0,
         "tags": [],
         "note": null,
@@ -11415,7 +11248,7 @@
         "published_at": "2026-12-24T00:00:00+08:00",
         "time": "12-24",
         "url": "https://data.eastmoney.com/notices/detail/920751/AN202612241833098179.html",
-        "raw": "{'代码': '920751', '名称': '惠同新材', '公告标题': '惠同新材:第七届董事会第三次会议决议公告', '公告类型': nan, '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920751/AN202612241833098179.html'}",
+        "raw": "{'代码': '920751', '名称': '惠同新材', '公告标题': '惠同新材:第七届董事会第三次会议决议公告', '公告类型': '董事会决议公告', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920751/AN202612241833098179.html'}",
         "id": "n_4ba9b1c223",
         "date_offset": 0,
         "tags": [],
@@ -11456,6 +11289,71 @@
         "url": "https://data.eastmoney.com/notices/detail/920748/AN202612241833090228.html",
         "raw": "{'代码': '920748', '名称': '路桥信息', '公告标题': '路桥信息:关于控股子公司完成工商变更登记并取得营业执照的公告', '公告类型': '公司关联方基本资料变更', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920748/AN202612241833090228.html'}",
         "id": "n_4bfca5fbbe",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "克莱特:关于使用闲置募集资金购买理财产品的进展公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920689/AN202612241833098830.html",
+        "raw": "{'代码': '920689', '名称': '克莱特', '公告标题': '克莱特:关于使用闲置募集资金购买理财产品的进展公告', '公告类型': '募集资金使用进展情况', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920689/AN202612241833098830.html'}",
+        "id": "n_c3c2287077",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "明阳科技:独立董事专门会议关于2024年股权激励计划首次授予限制性股票第二个解除限售期解除限售条件成就事项的核查意见",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920663/AN202612241833100785.html",
+        "raw": "{'代码': '920663', '名称': '明阳科技', '公告标题': '明阳科技:独立董事专门会议关于2024年股权激励计划首次授予限制性股票第二个解除限售期解除限售条件成就事项的核查意见', '公告类型': '专项说明/独立意见', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920663/AN202612241833100785.html'}",
+        "id": "n_e5e64b8c6c",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "明阳科技:第四届董事会第十八次会议决议公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920663/AN202612241833100786.html",
+        "raw": "{'代码': '920663', '名称': '明阳科技', '公告标题': '明阳科技:第四届董事会第十八次会议决议公告', '公告类型': '董事会决议公告', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920663/AN202612241833100786.html'}",
+        "id": "n_c5733e10d8",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "明阳科技:关于2024年股权激励计划首次授予限制性股票第二个解除限售期解限售条件成就的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920663/AN202612241833100787.html",
+        "raw": "{'代码': '920663', '名称': '明阳科技', '公告标题': '明阳科技:关于2024年股权激励计划首次授予限制性股票第二个解除限售期解限售条件成就的公告', '公告类型': '限售股份上市流通', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920663/AN202612241833100787.html'}",
+        "id": "n_874de01a59",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "明阳科技:国浩律师(苏州)事务所关于明阳科技(苏州)股份有限公司2024年股权激励计划首次授予限制性股票第二个解除限售期解限售条件成就之法律意见书",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920663/AN202612241833100788.html",
+        "raw": "{'代码': '920663', '名称': '明阳科技', '公告标题': '明阳科技:国浩律师(苏州)事务所关于明阳科技(苏州)股份有限公司2024年股权激励计划首次授予限制性股票第二个解除限售期解限售条件成就之法律意见书', '公告类型': '法律意见书', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920663/AN202612241833100788.html'}",
+        "id": "n_fb5db38acf",
         "date_offset": 0,
         "tags": [],
         "note": null,
@@ -11581,6 +11479,32 @@
         "importance": 3
       },
       {
+        "title": "*ST康乐:股票交易异常波动公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920575/AN202612241833098529.html",
+        "raw": "{'代码': '920575', '名称': '*ST康乐', '公告标题': '*ST康乐:股票交易异常波动公告', '公告类型': '股票交易异常波动', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920575/AN202612241833098529.html'}",
+        "id": "n_aa257ae3a1",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "*ST康乐:关于公司股票存在可能因市值低于3亿元被终止上市的风险提示公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920575/AN202612241833098452.html",
+        "raw": "{'代码': '920575', '名称': '*ST康乐', '公告标题': '*ST康乐:关于公司股票存在可能因市值低于3亿元被终止上市的风险提示公告', '公告类型': '终止上市风险提示', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920575/AN202612241833098452.html'}",
+        "id": "n_35ff739220",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
         "title": "丰光精密:2026年第四次临时股东会决议公告",
         "source": "东方财富",
         "published_at": "2026-12-24T00:00:00+08:00",
@@ -11653,6 +11577,19 @@
         "url": "https://data.eastmoney.com/notices/detail/920427/AN202612241833098028.html",
         "raw": "{'代码': '920427', '名称': '华维设计', '公告标题': '华维设计:关于使用部分闲置募集资金进行现金管理的进展公告', '公告类型': '募集资金使用进展情况', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920427/AN202612241833098028.html'}",
         "id": "n_82bb2d502b",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "新赣江:股东减持股份结果公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920367/AN202612241833099648.html",
+        "raw": "{'代码': '920367', '名称': '新赣江', '公告标题': '新赣江:股东减持股份结果公告', '公告类型': '股东/实际控制人股份减持', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920367/AN202612241833099648.html'}",
+        "id": "n_0a3ff64f4c",
         "date_offset": 0,
         "tags": [],
         "note": null,
@@ -11918,6 +11855,19 @@
         "importance": 3
       },
       {
+        "title": "远大健科:关于完成工商变更登记及公司章程备案并取得营业执照的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920285/AN202612241833098968.html",
+        "raw": "{'代码': '920285', '名称': '远大健科', '公告标题': '远大健科:关于完成工商变更登记及公司章程备案并取得营业执照的公告', '公告类型': '公司章程修订', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920285/AN202612241833098968.html'}",
+        "id": "n_f5ad506d27",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
         "title": "一致魔芋:股权激励计划限制性股票解除限售公告",
         "source": "东方财富",
         "published_at": "2026-12-24T00:00:00+08:00",
@@ -12022,6 +11972,32 @@
         "importance": 3
       },
       {
+        "title": "东方碳素:平顶山东方碳素股份有限公司第二次临时股东会决议公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920175/AN202612241833099023.html",
+        "raw": "{'代码': '920175', '名称': '东方碳素', '公告标题': '东方碳素:平顶山东方碳素股份有限公司第二次临时股东会决议公告', '公告类型': '股东大会决议公告', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920175/AN202612241833099023.html'}",
+        "id": "n_27296ebb05",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "东方碳素:关于东方碳素2026年第二次临时股东会的法律意见书",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920175/AN202612241833099024.html",
+        "raw": "{'代码': '920175', '名称': '东方碳素', '公告标题': '东方碳素:关于东方碳素2026年第二次临时股东会的法律意见书', '公告类型': '法律意见书', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920175/AN202612241833099024.html'}",
+        "id": "n_bffc454acf",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
         "title": "志晟信息:关于全资孙公司完成工商变更登记并取得营业执照的公告",
         "source": "东方财富",
         "published_at": "2026-12-24T00:00:00+08:00",
@@ -12042,6 +12018,19 @@
         "url": "https://data.eastmoney.com/notices/detail/920159/AN202612241833096904.html",
         "raw": "{'代码': '920159', '名称': '农大科技', '公告标题': '农大科技:关于使用部分闲置募集资金进行现金管理的进展公告', '公告类型': '募集资金使用进展情况', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920159/AN202612241833096904.html'}",
         "id": "n_df7194f616",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "泓毅股份:投资者关系活动记录表",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920097/AN202612241833098832.html",
+        "raw": "{'代码': '920097', '名称': '泓毅股份', '公告标题': '泓毅股份:投资者关系活动记录表', '公告类型': '调研活动', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920097/AN202612241833098832.html'}",
+        "id": "n_54c39496cc",
         "date_offset": 0,
         "tags": [],
         "note": null,
@@ -12100,6 +12089,19 @@
         "importance": 3
       },
       {
+        "title": "双英集团:关于全资子公司完成工商变更登记并取得营业执照的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920059/AN202612241833099923.html",
+        "raw": "{'代码': '920059', '名称': '双英集团', '公告标题': '双英集团:关于全资子公司完成工商变更登记并取得营业执照的公告', '公告类型': '公司关联方基本资料变更', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920059/AN202612241833099923.html'}",
+        "id": "n_6d85554b62",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
         "title": "森合高科:关于持股5%以上股东权益变动触及5%整数倍的提示性公告",
         "source": "东方财富",
         "published_at": "2026-12-24T00:00:00+08:00",
@@ -12120,6 +12122,138 @@
         "url": "https://data.eastmoney.com/notices/detail/920038/AN202612241833090332.html",
         "raw": "{'代码': '920038', '名称': '森合高科', '公告标题': '森合高科:简式权益变动报告书', '公告类型': '权益变动报告书', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920038/AN202612241833090332.html'}",
         "id": "n_fe133eb4dc",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "德众汽车:第四届董事会第二十九次会议决议公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920030/AN202612241833098828.html",
+        "raw": "{'代码': '920030', '名称': '德众汽车', '公告标题': '德众汽车:第四届董事会第二十九次会议决议公告', '公告类型': '董事会决议公告', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920030/AN202612241833098828.html'}",
+        "id": "n_11f2f8a542",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "德众汽车:关于召开2027年第一次临时股东会通知公告(提供网络投票)",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920030/AN202612241833098827.html",
+        "raw": "{'代码': '920030', '名称': '德众汽车', '公告标题': '德众汽车:关于召开2027年第一次临时股东会通知公告(提供网络投票)', '公告类型': '召开股东大会通知', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920030/AN202612241833098827.html'}",
+        "id": "n_55e535d719",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "德众汽车:关于增加商品套期保值业务额度的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920030/AN202612241833098831.html",
+        "raw": "{'代码': '920030', '名称': '德众汽车', '公告标题': '德众汽车:关于增加商品套期保值业务额度的公告', '公告类型': '其他', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920030/AN202612241833098831.html'}",
+        "id": "n_aa48c5af40",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "德众汽车:关于增加商品套期保值业务额度的可行性分析报告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920030/AN202612241833098829.html",
+        "raw": "{'代码': '920030', '名称': '德众汽车', '公告标题': '德众汽车:关于增加商品套期保值业务额度的可行性分析报告', '公告类型': '其他', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920030/AN202612241833098829.html'}",
+        "id": "n_925fbafa66",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "铜冠矿建:第五届董事会第一次会议决议公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920019/AN202612241833099744.html",
+        "raw": "{'代码': '920019', '名称': '铜冠矿建', '公告标题': '铜冠矿建:第五届董事会第一次会议决议公告', '公告类型': '高管人员任职变动', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920019/AN202612241833099744.html'}",
+        "id": "n_2954ef21c1",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "铜冠矿建:北京海润天睿律师事务所关于铜陵有色金属集团铜冠矿山建设股份有限公司2026年第四次临时股东会的法律意见书",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920019/AN202612241833099745.html",
+        "raw": "{'代码': '920019', '名称': '铜冠矿建', '公告标题': '铜冠矿建:北京海润天睿律师事务所关于铜陵有色金属集团铜冠矿山建设股份有限公司2026年第四次临时股东会的法律意见书', '公告类型': '法律意见书', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920019/AN202612241833099745.html'}",
+        "id": "n_fea1b3e46a",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "铜冠矿建:第五届董事会专门委员会换届公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920019/AN202612241833099743.html",
+        "raw": "{'代码': '920019', '名称': '铜冠矿建', '公告标题': '铜冠矿建:第五届董事会专门委员会换届公告', '公告类型': '高管人员任职变动', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920019/AN202612241833099743.html'}",
+        "id": "n_c271d91cba",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "铜冠矿建:2026年第四次临时股东会决议公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920019/AN202612241833099741.html",
+        "raw": "{'代码': '920019', '名称': '铜冠矿建', '公告标题': '铜冠矿建:2026年第四次临时股东会决议公告', '公告类型': '股东大会决议公告', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920019/AN202612241833099741.html'}",
+        "id": "n_d9b7c5df08",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "铜冠矿建:董事长、职工代表董事、高级管理人员、证券事务代表及内部审计机构负责人换届公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920019/AN202612241833099740.html",
+        "raw": "{'代码': '920019', '名称': '铜冠矿建', '公告标题': '铜冠矿建:董事长、职工代表董事、高级管理人员、证券事务代表及内部审计机构负责人换届公告', '公告类型': '高管人员任职变动', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920019/AN202612241833099740.html'}",
+        "id": "n_1458b87089",
+        "date_offset": 0,
+        "tags": [
+          "券商"
+        ],
+        "note": null,
+        "importance": 2
+      },
+      {
+        "title": "铜冠矿建:第四届职工代表大会第八次会议决议公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920019/AN202612241833099742.html",
+        "raw": "{'代码': '920019', '名称': '铜冠矿建', '公告标题': '铜冠矿建:第四届职工代表大会第八次会议决议公告', '公告类型': '高管人员任职变动', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920019/AN202612241833099742.html'}",
+        "id": "n_f534f9612a",
         "date_offset": 0,
         "tags": [],
         "note": null,
@@ -12191,6 +12325,168 @@
         "importance": 3
       },
       {
+        "title": "特瑞斯:关于部分募投项目结项并将节余募集资金永久补充流动资金的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920014/AN202612241833100803.html",
+        "raw": "{'代码': '920014', '名称': '特瑞斯', '公告标题': '特瑞斯:关于部分募投项目结项并将节余募集资金永久补充流动资金的公告', '公告类型': '募集资金使用情况报告', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920014/AN202612241833100803.html'}",
+        "id": "n_d681a7fce7",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "特瑞斯:关于召开2027年第一次临时股东会通知公告(提供网络投票)",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920014/AN202612241833100806.html",
+        "raw": "{'代码': '920014', '名称': '特瑞斯', '公告标题': '特瑞斯:关于召开2027年第一次临时股东会通知公告(提供网络投票)', '公告类型': '召开股东大会通知', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920014/AN202612241833100806.html'}",
+        "id": "n_cb45629b3f",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "特瑞斯:关于2027年度向银行申请综合授信额度的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920014/AN202612241833100807.html",
+        "raw": "{'代码': '920014', '名称': '特瑞斯', '公告标题': '特瑞斯:关于2027年度向银行申请综合授信额度的公告', '公告类型': '借贷', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920014/AN202612241833100807.html'}",
+        "id": "n_286c87a9a5",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "特瑞斯:关于使用闲置自有资金购买理财产品的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920014/AN202612241833100800.html",
+        "raw": "{'代码': '920014', '名称': '特瑞斯', '公告标题': '特瑞斯:关于使用闲置自有资金购买理财产品的公告', '公告类型': '投资理财', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920014/AN202612241833100800.html'}",
+        "id": "n_b7bf5d41be",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "特瑞斯:中信建投证券股份有限公司关于特瑞斯能源装备股份有限公司使用自有资金支付募投项目人员费用并以募集资金等额置换的核查意见",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920014/AN202612241833100810.html",
+        "raw": "{'代码': '920014', '名称': '特瑞斯', '公告标题': '特瑞斯:中信建投证券股份有限公司关于特瑞斯能源装备股份有限公司使用自有资金支付募投项目人员费用并以募集资金等额置换的核查意见', '公告类型': '保荐/核查意见', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920014/AN202612241833100810.html'}",
+        "id": "n_3363e3601a",
+        "date_offset": 0,
+        "tags": [
+          "券商"
+        ],
+        "note": null,
+        "importance": 2
+      },
+      {
+        "title": "特瑞斯:中信建投证券股份有限公司关于特瑞斯能源装备股份有限公司部分募投项目结项并将节余募集资金用于永久补充流动资金的核查意见",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920014/AN202612241833100805.html",
+        "raw": "{'代码': '920014', '名称': '特瑞斯', '公告标题': '特瑞斯:中信建投证券股份有限公司关于特瑞斯能源装备股份有限公司部分募投项目结项并将节余募集资金用于永久补充流动资金的核查意见', '公告类型': '保荐/核查意见', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920014/AN202612241833100805.html'}",
+        "id": "n_d92eb41b1a",
+        "date_offset": 0,
+        "tags": [
+          "券商"
+        ],
+        "note": null,
+        "importance": 2
+      },
+      {
+        "title": "特瑞斯:关于使用自有资金支付募投项目人员费用并以募集资金等额置换的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920014/AN202612241833100811.html",
+        "raw": "{'代码': '920014', '名称': '特瑞斯', '公告标题': '特瑞斯:关于使用自有资金支付募投项目人员费用并以募集资金等额置换的公告', '公告类型': '募集资金使用情况报告', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920014/AN202612241833100811.html'}",
+        "id": "n_106d6df83b",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "特瑞斯:中信建投证券股份有限公司关于特瑞斯能源装备股份有限公司使用闲置募集资金进行现金管理的核查意见",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920014/AN202612241833100804.html",
+        "raw": "{'代码': '920014', '名称': '特瑞斯', '公告标题': '特瑞斯:中信建投证券股份有限公司关于特瑞斯能源装备股份有限公司使用闲置募集资金进行现金管理的核查意见', '公告类型': '保荐/核查意见', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920014/AN202612241833100804.html'}",
+        "id": "n_5aa9614388",
+        "date_offset": 0,
+        "tags": [
+          "券商"
+        ],
+        "note": null,
+        "importance": 2
+      },
+      {
+        "title": "特瑞斯:关于使用闲置募集资金进行现金管理的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920014/AN202612241833100809.html",
+        "raw": "{'代码': '920014', '名称': '特瑞斯', '公告标题': '特瑞斯:关于使用闲置募集资金进行现金管理的公告', '公告类型': '投资理财', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920014/AN202612241833100809.html'}",
+        "id": "n_d09a4cff2f",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "特瑞斯:关于预计2027年度日常性关联交易的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920014/AN202612241833100808.html",
+        "raw": "{'代码': '920014', '名称': '特瑞斯', '公告标题': '特瑞斯:关于预计2027年度日常性关联交易的公告', '公告类型': '关联交易', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920014/AN202612241833100808.html'}",
+        "id": "n_3efd0aa854",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "特瑞斯:第五届董事会第十九次会议决议公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920014/AN202612241833100802.html",
+        "raw": "{'代码': '920014', '名称': '特瑞斯', '公告标题': '特瑞斯:第五届董事会第十九次会议决议公告', '公告类型': '董事会决议公告', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920014/AN202612241833100802.html'}",
+        "id": "n_300c6d73df",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "特瑞斯:关于竞价回购股份方案的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920014/AN202612241833100801.html",
+        "raw": "{'代码': '920014', '名称': '特瑞斯', '公告标题': '特瑞斯:关于竞价回购股份方案的公告', '公告类型': '回购预案', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920014/AN202612241833100801.html'}",
+        "id": "n_99390a2e24",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
         "title": "创达新材:关于变更项目质量控制复核人的公告",
         "source": "东方财富",
         "published_at": "2026-12-24T00:00:00+08:00",
@@ -12198,6 +12494,32 @@
         "url": "https://data.eastmoney.com/notices/detail/920012/AN202612241833093307.html",
         "raw": "{'代码': '920012', '名称': '创达新材', '公告标题': '创达新材:关于变更项目质量控制复核人的公告', '公告类型': '公司关联方基本资料变更', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920012/AN202612241833093307.html'}",
         "id": "n_54b0396976",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "丹娜生物:关于使用闲置自有资金购买理财产品的进展公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920009/AN202612241833098528.html",
+        "raw": "{'代码': '920009', '名称': '丹娜生物', '公告标题': '丹娜生物:关于使用闲置自有资金购买理财产品的进展公告', '公告类型': '投资理财', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920009/AN202612241833098528.html'}",
+        "id": "n_fcd63ed0f6",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "丹娜生物:关于使用闲置募集资金进行现金管理的进展公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/920009/AN202612241833098527.html",
+        "raw": "{'代码': '920009', '名称': '丹娜生物', '公告标题': '丹娜生物:关于使用闲置募集资金进行现金管理的进展公告', '公告类型': '募集资金使用进展情况', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920009/AN202612241833098527.html'}",
+        "id": "n_17ca329a60",
         "date_offset": 0,
         "tags": [],
         "note": null,
@@ -21688,6 +22010,86 @@
         "importance": 2
       },
       {
+        "title": "南网数字:招商证券股份有限公司关于南方电网数字电网研究院股份有限公司调整部分募集资金投资项目内部投资结构的核查意见",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/301638/AN202612241833099526.html",
+        "raw": "{'代码': '301638', '名称': '南网数字', '公告标题': '南网数字:招商证券股份有限公司关于南方电网数字电网研究院股份有限公司调整部分募集资金投资项目内部投资结构的核查意见', '公告类型': '保荐/核查意见', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301638/AN202612241833099526.html'}",
+        "id": "n_cc39b01dbb",
+        "date_offset": 0,
+        "tags": [
+          "券商"
+        ],
+        "note": null,
+        "importance": 2
+      },
+      {
+        "title": "南网数字:2026年第十二次董事会会议决议公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/301638/AN202612241833099523.html",
+        "raw": "{'代码': '301638', '名称': '南网数字', '公告标题': '南网数字:2026年第十二次董事会会议决议公告', '公告类型': '高管人员任职变动', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301638/AN202612241833099523.html'}",
+        "id": "n_96f0562415",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "南网数字:回购股份方案",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/301638/AN202612241833099529.html",
+        "raw": "{'代码': '301638', '名称': '南网数字', '公告标题': '南网数字:回购股份方案', '公告类型': '回购预案', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301638/AN202612241833099529.html'}",
+        "id": "n_d5f9d8ab9b",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "南网数字:关于调整部分募集资金投资项目内部投资结构的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/301638/AN202612241833099532.html",
+        "raw": "{'代码': '301638', '名称': '南网数字', '公告标题': '南网数字:关于调整部分募集资金投资项目内部投资结构的公告', '公告类型': '变更募集资金投资项目', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301638/AN202612241833099532.html'}",
+        "id": "n_0507337c43",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "南网数字:关于变更董事会秘书的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/301638/AN202612241833099527.html",
+        "raw": "{'代码': '301638', '名称': '南网数字', '公告标题': '南网数字:关于变更董事会秘书的公告', '公告类型': '高管人员任职变动', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301638/AN202612241833099527.html'}",
+        "id": "n_b3f0a34be9",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "南网数字:总经理办公会议事规则(2026年版)",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/301638/AN202612241833099528.html",
+        "raw": "{'代码': '301638', '名称': '南网数字', '公告标题': '南网数字:总经理办公会议事规则(2026年版)', '公告类型': '议事规则/实施细则', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301638/AN202612241833099528.html'}",
+        "id": "n_95b2fc21cb",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
         "title": "南网数字:2026年第二次临时股东会决议公告",
         "source": "东方财富",
         "published_at": "2026-12-24T00:00:00+08:00",
@@ -22073,6 +22475,32 @@
         "url": "https://data.eastmoney.com/notices/detail/301531/AN202612241833097018.html",
         "raw": "{'代码': '301531', '名称': '春光集团', '公告标题': '春光集团:上海市锦天城(深圳)律师事务所关于山东春光科技集团股份有限公司2026年第三次临时股东会的法律意见书', '公告类型': '法律意见书', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301531/AN202612241833097018.html'}",
         "id": "n_b86f2e1cfc",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "国际复材:中国国际金融股份有限公司关于重庆国际复合材料股份有限公司首次公开发行前已发行部分股份上市流通的核查意见",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/301526/AN202612241833098796.html",
+        "raw": "{'代码': '301526', '名称': '国际复材', '公告标题': '国际复材:中国国际金融股份有限公司关于重庆国际复合材料股份有限公司首次公开发行前已发行部分股份上市流通的核查意见', '公告类型': '保荐/核查意见', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301526/AN202612241833098796.html'}",
+        "id": "n_a164375329",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "国际复材:关于首次公开发行前已发行部分股份上市流通的提示性公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/301526/AN202612241833098748.html",
+        "raw": "{'代码': '301526', '名称': '国际复材', '公告标题': '国际复材:关于首次公开发行前已发行部分股份上市流通的提示性公告', '公告类型': '限售股份上市流通', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301526/AN202612241833098748.html'}",
+        "id": "n_45034ee8bf",
         "date_offset": 0,
         "tags": [],
         "note": null,
@@ -23018,6 +23446,19 @@
         "importance": 2
       },
       {
+        "title": "家联科技:关于为全资子公司提供担保的进展公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/301193/AN202612241833099019.html",
+        "raw": "{'代码': '301193', '名称': '家联科技', '公告标题': '家联科技:关于为全资子公司提供担保的进展公告', '公告类型': '提供/对外担保公告', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301193/AN202612241833099019.html'}",
+        "id": "n_75d1941457",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
         "title": "善水科技:关于变更部分回购股份用途为注销并减少注册资本暨通知债权人的公告",
         "source": "东方财富",
         "published_at": "2026-12-24T00:00:00+08:00",
@@ -23103,7 +23544,7 @@
         "published_at": "2026-12-24T00:00:00+08:00",
         "time": "12-24",
         "url": "https://data.eastmoney.com/notices/detail/301173/AN202612241833098227.html",
-        "raw": "{'代码': '301173', '名称': '毓恬冠佳', '公告标题': '毓恬冠佳:关于调整公司组织架构的公告', '公告类型': nan, '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301173/AN202612241833098227.html'}",
+        "raw": "{'代码': '301173', '名称': '毓恬冠佳', '公告标题': '毓恬冠佳:关于调整公司组织架构的公告', '公告类型': '其他', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301173/AN202612241833098227.html'}",
         "id": "n_59cc609dc3",
         "date_offset": 0,
         "tags": [],
@@ -23116,7 +23557,7 @@
         "published_at": "2026-12-24T00:00:00+08:00",
         "time": "12-24",
         "url": "https://data.eastmoney.com/notices/detail/301173/AN202612241833098226.html",
-        "raw": "{'代码': '301173', '名称': '毓恬冠佳', '公告标题': '毓恬冠佳:关于新增募集资金专户并授权签订募集资金监管协议的公告', '公告类型': nan, '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301173/AN202612241833098226.html'}",
+        "raw": "{'代码': '301173', '名称': '毓恬冠佳', '公告标题': '毓恬冠佳:关于新增募集资金专户并授权签订募集资金监管协议的公告', '公告类型': '签订协议', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301173/AN202612241833098226.html'}",
         "id": "n_c4038e00e9",
         "date_offset": 0,
         "tags": [],
@@ -23129,7 +23570,7 @@
         "published_at": "2026-12-24T00:00:00+08:00",
         "time": "12-24",
         "url": "https://data.eastmoney.com/notices/detail/301173/AN202612241833098224.html",
-        "raw": "{'代码': '301173', '名称': '毓恬冠佳', '公告标题': '毓恬冠佳:关于对外投资暨拟设立韩国全资子公司的公告', '公告类型': nan, '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301173/AN202612241833098224.html'}",
+        "raw": "{'代码': '301173', '名称': '毓恬冠佳', '公告标题': '毓恬冠佳:关于对外投资暨拟设立韩国全资子公司的公告', '公告类型': '投资设立公司', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301173/AN202612241833098224.html'}",
         "id": "n_eedc0d00ac",
         "date_offset": 0,
         "tags": [],
@@ -23142,7 +23583,7 @@
         "published_at": "2026-12-24T00:00:00+08:00",
         "time": "12-24",
         "url": "https://data.eastmoney.com/notices/detail/301173/AN202612241833098225.html",
-        "raw": "{'代码': '301173', '名称': '毓恬冠佳', '公告标题': '毓恬冠佳:第二届董事会第二十二次会议决议公告', '公告类型': nan, '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301173/AN202612241833098225.html'}",
+        "raw": "{'代码': '301173', '名称': '毓恬冠佳', '公告标题': '毓恬冠佳:第二届董事会第二十二次会议决议公告', '公告类型': '高管人员任职变动', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301173/AN202612241833098225.html'}",
         "id": "n_3351fdea16",
         "date_offset": 0,
         "tags": [],
@@ -23155,7 +23596,7 @@
         "published_at": "2026-12-24T00:00:00+08:00",
         "time": "12-24",
         "url": "https://data.eastmoney.com/notices/detail/301173/AN202612241833098228.html",
-        "raw": "{'代码': '301173', '名称': '毓恬冠佳', '公告标题': '毓恬冠佳:关于变更总经理及调整董事会审计委员会委员的公告', '公告类型': nan, '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301173/AN202612241833098228.html'}",
+        "raw": "{'代码': '301173', '名称': '毓恬冠佳', '公告标题': '毓恬冠佳:关于变更总经理及调整董事会审计委员会委员的公告', '公告类型': '高管人员任职变动', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301173/AN202612241833098228.html'}",
         "id": "n_1ff8d9d379",
         "date_offset": 0,
         "tags": [],
@@ -23572,6 +24013,127 @@
         "importance": 3
       },
       {
+        "title": "信邦智能:中信证券股份有限公司关于广州信邦智能装备股份有限公司预计2027年度使用部分闲置募集资金进行现金管理的核查意见",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/301112/AN202612241833098850.html",
+        "raw": "{'代码': '301112', '名称': '信邦智能', '公告标题': '信邦智能:中信证券股份有限公司关于广州信邦智能装备股份有限公司预计2027年度使用部分闲置募集资金进行现金管理的核查意见', '公告类型': '保荐/核查意见', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301112/AN202612241833098850.html'}",
+        "id": "n_9b387995ac",
+        "date_offset": 0,
+        "tags": [
+          "券商"
+        ],
+        "note": null,
+        "importance": 2
+      },
+      {
+        "title": "信邦智能:中信证券股份有限公司关于广州信邦智能装备股份有限公司使用部分闲置募集资金暂时补充流动资金的核查意见",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/301112/AN202612241833098851.html",
+        "raw": "{'代码': '301112', '名称': '信邦智能', '公告标题': '信邦智能:中信证券股份有限公司关于广州信邦智能装备股份有限公司使用部分闲置募集资金暂时补充流动资金的核查意见', '公告类型': '保荐/核查意见', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301112/AN202612241833098851.html'}",
+        "id": "n_6f23210e9a",
+        "date_offset": 0,
+        "tags": [
+          "券商"
+        ],
+        "note": null,
+        "importance": 2
+      },
+      {
+        "title": "信邦智能:关于预计2027年度使用部分闲置募集资金进行现金管理的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/301112/AN202612241833098843.html",
+        "raw": "{'代码': '301112', '名称': '信邦智能', '公告标题': '信邦智能:关于预计2027年度使用部分闲置募集资金进行现金管理的公告', '公告类型': '投资理财', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301112/AN202612241833098843.html'}",
+        "id": "n_24166ccddc",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "信邦智能:关于使用部分闲置募集资金暂时补充流动资金的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/301112/AN202612241833098844.html",
+        "raw": "{'代码': '301112', '名称': '信邦智能', '公告标题': '信邦智能:关于使用部分闲置募集资金暂时补充流动资金的公告', '公告类型': '募集资金补充流动资金', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301112/AN202612241833098844.html'}",
+        "id": "n_a5ef2309f7",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "信邦智能:关于公司开展外汇期货及衍生品交易业务的可行性分析报告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/301112/AN202612241833098840.html",
+        "raw": "{'代码': '301112', '名称': '信邦智能', '公告标题': '信邦智能:关于公司开展外汇期货及衍生品交易业务的可行性分析报告', '公告类型': '其他', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301112/AN202612241833098840.html'}",
+        "id": "n_7251aec01d",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "信邦智能:关于预计2027年度日常关联交易的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/301112/AN202612241833098846.html",
+        "raw": "{'代码': '301112', '名称': '信邦智能', '公告标题': '信邦智能:关于预计2027年度日常关联交易的公告', '公告类型': '关联交易', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301112/AN202612241833098846.html'}",
+        "id": "n_6aa86628d9",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "信邦智能:关于预计2027年度使用自有资金进行委托理财的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/301112/AN202612241833098842.html",
+        "raw": "{'代码': '301112', '名称': '信邦智能', '公告标题': '信邦智能:关于预计2027年度使用自有资金进行委托理财的公告', '公告类型': '委托（受托）事项', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301112/AN202612241833098842.html'}",
+        "id": "n_4fe6b2c3c4",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "信邦智能:第四届董事会第十六次会议决议公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/301112/AN202612241833098848.html",
+        "raw": "{'代码': '301112', '名称': '信邦智能', '公告标题': '信邦智能:第四届董事会第十六次会议决议公告', '公告类型': '董事会决议公告', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301112/AN202612241833098848.html'}",
+        "id": "n_253d7ba3b4",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "信邦智能:关于2027年度开展外汇期货及衍生品交易业务的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/301112/AN202612241833098849.html",
+        "raw": "{'代码': '301112', '名称': '信邦智能', '公告标题': '信邦智能:关于2027年度开展外汇期货及衍生品交易业务的公告', '公告类型': '其他', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301112/AN202612241833098849.html'}",
+        "id": "n_5ceb03dacf",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
         "title": "明月镜片:关于首次回购公司股份的公告",
         "source": "东方财富",
         "published_at": "2026-12-24T00:00:00+08:00",
@@ -23687,6 +24249,32 @@
         "url": "https://data.eastmoney.com/notices/detail/301026/AN202612241833096975.html",
         "raw": "{'代码': '301026', '名称': '浩通科技', '公告标题': '浩通科技:出售部分贵金属非流动性资产的进展暨出售完成公告', '公告类型': '收购出售资产/股权', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301026/AN202612241833096975.html'}",
         "id": "n_287d90d9ac",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "密封科技:山东德衡(烟台)律师事务所关于烟台石川密封科技股份有限公司2026年第一次临时股东会的法律意见书",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/301020/AN202612241833098264.html",
+        "raw": "{'代码': '301020', '名称': '密封科技', '公告标题': '密封科技:山东德衡(烟台)律师事务所关于烟台石川密封科技股份有限公司2026年第一次临时股东会的法律意见书', '公告类型': '法律意见书', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301020/AN202612241833098264.html'}",
+        "id": "n_b91afc91f0",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "密封科技:2026年度第一次临时股东会决议公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/301020/AN202612241833098271.html",
+        "raw": "{'代码': '301020', '名称': '密封科技', '公告标题': '密封科技:2026年度第一次临时股东会决议公告', '公告类型': '股东大会决议公告', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/301020/AN202612241833098271.html'}",
+        "id": "n_a1e1ac0215",
         "date_offset": 0,
         "tags": [],
         "note": null,
@@ -23986,6 +24574,32 @@
         "url": "https://data.eastmoney.com/notices/detail/300976/AN202612231833048012.html",
         "raw": "{'代码': '300976', '名称': '达瑞电子', '公告标题': '达瑞电子:第四届董事会第十六次会议决议公告', '公告类型': '高管人员任职变动', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300976/AN202612231833048012.html'}",
         "id": "n_d939a2a7d6",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "万辰集团:关于董事长、副总经理兼财务总监辞任暨选举董事长、调整董事会专门委员会委员、聘任财务总监及调整高级管理人员职务的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/300972/AN202612241833100244.html",
+        "raw": "{'代码': '300972', '名称': '万辰集团', '公告标题': '万辰集团:关于董事长、副总经理兼财务总监辞任暨选举董事长、调整董事会专门委员会委员、聘任财务总监及调整高级管理人员职务的公告', '公告类型': '高管人员任职变动', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300972/AN202612241833100244.html'}",
+        "id": "n_f99c3b2944",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "万辰集团:第五届董事会第九次会议决议公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/300972/AN202612241833100243.html",
+        "raw": "{'代码': '300972', '名称': '万辰集团', '公告标题': '万辰集团:第五届董事会第九次会议决议公告', '公告类型': '高管人员任职变动', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300972/AN202612241833100243.html'}",
+        "id": "n_50db3525ad",
         "date_offset": 0,
         "tags": [],
         "note": null,
@@ -24477,6 +25091,19 @@
         "importance": 3
       },
       {
+        "title": "汉嘉数智:关于累计诉讼、仲裁情况的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/300746/AN202612241833099222.html",
+        "raw": "{'代码': '300746', '名称': '汉嘉数智', '公告标题': '汉嘉数智:关于累计诉讼、仲裁情况的公告', '公告类型': '诉讼仲裁', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300746/AN202612241833099222.html'}",
+        "id": "n_9383cf5545",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
         "title": "奥飞数据:关于奥飞转债预计触发赎回条件的提示性公告",
         "source": "东方财富",
         "published_at": "2026-12-24T00:00:00+08:00",
@@ -24607,6 +25234,97 @@
         "importance": 3
       },
       {
+        "title": "中赋科技:安徽中赋源创科技集团股份有限公司2027年员工持股计划(草案)",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/300692/AN202612241833098269.html",
+        "raw": "{'代码': '300692', '名称': '中赋科技', '公告标题': '中赋科技:安徽中赋源创科技集团股份有限公司2027年员工持股计划(草案)', '公告类型': '员工持股计划', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300692/AN202612241833098269.html'}",
+        "id": "n_d4e51fbbf8",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "中赋科技:董事会薪酬与考核委员会关于公司2027年员工持股计划相关事项的核查意见",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/300692/AN202612241833098267.html",
+        "raw": "{'代码': '300692', '名称': '中赋科技', '公告标题': '中赋科技:董事会薪酬与考核委员会关于公司2027年员工持股计划相关事项的核查意见', '公告类型': '专项说明/独立意见', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300692/AN202612241833098267.html'}",
+        "id": "n_b7f56b8247",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "中赋科技:安徽中赋源创科技集团股份有限公司2027年员工持股计划管理办法",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/300692/AN202612241833098272.html",
+        "raw": "{'代码': '300692', '名称': '中赋科技', '公告标题': '中赋科技:安徽中赋源创科技集团股份有限公司2027年员工持股计划管理办法', '公告类型': '员工持股计划', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300692/AN202612241833098272.html'}",
+        "id": "n_6067878913",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "中赋科技:第四届董事会独立董事第十次专门会议决议",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/300692/AN202612241833098265.html",
+        "raw": "{'代码': '300692', '名称': '中赋科技', '公告标题': '中赋科技:第四届董事会独立董事第十次专门会议决议', '公告类型': '董事会决议公告', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300692/AN202612241833098265.html'}",
+        "id": "n_0c0e7d2ee6",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "中赋科技:董事会关于公司2027年员工持股计划(草案)合规性说明",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/300692/AN202612241833098268.html",
+        "raw": "{'代码': '300692', '名称': '中赋科技', '公告标题': '中赋科技:董事会关于公司2027年员工持股计划(草案)合规性说明', '公告类型': '专项说明/独立意见', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300692/AN202612241833098268.html'}",
+        "id": "n_aa308cb2b8",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "中赋科技:安徽中赋源创科技集团股份有限公司2027年员工持股计划(草案)摘要",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/300692/AN202612241833098266.html",
+        "raw": "{'代码': '300692', '名称': '中赋科技', '公告标题': '中赋科技:安徽中赋源创科技集团股份有限公司2027年员工持股计划(草案)摘要', '公告类型': '员工持股计划', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300692/AN202612241833098266.html'}",
+        "id": "n_1b69164d65",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "中赋科技:关于取得金融机构股票回购专项贷款承诺函的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/300692/AN202612241833098270.html",
+        "raw": "{'代码': '300692', '名称': '中赋科技', '公告标题': '中赋科技:关于取得金融机构股票回购专项贷款承诺函的公告', '公告类型': '借贷', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300692/AN202612241833098270.html'}",
+        "id": "n_3e8cd75cff",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
         "title": "国科微:回购股份报告书",
         "source": "东方财富",
         "published_at": "2026-12-24T00:00:00+08:00",
@@ -24676,6 +25394,19 @@
         "importance": 3
       },
       {
+        "title": "光库科技:关于签署募集资金专户三方监管协议的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/300620/AN202612241833098390.html",
+        "raw": "{'代码': '300620', '名称': '光库科技', '公告标题': '光库科技:关于签署募集资金专户三方监管协议的公告', '公告类型': '签订协议', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300620/AN202612241833098390.html'}",
+        "id": "n_64bd9c70e4",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
         "title": "晨化股份:关于获得发明专利证书的公告",
         "source": "东方财富",
         "published_at": "2026-12-24T00:00:00+08:00",
@@ -24683,6 +25414,32 @@
         "url": "https://data.eastmoney.com/notices/detail/300610/AN202612231833041022.html",
         "raw": "{'代码': '300610', '名称': '晨化股份', '公告标题': '晨化股份:关于获得发明专利证书的公告', '公告类型': '获得认证', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300610/AN202612231833041022.html'}",
         "id": "n_be1f8420ba",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "新雷能:关于2025年员工持股计划第一个锁定期届满暨解锁条件成就的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/300593/AN202612241833099426.html",
+        "raw": "{'代码': '300593', '名称': '新雷能', '公告标题': '新雷能:关于2025年员工持股计划第一个锁定期届满暨解锁条件成就的公告', '公告类型': '员工持股计划', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300593/AN202612241833099426.html'}",
+        "id": "n_8fbc28280f",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "新雷能:第六届董事会第二十五次会议决议公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/300593/AN202612241833099425.html",
+        "raw": "{'代码': '300593', '名称': '新雷能', '公告标题': '新雷能:第六届董事会第二十五次会议决议公告', '公告类型': '董事会决议公告', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300593/AN202612241833099425.html'}",
+        "id": "n_ab8b60134f",
         "date_offset": 0,
         "tags": [],
         "note": null,
@@ -24806,6 +25563,45 @@
         "importance": 3
       },
       {
+        "title": "朗科智能:关于转让子公司股权的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/300543/AN202612241833098845.html",
+        "raw": "{'代码': '300543', '名称': '朗科智能', '公告标题': '朗科智能:关于转让子公司股权的公告', '公告类型': '股权转让', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300543/AN202612241833098845.html'}",
+        "id": "n_e35d7335e2",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "朗科智能:合肥市朗鹏信息技术有限公司审计报告-容诚审字[2026]230Z5515号",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/300543/AN202612241833098841.html",
+        "raw": "{'代码': '300543', '名称': '朗科智能', '公告标题': '朗科智能:合肥市朗鹏信息技术有限公司审计报告-容诚审字[2026]230Z5515号', '公告类型': '审计报告', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300543/AN202612241833098841.html'}",
+        "id": "n_d9e9061693",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "朗科智能:第五届董事会第十四次会议决议公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/300543/AN202612241833098847.html",
+        "raw": "{'代码': '300543', '名称': '朗科智能', '公告标题': '朗科智能:第五届董事会第十四次会议决议公告', '公告类型': '董事会决议公告', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300543/AN202612241833098847.html'}",
+        "id": "n_657d1c2367",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
         "title": "名家汇:关于回购股份事项前十名股东及前十名无限售条件股东持股情况的公告",
         "source": "东方财富",
         "published_at": "2026-12-24T00:00:00+08:00",
@@ -24813,6 +25609,32 @@
         "url": "https://data.eastmoney.com/notices/detail/300506/AN202612241833091173.html",
         "raw": "{'代码': '300506', '名称': '名家汇', '公告标题': '名家汇:关于回购股份事项前十名股东及前十名无限售条件股东持股情况的公告', '公告类型': '回购进展情况', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300506/AN202612241833091173.html'}",
         "id": "n_e2aa784d2a",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "恒锋工具:投资者关系活动记录表",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/300488/AN202612241833100071.html",
+        "raw": "{'代码': '300488', '名称': '恒锋工具', '公告标题': '恒锋工具:投资者关系活动记录表', '公告类型': '调研活动', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300488/AN202612241833100071.html'}",
+        "id": "n_bc09e5b818",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "胜宏科技:H股公告-翌日披露報表",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/300476/AN202612241833099524.html",
+        "raw": "{'代码': '300476', '名称': '胜宏科技', '公告标题': '胜宏科技:H股公告-翌日披露報表', '公告类型': '其他', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300476/AN202612241833099524.html'}",
+        "id": "n_388b3448f6",
         "date_offset": 0,
         "tags": [],
         "note": null,
@@ -24982,6 +25804,32 @@
         "url": "https://data.eastmoney.com/notices/detail/300349/AN202612231833045990.html",
         "raw": "{'代码': '300349', '名称': '金卡智能', '公告标题': '金卡智能:关于公司全资子公司与专业投资机构共同投资的进展公告', '公告类型': '其他', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300349/AN202612231833045990.html'}",
         "id": "n_804dd7708b",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "联创股份:关于子公司转让合伙企业份额暨与专业投资机构共同投资的进展公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/300343/AN202612241833099854.html",
+        "raw": "{'代码': '300343', '名称': '联创股份', '公告标题': '联创股份:关于子公司转让合伙企业份额暨与专业投资机构共同投资的进展公告', '公告类型': '股权转让', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300343/AN202612241833099854.html'}",
+        "id": "n_fb52fbf32e",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "联创股份:关于子公司与专业机构共同投资的进展公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/300343/AN202612241833099853.html",
+        "raw": "{'代码': '300343', '名称': '联创股份', '公告标题': '联创股份:关于子公司与专业机构共同投资的进展公告', '公告类型': '其他', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300343/AN202612241833099853.html'}",
+        "id": "n_8b43284680",
         "date_offset": 0,
         "tags": [],
         "note": null,
@@ -25367,6 +26215,19 @@
         "importance": 3
       },
       {
+        "title": "新研股份:关于控股股东增持计划进展暨权益变动触及1%整数倍的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/300159/AN202612241833098781.html",
+        "raw": "{'代码': '300159', '名称': '新研股份', '公告标题': '新研股份:关于控股股东增持计划进展暨权益变动触及1%整数倍的公告', '公告类型': '权益变动报告书', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300159/AN202612241833098781.html'}",
+        "id": "n_f1bf58b986",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
         "title": "*ST动力:第六届董事会第十二次会议决议公告",
         "source": "东方财富",
         "published_at": "2026-12-24T00:00:00+08:00",
@@ -25428,6 +26289,19 @@
         "url": "https://data.eastmoney.com/notices/detail/300141/AN202612231833040914.html",
         "raw": "{'代码': '300141', '名称': '和顺电气', '公告标题': '和顺电气:苏州工业园区和顺电气股份有限公司关于公司接受关联方担保暨关联交易的公告', '公告类型': '其他担保公告', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300141/AN202612231833040914.html'}",
         "id": "n_3133f25a72",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "节能环境:2026-64关于董事会换届选举暨征集董事候选人的提示性公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/300140/AN202612241833099542.html",
+        "raw": "{'代码': '300140', '名称': '节能环境', '公告标题': '节能环境:2026-64关于董事会换届选举暨征集董事候选人的提示性公告', '公告类型': '高管人员任职变动', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300140/AN202612241833099542.html'}",
+        "id": "n_e3166daf87",
         "date_offset": 0,
         "tags": [],
         "note": null,
@@ -25566,6 +26440,19 @@
         "importance": 3
       },
       {
+        "title": "*ST赛为:关于收到重整投资人《关于解除预重整投资协议及补充协议并退还保证金的通知》及与重整财务投资人签署《预重整财务投资协议之解除协议》的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/300044/AN202612241833100169.html",
+        "raw": "{'代码': '300044', '名称': '*ST赛为', '公告标题': '*ST赛为:关于收到重整投资人《关于解除预重整投资协议及补充协议并退还保证金的通知》及与重整财务投资人签署《预重整财务投资协议之解除协议》的公告', '公告类型': '签订协议', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300044/AN202612241833100169.html'}",
+        "id": "n_f6452b65f4",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
         "title": "新宙邦:关于首次回购公司股份的公告",
         "source": "东方财富",
         "published_at": "2026-12-24T00:00:00+08:00",
@@ -25664,6 +26551,19 @@
         "url": "https://data.eastmoney.com/notices/detail/300007/AN202612241833090012.html",
         "raw": "{'代码': '300007', '名称': '汉威科技', '公告标题': '汉威科技:关于控股子公司为其下属子公司提供担保的公告', '公告类型': '提供/对外担保公告', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300007/AN202612241833090012.html'}",
         "id": "n_1de17b27d5",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "神州泰岳:关于全资子公司有关诉讼事项进展的公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "12-24",
+        "url": "https://data.eastmoney.com/notices/detail/300002/AN202612241833099018.html",
+        "raw": "{'代码': '300002', '名称': '神州泰岳', '公告标题': '神州泰岳:关于全资子公司有关诉讼事项进展的公告', '公告类型': '其他', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/300002/AN202612241833099018.html'}",
+        "id": "n_4c11835243",
         "date_offset": 0,
         "tags": [],
         "note": null,
@@ -30778,52 +31678,52 @@
         "importance": 3
       },
       {
-        "title": "市场监管总局公布“AB货”“霸王条款”等典型案例",
+        "title": "金鹰启航优选混合发起式基金正在发行",
         "source": "中国证券报",
         "published_at": "2026-12-24T00:00:00+08:00",
         "time": "12-24",
-        "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061773.html",
-        "raw": "市场监管总局公布“AB货”“霸王条款”等典型案例",
-        "id": "n_2a82b6c318",
+        "url": "https://www.cs.com.cn/tzjj/01/2026/12/24/detail_2026122410061792.html",
+        "raw": "金鹰启航优选混合发起式基金正在发行",
+        "id": "n_66b72f8d6d",
         "date_offset": 0,
         "tags": [],
         "note": null,
         "importance": 3
       },
       {
-        "title": "国内汽、柴油价格每吨分别下调275元、270元",
+        "title": "2028年底广东规上工业企业将实现AI应用全覆盖",
         "source": "中国证券报",
         "published_at": "2026-12-24T00:00:00+08:00",
         "time": "12-24",
-        "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061760.html",
-        "raw": "国内汽、柴油价格每吨分别下调275元、270元",
-        "id": "n_5b255cc7da",
+        "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061808.html",
+        "raw": "2028年底广东规上工业企业将实现AI应用全覆盖",
+        "id": "n_d88ebf7a34",
         "date_offset": 0,
         "tags": [],
         "note": null,
         "importance": 3
       },
       {
-        "title": "努力塑造对外开放新格局",
+        "title": "年终报道｜2026，中国科技创新惠及世界",
         "source": "中国证券报",
         "published_at": "2026-12-24T00:00:00+08:00",
         "time": "12-24",
-        "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061704.html",
-        "raw": "努力塑造对外开放新格局",
-        "id": "n_59edc5ef63",
+        "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061801.html",
+        "raw": "年终报道｜2026，中国科技创新惠及世界",
+        "id": "n_3529119376",
         "date_offset": 0,
         "tags": [],
         "note": null,
         "importance": 3
       },
       {
-        "title": "客流量持续攀升 消费转化待提速——入境游新趋势观察",
+        "title": "傅苏颖 春雪食品总经理郑钧：服务全球餐桌 靠调理品与品质穿越周期 白羽肉鸡行业正在经历一场深刻调整，产能富余、价格竞争加剧、消费需求分化，在行业“下半场”的诸多不确定性中，深耕鸡肉调理品赛道20余年的春雪食品，走出了一条不一样的轨迹。",
         "source": "中国证券报",
         "published_at": "2026-12-24T00:00:00+08:00",
         "time": "12-24",
-        "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061700.html",
-        "raw": "客流量持续攀升 消费转化待提速——入境游新趋势观察",
-        "id": "n_fe329bc6dc",
+        "url": "https://www.cs.com.cn/ssgs/gsyx/2026/12/24/detail_2026122410061702.html",
+        "raw": "12-24 09:19 傅苏颖 春雪食品总经理郑钧：服务全球餐桌 靠调理品与品质穿越周期 春雪食品总经理郑钧：服务全球餐桌 靠调理品与品质穿越周期 白羽肉鸡行业正在经历一场深刻调整，产能富余、价格竞争加剧、消费需求分化，在行业“下半场”的诸多不确定性中，深耕鸡肉调理品赛道20余年的春雪食品，走出了一条不一样的轨迹。",
+        "id": "n_9602d96b2f",
         "date_offset": 0,
         "tags": [],
         "note": null,
@@ -30880,313 +31780,23 @@
         "tags": [],
         "note": null,
         "importance": 3
-      },
-      {
-        "title": "以防长被曝计划寻求对内塔尼亚胡提起刑事诉讼",
-        "source": "财联社",
-        "published_at": "2026-12-24T17:13:31+08:00",
-        "time": "17:13",
-        "url": "https://api3.cls.cn/share/article/2571900?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【以防长被曝计划寻求对内塔尼亚胡提起刑事诉讼】财联社12月24日电，据以色列方面23日消息，针对以色列前总理内塔尼亚胡离任前下令敦促以军打击伊朗的做法，以色列国防部长利伯曼表示，他计划寻求对内塔尼亚胡提起刑事诉讼。利伯曼称，内塔尼亚胡准备牺牲数以百计士兵和平民的生命，来保住他自己的权力。内塔尼亚胡的行为违背了以军方面的建议，事先也没有与内阁或美国方面进行磋商，“完全违反了法律”。 （央视新闻）",
-        "id": "n_c5bc056ce7",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "Anthropic盘前续涨2.5%，现报156.79美元，超过此前上市以来最高价155.99美元，昨日大涨近11%",
-        "source": "财联社",
-        "published_at": "2026-12-24T17:08:25+08:00",
-        "time": "17:08",
-        "url": "https://api3.cls.cn/share/article/2571897?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "财联社12月24日电，Anthropic盘前续涨2.5%，现报156.79美元，超过此前上市以来最高价155.99美元，昨日大涨近11%。",
-        "id": "n_3288714090",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "追觅确认重返CES2027 但不设立独立展台",
-        "source": "财联社",
-        "published_at": "2026-12-24T17:04:35+08:00",
-        "time": "17:04",
-        "url": "https://api3.cls.cn/share/article/2571889?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【追觅确认重返CES2027 但不设立独立展台】财联社12月24日电，追觅确认参加CES2027，但不设独立展台，而是安排团队赴现场，与全球合作伙伴开展商务交流及业务对接。 （界面新闻记者 陆柯言）",
-        "id": "n_7e4442f3c2",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "国家药监局批准富马酸仑博替尼胶囊上市",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:56:49+08:00",
-        "time": "16:56",
-        "url": "https://api3.cls.cn/share/article/2571878?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【国家药监局批准富马酸仑博替尼胶囊上市】财联社12月24日电，国家药品监督管理局批准四川科伦博泰生物医药股份有限公司申报的1类创新药富马酸仑博替尼胶囊（商品名称：宁泰莱）上市，该药适用于转染重排（RET）基因融合阳性的局部晚期或转移性非小细胞肺癌（NSCLC）成人患者。",
-        "id": "n_607ef739b1",
-        "date_offset": 0,
-        "tags": [
-          "创新药"
-        ],
-        "note": null,
-        "importance": 2
-      },
-      {
-        "title": "奇瑞回应“iCAR汽车事故后疑似车身开裂”：相关照片不排除AI造假嫌疑",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:52:53+08:00",
-        "time": "16:52",
-        "url": "https://api3.cls.cn/share/article/2571875?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【奇瑞回应“iCAR汽车事故后疑似车身开裂”：相关照片不排除AI造假嫌疑】财联社12月24日电，网络流传图片显示，一辆奇瑞iCAR汽车发生事故，车身右后门与后轮拱之间疑似出现明显分离，引发网友大量讨论。12月24日。奇瑞新能源汽车股份有限公司发布情况说明称，相关照片经核查不实，不排除AI造假嫌疑。",
-        "id": "n_5d7ddf134d",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "腾讯确认优图实验室将进行组织调整",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:48:12+08:00",
-        "time": "16:48",
-        "url": "https://api3.cls.cn/share/article/2571870?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【腾讯确认优图实验室将进行组织调整】财联社12月24日电，针对网传“腾讯撤销优图实验室”一事，腾讯方面回应称，大模型技术快速发展，对AI研发效率和业务经营也提出了新的要求，优图实验室将进行组织调整，相关研究和业务将融入业务组织体系，进一步加强研究和产品协同效率，以实现更加健康的发展。公开资料显示，腾讯优图实验室成立于2012年，早期主要聚焦计算机视觉领域，后期研究方向逐步拓展至多模态大模型和智能体。 （蓝鲸新闻）",
-        "id": "n_f8ec87cc07",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "泰国证交所回应做空机制调整争议：仍需保留以避免在MSCI等国际指数体系中面临评级下调风险",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:45:10+08:00",
-        "time": "16:45",
-        "url": "https://api3.cls.cn/share/article/2571865?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【泰国证交所回应做空机制调整争议：仍需保留以避免在MSCI等国际指数体系中面临评级下调风险】财联社12月24日电，泰国证券交易委员会秘书长Pornanong Budsaratragoon23日表示，泰国自1997年起允许股票卖空交易，并从一开始就采用Zero-Plus Tick规则。这一机制符合国际市场惯例，旨在提高市场交易效率和价格发现能力，使股价能够反映利好及利空信息，而不是用于支撑股价。泰国资本市场仍需要保留卖空机制，以避免在MSCI等国际指数体系中面临评级下调风险。此前，泰国参议院经济、金融与财政委员会于12月22日召开会议，质询监管机构及交易所11月16日实施的多项市场交易措施，包括Zero Plus、HFT、总收益互换（TRS）及最小报价单位（Tick Size）调整等。相关措施实施期间，全球科技股遭遇抛售，泰国股市指数下跌近100点，市值蒸发超过1.2万亿泰铢。",
-        "id": "n_a036b460f8",
-        "date_offset": 0,
-        "tags": [
-          "券商"
-        ],
-        "note": null,
-        "importance": 2
-      },
-      {
-        "title": "美国新房销量降至四年来最低",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:44:04+08:00",
-        "time": "16:44",
-        "url": "https://api3.cls.cn/share/article/2571862?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【美国新房销量降至四年来最低】财联社12月24日电，美国人口普查局12月23日公布的数据显示，11月美国新房销售明显下滑，降至四年多来最低水平，高企的房贷利率正持续压制购房需求。数据显示，11月美国新建独栋住宅销售数量按年率计算为56.2万套，环比下降11.1%，同比下降25.8%，为2022年9月以来最低值，显著低于经济学家预期。此外，10月数据也由此前公布的70.1万套下修至63.2万套。房贷利率成为新房销售的主要制约因素。美国30年期固定抵押贷款平均利率虽然已从10月中旬的7.40%回落，但仍比2月底高出115个基点以上。 （央视财经）",
-        "id": "n_e584436d82",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "在岸人民币兑美元收盘报6.68139，较上一交易日上涨239点",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:30:59+08:00",
-        "time": "16:30",
-        "url": "https://api3.cls.cn/share/article/2571844?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "财联社12月24日电，在岸人民币兑美元收盘报6.68139，较上一交易日上涨239点。",
-        "id": "n_d31252f2fb",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "美国柴油价格自7月以来首次跌破每加仑5美元",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:28:40+08:00",
-        "time": "16:28",
-        "url": "https://api3.cls.cn/share/article/2571840?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "财联社12月24日电，美国柴油价格自7月以来首次跌破每加仑5美元。",
-        "id": "n_95248f0d95",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "南非主要股指上涨1%，至112,037.40",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:18:12+08:00",
-        "time": "16:18",
-        "url": "https://api3.cls.cn/share/article/2571828?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "财联社12月24日电，南非主要股指上涨1%，至112,037.40。",
-        "id": "n_af59a96779",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "《低空宽带集群通信平台技术要求》团体标准正式发布",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:14:21+08:00",
-        "time": "16:14",
-        "url": "https://api3.cls.cn/share/article/2571825?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【《低空宽带集群通信平台技术要求》团体标准正式发布】财联社12月24日电，由中国通号所属低空公司牵头起草的中国交通运输协会团体标准《低空宽带集群通信平台技术要求》（T/CCTAS 383—2026）近日正式发布。作为国内首个面向低空场景的宽带集群通信平台技术要求，该标准全面梳理了国内外低空经济的应用需求、低空通信的痛点以及宽窄带集群技术的优劣势，以3GPP MCX关键任务通信系列标准为核心基础，构建了“空天地一体、公专融合、宽窄协同”的低空宽带集群通信平台体系架构、通信模式和接口规范，可为相关系统的设计、研发与测试验证提供参考。",
-        "id": "n_0153029be4",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "香港金管局要求节假日期间银行配备充足人手 以应对网络安全风险",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:11:59+08:00",
-        "time": "16:11",
-        "url": "https://api3.cls.cn/share/article/2571824?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【香港金管局要求节假日期间银行配备充足人手 以应对网络安全风险】财联社12月24日电，香港金管局近日发布指引，要求各银行董事会及管理层确保节假日期间配备充足人手，以应对日益严峻的AI带来的网络风险，及假日期间可能涌现的针对性诈骗活动。",
-        "id": "n_718824158e",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "欧股开盘小幅上涨，英国富时100指数涨0.3%，法国CAC 40指数涨0.2%",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:06:49+08:00",
-        "time": "16:06",
-        "url": "https://api3.cls.cn/share/article/2571820?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "财联社12月24日电，欧股开盘小幅上涨，英国富时100指数涨0.3%，法国CAC 40指数涨0.2%。德国、意大利股市今日休市。",
-        "id": "n_0b9ababc59",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "孟加拉国官宣采购歼10CE 总预算约为23亿美元",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:04:02+08:00",
-        "time": "16:04",
-        "url": "https://api3.cls.cn/share/article/2571817?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【孟加拉国官宣采购歼10CE 总预算约为23亿美元】财联社12月24日电，孟加拉国三军公共关系局（ISPR）宣布，孟加拉国当天上午举行仪式，签署从中国采购歼-10CE多用途战机的协议。孟加拉国总理顾问拉赫曼今年8月曾预告，这笔采购有望于年内落地。据孟加拉国《商业标准报》披露，本次采购的一揽子方案中，20架战机的基础采购费用为12.54亿美元，人员培训和运输等费用8.88亿美元，加上后勤保障等开支，总预算约为23亿美元。 （环球时报）",
-        "id": "n_29f0f7faad",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "印度Nifty指数下跌1%，至25,271.35点",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:03:17+08:00",
-        "time": "16:03",
-        "url": "https://api3.cls.cn/share/article/2571815?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "财联社12月24日电，印度Nifty指数下跌1%，至25,271.35点。",
-        "id": "n_d90580247f",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "我国牵头研制的全球首个可再生能源并网路线图国际标准成功发布",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:02:54+08:00",
-        "time": "16:02",
-        "url": "https://api3.cls.cn/share/article/2571814?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【我国牵头研制的全球首个可再生能源并网路线图国际标准成功发布】财联社12月24日电，国际电工委员会（IEC）近日正式发布由我国牵头研制的《可再生能源并网路线图》国际标准，该国际标准由我国牵头，德国、美国、日本、丹麦、澳大利亚等多国共同参与。作为全球新能源并网领域的统领性技术路线文件，该国际标准立足全球电力系统向绿色低碳转型的现实背景，系统梳理新能源并网面临的系统安全、仿真建模、检测评估、跨领域融合等技术挑战，识别现有国际标准的短板与空白，明确未来3年至5年标准化重点方向和推进计划，为全球各国开展新能源并网标准研制提供重要技术参考。",
-        "id": "n_c887239c09",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "欧洲股市小幅高开，STOXX600指数涨0.11%，英国富时100指数涨0.2%，法国CAC40指数涨0.11%",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:01:53+08:00",
-        "time": "16:01",
-        "url": "https://api3.cls.cn/share/article/2571813?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "财联社12月24日电，欧洲股市小幅高开，STOXX600指数涨0.11%，英国富时100指数涨0.2%，法国CAC40指数涨0.11%。",
-        "id": "n_cdfa062f73",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "越南VN指数收跌2.1%，至1,571.11点",
-        "source": "财联社",
-        "published_at": "2026-12-24T16:00:36+08:00",
-        "time": "16:00",
-        "url": "https://api3.cls.cn/share/article/2571811?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "财联社12月24日电，越南VN指数收跌2.1%，至1,571.11点。",
-        "id": "n_f128b1fcc9",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "我国明年将组织实施嫦娥七号、揽月一号等八次飞行任务 任务标识向社会公开征集",
-        "source": "财联社",
-        "published_at": "2026-12-24T15:56:48+08:00",
-        "time": "15:56",
-        "url": "https://api3.cls.cn/share/article/2571807?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【我国明年将组织实施嫦娥七号、揽月一号等八次飞行任务 任务标识向社会公开征集】财联社12月24日电，我国明年将组织实施神舟二十五号载人飞行、神舟二十六号载人飞行、天舟十一号飞行、梦舟一号飞行试验、轻舟一号飞行试验、长征十号运载火箭技术验证飞行试验、嫦娥七号飞行、揽月一号飞行试验等八次任务。中国载人航天工程办公室24日启动2027年度载人航天飞行任务标识征集活动。",
-        "id": "n_cc500b3b65",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "12月24日连板股分析：连板股晋级率20% 机器人概念全线爆发",
-        "source": "财联社",
-        "published_at": "2026-12-24T15:53:14+08:00",
-        "time": "15:53",
-        "url": "https://api3.cls.cn/share/article/2571794?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【12月24日连板股分析：连板股晋级率20% 机器人概念全线爆发】今日共62股涨停，连板股总数8只，其中三连板及以上个股1只，上一交易日共5只连板股，连板股晋级率20%（不含ST股、退市股）。个股方面，短线情绪弱修复，资金整体仍偏向低位首板，昨日连板股中仅广东鸿图一股晋级。“羊字辈”炒作火热，东方海洋走出2连板再创阶段新高，海洋王6天4板，澳洋健康、光洋股份涨停，不过值得注意的是，前期的情绪风向标九阳股份午后跌停。板块方面，机器人概念全线爆发，近60股涨停或涨超10%，其中广东鸿图3连板，铁流股份8天4板，宇环数控、联域股份、中重科技均走出4天2板，正强股份、恒工精密、斯菱智驱、翔楼新材20cm涨停，不过板块中的连板龙头粤宏远A尾盘炸板，止步5连板；量子科技概念反复活跃，恒宝股份4天3板，东信和平5天3板，天融信4天2板，信雅达4天2板，宇信科技涨超15%，消息面上，记者12月23日从上海",
-        "id": "n_76a4816102",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "日本总务省就NTT DOCOMO发生三次5G故障予以严厉警告",
-        "source": "财联社",
-        "published_at": "2026-12-24T15:48:30+08:00",
-        "time": "15:48",
-        "url": "https://api3.cls.cn/share/article/2571792?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "财联社12月24日电，日本总务省就NTT DOCOMO发生三次5G故障予以严厉警告。",
-        "id": "n_aaf1d9802e",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
       }
     ],
     "counts": {
-      "policy": 16,
-      "macro": 3,
-      "company": 1509,
-      "flash": 32,
-      "total": 1560
+      "policy": 10,
+      "macro": 0,
+      "company": 1587,
+      "flash": 10,
+      "total": 1607
     },
     "status": "ok",
     "window": {
       "from": "2026-12-24T08:15:00+08:00",
       "to": "2026-12-24T17:30:00+08:00"
     },
-    "dropped_duplicates": 2,
-    "dropped_nonfinance": 11,
-    "dropped_out_of_window": 221
+    "dropped_duplicates": 3,
+    "dropped_nonfinance": 4,
+    "dropped_out_of_window": 269
   },
   "archive": {
     "prev_issue": null,
