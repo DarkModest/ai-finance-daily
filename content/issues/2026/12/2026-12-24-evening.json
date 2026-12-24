@@ -7,10 +7,10 @@
     "edition": "evening",
     "slot": "17:30",
     "data_ref": "data/fetched/2026/12/2026-12-24-evening.json",
-    "data_hash": "sha256:5cb8eef93b8bcf1751c149447bc5cfee621d1cfe2c585930c08a39e4b285f70e",
+    "data_hash": "sha256:ef29e50ba7869958b12426ae6ec7179fec3dd66acfe3db8c9548a826687b3c09",
     "title": "自动化设备领涨，上证指数+0.14%",
     "dek": "上证指数3583.72点（+0.14%），两市成交1.20万亿，涨2717跌2271。",
-    "published_at": "2026-12-24T18:05:17+08:00",
+    "published_at": "2026-12-24T18:14:23+08:00",
     "sections_present": [
       "overview",
       "watchlist",
@@ -42,8 +42,8 @@
         {
           "label": "两市成交",
           "display": "1.20万亿",
-          "delta_display": null,
-          "tone": "flat",
+          "delta_display": "-8.70%",
+          "tone": "down",
           "ref": "overview.turnover_total_yi"
         },
         {
@@ -234,19 +234,8 @@
       "source_refs": [
         "news.policy"
       ],
-      "total": 18,
+      "total": 17,
       "items": [
-        {
-          "id": "n_aa54d2e2e7",
-          "title": "央行：12月25日开展2000亿元MLF操作 期限为1年期",
-          "source": "财联社",
-          "time": "17:27",
-          "note": null,
-          "tags": [],
-          "url": "https://api3.cls.cn/share/article/2571921?os=web&sv=8.4.6&app=CailianpressWeb",
-          "badge": null,
-          "tier": "lead"
-        },
         {
           "id": "n_1e103b1c1f",
           "title": "央行：12月25日将开展2000亿元MLF操作",
@@ -255,17 +244,6 @@
           "note": null,
           "tags": [],
           "url": "https://finance.eastmoney.com/a/202612243963420152.html",
-          "badge": null,
-          "tier": "lead"
-        },
-        {
-          "id": "n_7a49c01f0f",
-          "title": "金融法草案拟提请三审，进一步加强金融消费者、投资者保护",
-          "source": "澎湃新闻",
-          "time": "12-24",
-          "note": null,
-          "tags": [],
-          "url": "https://www.thepaper.cn/newsDetail_forward_34777380",
           "badge": null,
           "tier": "lead"
         },
@@ -332,6 +310,17 @@
           "note": null,
           "tags": [],
           "url": "https://www.ndrc.gov.cn/xwdt/xwfb/202612/t20261224_1410807.html",
+          "badge": null,
+          "tier": "lead"
+        },
+        {
+          "id": "n_aa54d2e2e7",
+          "title": "央行：12月25日开展2000亿元MLF操作 期限为1年期",
+          "source": "财联社",
+          "time": "17:27",
+          "note": null,
+          "tags": [],
+          "url": "https://api3.cls.cn/share/article/2571921?os=web&sv=8.4.6&app=CailianpressWeb",
           "badge": null,
           "tier": "lead"
         },
@@ -449,6 +438,17 @@
       "total": 5,
       "items": [
         {
+          "id": "n_253ec85832",
+          "title": "海关总署署长孙梅君会见阿塞拜疆国家海关委员会主席巴吉洛夫",
+          "source": "东方财富",
+          "time": "17:27",
+          "note": null,
+          "tags": [],
+          "url": "https://finance.eastmoney.com/a/202612243963423553.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
           "id": "n_c5fc1be755",
           "title": "坚决反对！中国贸促会回应美国国会审议通过《2026年出口管制现代化法案》",
           "source": "澎湃新闻",
@@ -493,17 +493,6 @@
           "url": "https://api3.cls.cn/share/article/2571755?os=web&sv=8.4.6&app=CailianpressWeb",
           "badge": "★关注",
           "tier": "normal"
-        },
-        {
-          "id": "n_333d6e070f",
-          "title": "沙特统计局数据显示，2026年10月石油出口同比大增48.9%，带动商品出口增长28.9%；含转口的非石油出口同比下降12.0%，进口同比下滑4.8%",
-          "source": "财联社",
-          "time": "15:19",
-          "note": null,
-          "tags": [],
-          "url": "https://api3.cls.cn/share/article/2571731?os=web&sv=8.4.6&app=CailianpressWeb",
-          "badge": null,
-          "tier": "normal"
         }
       ]
     },
@@ -515,16 +504,16 @@
       "source_refs": [
         "news.company"
       ],
-      "total": 1475,
+      "total": 1473,
       "items": [
         {
           "id": "n_d73e28f12d",
           "title": "中金辐照：拟收购云南元赫科技70%股权",
-          "source": "财联社",
+          "source": "东方财富",
           "time": "17:27",
           "note": null,
           "tags": [],
-          "url": "https://api3.cls.cn/share/article/2571922?os=web&sv=8.4.6&app=CailianpressWeb",
+          "url": "https://finance.eastmoney.com/a/202612243963422058.html",
           "badge": null,
           "tier": "normal"
         },
@@ -551,28 +540,6 @@
           "tier": "normal"
         },
         {
-          "id": "n_d6930c35ba",
-          "title": "上交所：鼓励认可REITs长期投资价值、秉持长期投资理念的投资者参与网下询价",
-          "source": "东方财富",
-          "time": "17:24",
-          "note": null,
-          "tags": [],
-          "url": "https://finance.eastmoney.com/a/202612243963423321.html",
-          "badge": null,
-          "tier": "normal"
-        },
-        {
-          "id": "n_ad4feeb130",
-          "title": "开创国际：全资子公司收到政府补助6291.30万元",
-          "source": "东方财富",
-          "time": "17:24",
-          "note": null,
-          "tags": [],
-          "url": "https://finance.eastmoney.com/a/202612243963421867.html",
-          "badge": null,
-          "tier": "normal"
-        },
-        {
           "id": "n_fc99a2de44",
           "title": "北京：前三季度机器人产业产值同比增加超4成",
           "source": "中国证券报",
@@ -591,6 +558,17 @@
           "note": null,
           "tags": [],
           "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061782.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_d6930c35ba",
+          "title": "上交所：鼓励认可REITs长期投资价值、秉持长期投资理念的投资者参与网下询价",
+          "source": "财联社",
+          "time": "17:24",
+          "note": null,
+          "tags": [],
+          "url": "https://api3.cls.cn/share/article/2571916?os=web&sv=8.4.6&app=CailianpressWeb",
           "badge": null,
           "tier": "normal"
         },
@@ -791,17 +769,6 @@
           "note": null,
           "tags": [],
           "url": "https://api3.cls.cn/share/article/2571738?os=web&sv=8.4.6&app=CailianpressWeb",
-          "badge": null,
-          "tier": "normal"
-        },
-        {
-          "id": "n_facf0c074c",
-          "title": "国家发改委：制定实施涉企收费违法行为处理办法，健全涉企收费长效监管机制",
-          "source": "财联社",
-          "time": "15:19",
-          "note": null,
-          "tags": [],
-          "url": "https://api3.cls.cn/share/article/2571730?os=web&sv=8.4.6&app=CailianpressWeb",
           "badge": null,
           "tier": "normal"
         },
@@ -17010,7 +16977,7 @@
       "source_refs": [
         "news.flash"
       ],
-      "total": 45,
+      "total": 44,
       "items": [
         {
           "id": "n_61f0a83c9d",
@@ -17503,17 +17470,6 @@
           "url": "https://api3.cls.cn/share/article/2571740?os=web&sv=8.4.6&app=CailianpressWeb",
           "badge": null,
           "tier": "normal"
-        },
-        {
-          "id": "n_bf39ca5d61",
-          "title": "百度、光环新网等入股芯展速",
-          "source": "财联社",
-          "time": "15:19",
-          "note": null,
-          "tags": [],
-          "url": "https://api3.cls.cn/share/article/2571733?os=web&sv=8.4.6&app=CailianpressWeb",
-          "badge": null,
-          "tier": "normal"
         }
       ]
     },
@@ -17581,13 +17537,13 @@
         },
         {
           "name": "USDJPY",
-          "display_value": "161.94",
+          "display_value": "161.96",
           "display_chg": null,
           "tone": "flat"
         },
         {
           "name": "USDKRW",
-          "display_value": "1334.11",
+          "display_value": "1334.04",
           "display_chg": null,
           "tone": "flat"
         }

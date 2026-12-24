@@ -42,6 +42,7 @@ from tools.lib.fetch_policy import (
 from tools.lib.io_utils import FileLock, LockBusyError, atomic_write_json, compute_data_hash
 from tools.lib.logger import JsonlLogger
 from tools.sources import adapters as default_adapters
+from tools.sources.turnover import attach_prev_turnover
 
 
 def _iso_now() -> str:
@@ -529,6 +530,23 @@ def run_fetch(
         sz_amt = by_code.get("399001", {}).get("amount_yi")
         total_yi = round(sh_amt + sz_amt, 1) if (sh_amt is not None and sz_amt is not None) else None
         turnover = {"total_yi": total_yi, "prev_yi": None, "chg_pct": None, "scope": "sh_sz"}
+        # Previous trading day SH+SZ turnover: Eastmoney klines, official exchange fallback.
+        # Any failure leaves prev_yi/chg_pct as None — never fake a comparison.
+        prev_td = cal.prev_trading_day(issue_date)
+        try:
+            attach_prev_turnover(turnover, prev_td)
+            if turnover.get("prev_yi") is not None:
+                provenance["a_share.turnover_prev"] = _prov(
+                    str(turnover.get("prev_source") or "prev_turnover"), "ok", 1, 0
+                )
+            else:
+                provenance["a_share.turnover_prev"] = _prov(
+                    "eastmoney_kline+sse_szse", "unavailable", 1, 0,
+                    reason=f"prev turnover unavailable for {prev_td.isoformat() if prev_td else 'n/a'}",
+                )
+        except Exception as exc:
+            provenance["a_share.turnover_prev"] = _prov("eastmoney_kline+sse_szse", "unavailable", 1, 0, reason=str(exc))
+        logger.emit(stage="fetch", event="turnover", counts={"total_yi": turnover["total_yi"], "prev_yi": turnover["prev_yi"], "chg_pct": turnover["chg_pct"]})
 
         # Compute money_effect_pct from breadth when missing
         if sentiment.get("money_effect_pct") is None and breadth.get("up") is not None and breadth.get("total_stocks"):

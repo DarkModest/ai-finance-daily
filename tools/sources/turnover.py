@@ -1,0 +1,135 @@
+"""Previous-trading-day A-share turnover (SH + SZ), same 亿元 caliber as the issue.
+
+Primary: Eastmoney push2his daily klines (secid 1.000001 + 0.399001, f57=成交额).
+Fallback: official exchange daily summaries (SSE 每日股票成交概况 + SZSE 证券类别统计),
+which carry the same all-stock 成交金额 caliber.  No value is ever fabricated: every
+failure path returns ``None``.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import shutil
+import subprocess
+from datetime import date
+from typing import Any
+from urllib.parse import urlencode
+
+import requests
+
+log = logging.getLogger(__name__)
+
+EM_KLINE_URL = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122 Safari/537.36"
+TIMEOUT = 8
+SECIDS = {"sh": "1.000001", "sz": "0.399001"}
+
+
+def _em_text(params: dict[str, str]) -> str | None:
+    url = f"{EM_KLINE_URL}?{urlencode(params)}"
+    try:
+        r = requests.get(EM_KLINE_URL, params=params, headers={"User-Agent": UA, "Referer": "https://quote.eastmoney.com/"}, timeout=TIMEOUT)
+        if r.status_code == 200 and r.text.strip():
+            return r.text
+        log.warning("turnover eastmoney HTTP %s", r.status_code)
+    except requests.RequestException as exc:
+        log.warning("turnover eastmoney requests failed: %s", exc)
+    curl = shutil.which("curl")
+    if not curl:
+        return None
+    try:
+        cp = subprocess.run(
+            [curl, "-sS", "--http1.1", "--max-time", str(TIMEOUT), url],
+            capture_output=True, text=True, timeout=TIMEOUT + 3,
+        )
+        if cp.returncode == 0 and cp.stdout.strip():
+            return cp.stdout
+        log.warning("turnover eastmoney curl rc=%s stderr=%s", cp.returncode, (cp.stderr or "")[:160])
+    except (subprocess.SubprocessError, OSError) as exc:
+        log.warning("turnover eastmoney curl failed: %s", exc)
+    return None
+
+
+def _em_amount_for_date(secid: str, day: str) -> float | None:
+    """Return the f57 成交额 (亿元) of ``secid`` on ISO date ``day``, or None."""
+    params = {
+        "secid": secid,
+        "fields1": "f1,f2,f3",
+        "fields2": "f51,f52,f53,f57",
+        "klt": "101",
+        "fqt": "0",
+        "lmt": "8",
+        "end": "20500101",
+    }
+    text = _em_text(params)
+    if not text:
+        return None
+    try:
+        klines = (json.loads(text).get("data") or {}).get("klines") or []
+    except (TypeError, ValueError):
+        return None
+    for line in klines:
+        parts = str(line).split(",")
+        if len(parts) < 4 or parts[0] != day:
+            continue
+        try:
+            return round(float(parts[3]) / 1e8, 1)
+        except (TypeError, ValueError):
+            return None
+    return None
+
+
+def _fetch_eastmoney(prev_date: date) -> dict[str, Any] | None:
+    day = prev_date.isoformat()
+    sh = _em_amount_for_date(SECIDS["sh"], day)
+    sz = _em_amount_for_date(SECIDS["sz"], day)
+    if sh is None or sz is None or sh <= 0 or sz <= 0:
+        return None
+    return {"prev_yi": round(sh + sz, 1), "sh_yi": sh, "sz_yi": sz, "source": "eastmoney_kline"}
+
+
+def _fetch_exchange(prev_date: date) -> dict[str, Any] | None:
+    """Official fallback: SSE deal daily + SZSE market summary (成交金额 in 亿元)."""
+    try:
+        import akshare as ak
+    except Exception as exc:  # pragma: no cover - import environment guard
+        log.warning("turnover akshare unavailable: %s", exc)
+        return None
+    ds = prev_date.strftime("%Y%m%d")
+    try:
+        sse = ak.stock_deal_daily_sse(date=ds)
+        row = sse[sse["单日情况"].astype(str).str.strip() == "成交金额"]
+        sh = float(row.iloc[0]["股票"]) if len(row) else None
+        szdf = ak.stock_summary_szse(date=ds)
+        r2 = szdf[szdf["证券类别"].astype(str).str.strip() == "股票"]
+        sz = float(r2.iloc[0]["成交金额"]) / 1e8 if len(r2) else None
+    except Exception as exc:
+        log.warning("turnover exchange fallback failed for %s: %s", ds, exc)
+        return None
+    if sh is None or sz is None or sh <= 0 or sz <= 0:
+        return None
+    return {"prev_yi": round(sh + sz, 1), "sh_yi": round(sh, 1), "sz_yi": round(sz, 1), "source": "sse_szse"}
+
+
+def fetch_prev_turnover(prev_date: date) -> dict[str, Any] | None:
+    """Fetch previous trading day's SH+SZ turnover (亿元). None on any failure."""
+    got = _fetch_eastmoney(prev_date)
+    if got:
+        return got
+    return _fetch_exchange(prev_date)
+
+
+def attach_prev_turnover(turnover: dict[str, Any], prev_date: date | None) -> dict[str, Any]:
+    """Fill prev_yi/chg_pct in-place from fetch_prev_turnover; leave None if unavailable."""
+    if prev_date is None or turnover.get("total_yi") is None:
+        return turnover
+    got = fetch_prev_turnover(prev_date)
+    if not got:
+        return turnover
+    prev_yi = got.get("prev_yi")
+    if prev_yi and prev_yi > 0:
+        turnover["prev_yi"] = prev_yi
+        turnover["chg_pct"] = round((turnover["total_yi"] - prev_yi) / prev_yi * 100.0, 1)
+        turnover["prev_date"] = prev_date.isoformat()
+        turnover["prev_source"] = got.get("source")
+    return turnover

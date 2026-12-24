@@ -124,7 +124,8 @@
             {% else %}
               <div class="stat-big">—</div>
             {% endif %}
-            <p class="stat-sub meta">沪深两市合计{% if data.a_share.turnover.chg_pct is not none %}，较前日 <span class="{{ 'up' if data.a_share.turnover.chg_pct > 0 else 'down' }}">{{ '%+.1f%%'|format(data.a_share.turnover.chg_pct) }}</span>{% endif %}</p>
+            {% set pyi = data.a_share.turnover.prev_yi %}
+            <p class="stat-sub meta">沪深两市合计{% if pyi is not none %} · 昨日 {% if pyi >= 10000 %}{{ '%.2f'|format(pyi / 10000) }}万亿{% else %}{{ '%.1f'|format(pyi) }}亿{% endif %}{% if data.a_share.turnover.chg_pct is not none %} · 较昨日 <span class="{{ 'up' if data.a_share.turnover.chg_pct > 0 else 'down' }}">{{ '%+.1f%%'|format(data.a_share.turnover.chg_pct) }}</span>{% endif %}{% endif %}</p>
           </div>
           <div class="stat">
             <div class="stat-k meta">资金 · 净流入</div>
