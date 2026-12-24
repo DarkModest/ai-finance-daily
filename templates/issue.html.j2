@@ -398,14 +398,14 @@
           <h3 class="sub-h">海外主要指数</h3>
           <table class="gl-table">
             <caption class="sr-only">美股与日韩主要指数行情</caption>
-            <thead><tr><th scope="col" class="meta">品种</th><th scope="col" class="num">最新</th><th scope="col" class="num">涨跌</th></tr></thead>
+            <thead><tr><th scope="col" class="meta">品种</th><th scope="col" class="num">点位</th><th scope="col" class="num">涨跌幅</th></tr></thead>
             <tbody>
               {% if data.us and data.us.indices %}
                 {% for u in data.us.indices %}
                 <tr>
                   <th scope="row">{{ u.name }}<span class="gl-sub">{{ u.code }}</span></th>
-                  <td class="num g-val" data-label="最新">{{ '%.2f'|format(u.value) if u.value is not none else '—' }}</td>
-                  <td class="num g-chg {{ chgcls(u.chg_pct) }}" data-label="涨跌">{{ pct(u.chg_pct) }}{% if u.stale and u.session_date %}<span class="gl-sub">{{ u.session_date }}</span>{% endif %}</td>
+                  <td class="num g-val" data-label="点位">{{ '%.2f'|format(u.value) if u.value is not none else '—' }}</td>
+                  <td class="num g-chg {{ chgcls(u.chg_pct) }}" data-label="涨跌幅">{{ pct(u.chg_pct) }}{% if u.stale and u.session_date %}<span class="gl-sub">{{ u.session_date }}</span>{% endif %}</td>
                 </tr>
                 {% endfor %}
               {% else %}
@@ -413,13 +413,13 @@
               {% endif %}
               <tr>
                 <th scope="row">日经225<span class="gl-sub">N225</span></th>
-                <td class="num g-val" data-label="最新">{{ '%.2f'|format(data.jpkr.nikkei225) if (data.jpkr and data.jpkr.nikkei225 is not none) else '—' }}</td>
-                <td class="num g-chg {{ chgcls(data.jpkr.nikkei_chg_pct) if data.jpkr else 'flat' }}" data-label="涨跌">{{ pct(data.jpkr.nikkei_chg_pct) if data.jpkr else '—' }}</td>
+                <td class="num g-val" data-label="点位">{{ '%.2f'|format(data.jpkr.nikkei225) if (data.jpkr and data.jpkr.nikkei225 is not none) else '—' }}</td>
+                <td class="num g-chg {{ chgcls(data.jpkr.nikkei_chg_pct) if data.jpkr else 'flat' }}" data-label="涨跌幅">{{ pct(data.jpkr.nikkei_chg_pct) if data.jpkr else '—' }}</td>
               </tr>
               <tr>
                 <th scope="row">KOSPI<span class="gl-sub">KS11</span></th>
-                <td class="num g-val" data-label="最新">{{ '%.2f'|format(data.jpkr.kospi) if (data.jpkr and data.jpkr.kospi is not none) else '—' }}</td>
-                <td class="num g-chg {{ chgcls(data.jpkr.kospi_chg_pct) if data.jpkr else 'flat' }}" data-label="涨跌">{{ pct(data.jpkr.kospi_chg_pct) if data.jpkr else '—' }}</td>
+                <td class="num g-val" data-label="点位">{{ '%.2f'|format(data.jpkr.kospi) if (data.jpkr and data.jpkr.kospi is not none) else '—' }}</td>
+                <td class="num g-chg {{ chgcls(data.jpkr.kospi_chg_pct) if data.jpkr else 'flat' }}" data-label="涨跌幅">{{ pct(data.jpkr.kospi_chg_pct) if data.jpkr else '—' }}</td>
               </tr>
             </tbody>
           </table>

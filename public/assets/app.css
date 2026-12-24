@@ -630,7 +630,7 @@ main{display:block}
   .gl-table tbody th{grid-area:name;border:0;padding:0;text-align:left;font-size:14.5px}
   .gl-table tbody td{border:0;padding:0}
   .gl-table .g-val{grid-area:val;text-align:left;font-size:15px;white-space:nowrap;padding:0!important}
-  .gl-table .g-val::before{content:"最新 ";font:600 11px/1.4 var(--sans);color:var(--muted);letter-spacing:.04em}
+  .gl-table .g-val::before{content:"点位 ";font:600 11px/1.4 var(--sans);color:var(--muted);letter-spacing:.04em}
   .gl-table .g-chg{grid-area:chg;justify-self:end;white-space:nowrap;font-size:14px;padding:3px 10px!important;border:1px solid currentColor;border-radius:999px}
   .gl-table .g-chg.flat{border-color:var(--rule);color:var(--muted)}
   .cur-dl dd.small{min-width:56px}
