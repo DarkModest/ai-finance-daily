@@ -17,34 +17,63 @@
     if (tocEl) { try { new ResizeObserver(syncTocHeight).observe(tocEl); } catch (e) {} }
   }
 
-  /* ---------- 主题切换 ---------- */
+  /* ---------- 主题切换（三态：跟随系统 / 浅色 / 深色） ---------- */
   var themeBtn = document.getElementById('themeToggle');
   var themeLabel = document.getElementById('themeLabel');
   var themeMeta = document.querySelector('meta[name="theme-color"]');
+  var themeMql = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  var THEME_MODES = ['system', 'light', 'dark'];
+  var THEME_TEXT = { system: '跟随系统', light: '浅色', dark: '深色' };
+  var THEME_ICON = { system: '◐', light: '☀', dark: '☾' };
+  var THEME_COLOR = { light: '#f4f1ea', dark: '#141618' };
 
-  function readStoredTheme() {
-    try { return localStorage.getItem('afd-theme'); } catch (e) { return null; }
+  function readThemeMode() {
+    var m;
+    try { m = localStorage.getItem('afd-theme'); } catch (e) { m = null; }
+    return (m === 'light' || m === 'dark') ? m : 'system';
   }
-  function storeTheme(t) {
-    try { localStorage.setItem('afd-theme', t); } catch (e) { /* file:// safe */ }
+  function storeThemeMode(mode) {
+    try { localStorage.setItem('afd-theme', mode); } catch (e) { /* file:// safe */ }
   }
-  function applyTheme(t) {
-    var theme = t === 'dark' ? 'dark' : 'light';
-    root.setAttribute('data-theme', theme);
-    if (themeLabel && themeBtn) {
-      var dark = theme === 'dark';
-      themeLabel.textContent = dark ? '切换浅色' : '切换深色';
-      themeBtn.setAttribute('aria-label', dark ? '切换为浅色主题' : '切换为深色主题');
+  function effectiveTheme(mode) {
+    if (mode === 'light' || mode === 'dark') return mode;
+    return (themeMql && themeMql.matches) ? 'dark' : 'light';
+  }
+  function renderTheme(mode) {
+    var eff = effectiveTheme(mode);
+    root.setAttribute('data-theme', eff);
+    root.setAttribute('data-theme-mode', mode);
+    if (themeMeta) themeMeta.setAttribute('content', THEME_COLOR[eff] || '#f4f1ea');
+    if (themeBtn && themeLabel) {
+      var idx = THEME_MODES.indexOf(mode);
+      var next = THEME_MODES[(idx + 1) % THEME_MODES.length];
+      themeLabel.textContent = THEME_TEXT[mode];
+      var icon = themeBtn.querySelector('.th-ico');
+      if (icon) icon.textContent = THEME_ICON[mode];
+      themeBtn.setAttribute('data-theme-mode', mode);
+      themeBtn.setAttribute('title', '主题：' + THEME_TEXT[mode]);
+      themeBtn.setAttribute('aria-label', '主题：' + THEME_TEXT[mode] + '（点击切换到' + THEME_TEXT[next] + '）');
     }
-    if (themeMeta) themeMeta.setAttribute('content', theme === 'dark' ? '#141618' : '#f4f1ea');
   }
-  applyTheme(readStoredTheme() || 'light');
+  function setThemeMode(mode) {
+    renderTheme(mode);
+    storeThemeMode(mode);
+  }
+  var currentThemeMode = readThemeMode();
+  renderTheme(currentThemeMode);
   if (themeBtn) {
     themeBtn.addEventListener('click', function () {
-      var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      applyTheme(next);
-      storeTheme(next);
+      var idx = THEME_MODES.indexOf(currentThemeMode);
+      currentThemeMode = THEME_MODES[(idx + 1) % THEME_MODES.length];
+      setThemeMode(currentThemeMode);
     });
+  }
+  if (themeMql) {
+    var onSchemeChange = function () {
+      if (currentThemeMode === 'system') renderTheme('system');
+    };
+    if (themeMql.addEventListener) themeMql.addEventListener('change', onSchemeChange);
+    else if (themeMql.addListener) themeMql.addListener(onSchemeChange);
   }
 
   /* ---------- 折叠清单 ---------- */
@@ -713,18 +742,51 @@
       .catch(function () {});
   }
 
-  /* ---------- 顶部行情速览带：右侧渐隐遮罩与横滑提示（无溢出或滑到底时收起） ---------- */
+  /* ---------- 顶部行情速览带：自动横向无缝滚动 + 无障碍降级 ---------- */
   (function () {
     var scroller = document.querySelector('.tape-scroll');
     if (!scroller) return;
     var tapeWrap = scroller.parentElement;
+    var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
     function syncTapeMask() {
+      if (scroller.getAttribute('data-marquee') === '1') return;
       var more = scroller.scrollWidth > scroller.clientWidth + 2 &&
         (scroller.scrollLeft + scroller.clientWidth) < (scroller.scrollWidth - 6);
       var target = (tapeWrap && tapeWrap.classList.contains('tape-wrap')) ? tapeWrap : scroller;
       if (more) target.setAttribute('data-more', '1');
       else target.removeAttribute('data-more');
     }
+
+    function buildMarquee() {
+      var items = scroller.querySelectorAll('.ticker-item');
+      if (!items.length) return;
+      var tpl = scroller.innerHTML;
+      scroller.innerHTML = '';
+      var track = document.createElement('div');
+      track.className = 'tape-track';
+      track.innerHTML = tpl;
+      scroller.appendChild(track);
+      var baseW = track.scrollWidth || track.getBoundingClientRect().width || 1;
+      var copies = Math.max(2, Math.ceil((scroller.clientWidth * 2) / baseW) + 1);
+      copies = Math.min(copies, 10);
+      for (var i = 1; i < copies; i++) {
+        var c = track.cloneNode(true);
+        c.setAttribute('aria-hidden', 'true');
+        scroller.appendChild(c);
+      }
+      var dur = Math.max(16, Math.round((baseW || 1) / 70)); /* ~70px/s */
+      scroller.style.setProperty('--tape-dur', dur + 's');
+      scroller.setAttribute('data-marquee', '1');
+      if (tapeWrap) tapeWrap.setAttribute('data-marquee', '1');
+      scroller.addEventListener('pointerdown', function () { scroller.classList.add('is-paused'); }, { passive: true });
+      var resume = function () { scroller.classList.remove('is-paused'); };
+      scroller.addEventListener('pointerup', resume, { passive: true });
+      scroller.addEventListener('pointercancel', resume, { passive: true });
+      scroller.addEventListener('pointerleave', resume, { passive: true });
+    }
+
+    if (!reduceMotion) buildMarquee();
     scroller.addEventListener('scroll', syncTapeMask, { passive: true });
     window.addEventListener('resize', syncTapeMask);
     syncTapeMask();

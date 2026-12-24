@@ -725,6 +725,23 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .t-v{color:#f4efe4;font-family:var(--num);font-size:13px;}
 .t-p{font-family:var(--num);font-size:14px;font-weight:700;}
 
+/* ---------- 行情速览带：自动横向无缝滚动 ---------- */
+.tape-wrap[data-marquee="1"] .tape-hint{display:none;}
+.tape-wrap[data-marquee="1"]::after{opacity:0;}
+.tape-scroll[data-marquee="1"]{overflow:hidden;gap:0;-webkit-mask-image:linear-gradient(to right,transparent 0,#000 28px,#000 calc(100% - 28px),transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 28px,#000 calc(100% - 28px),transparent 100%);}
+.tape-scroll[data-marquee="1"] .tape-track{display:flex;align-items:center;gap:18px;padding-right:18px;flex:0 0 auto;min-width:max-content;will-change:transform;animation:afd-marquee var(--tape-dur,40s) linear infinite;}
+.tape-scroll[data-marquee="1"]:hover .tape-track,
+.tape-scroll[data-marquee="1"].is-paused .tape-track{animation-play-state:paused;}
+@keyframes afd-marquee{from{transform:translateX(0);}to{transform:translateX(-100%);}}
+@media (prefers-reduced-motion: reduce){
+  .tape-scroll[data-marquee="1"] .tape-track{animation:none;}
+  .tape-scroll[data-marquee="1"]{overflow-x:auto;-webkit-mask-image:none;mask-image:none;}
+}
+
+/* ---------- 01 盘面总览：A股 / 海外 双表 ---------- */
+.idx-group + .idx-group{margin-top:18px;}
+.idx-group-h{margin:0 0 8px;font:700 12px/1.3 var(--sans);letter-spacing:.08em;color:var(--muted);}
+
 /* ---------- 报头升级 ---------- */
 .masthead{position:relative;border-top:0;}
 .brand-kicker{font-size:11px;}
@@ -961,11 +978,11 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
 .leader-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;border:0;}
 .leader-card{border:1px solid var(--rule);border-top:2px solid var(--ink);padding:12px 14px;background:var(--paper);min-width:0;border-left:1px solid var(--rule) !important;margin:0 !important;}
 .lc-top{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 8px;}
-.lc-name{font-family:var(--serif);font-weight:700;font-size:15px;color:var(--ink);overflow-wrap:anywhere;}
+.lc-name{font-family:var(--serif);font-weight:800;font-size:18px;color:var(--ink);overflow-wrap:anywhere;}
 .lc-code{font-size:11px;color:var(--muted);}
 .lc-row{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;margin-top:10px;}
-.lc-val{font-family:var(--num);font-size:20px;font-weight:700;color:var(--ink);}
-.lc-chg{font-family:var(--sans);font-size:14px;font-weight:700;}
+.lc-val{font-family:var(--num);font-size:17px;font-weight:600;color:var(--ink);}
+.lc-chg{font-family:var(--sans);font-size:18px;font-weight:800;}
 
 .gl-bottom{margin-top:24px;border-top:2px solid var(--rule-strong);padding-top:14px;}
 .map-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;border:0;}
@@ -1198,11 +1215,11 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
 
   .leader-grid{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:8px;border:0;}
   .leader-card{padding:11px 11px 10px;border:1px solid var(--rule);border-top:2px solid var(--ink);}
-  .lc-name{font-size:14.5px;}
+  .lc-name{font-size:16px;font-weight:800;}
   .lc-code{font-size:11px;}
   .lc-row{flex-direction:column;align-items:flex-start;gap:2px;margin-top:8px;}
-  .lc-val{font-size:19px;}
-  .lc-chg{font-size:14px;}
+  .lc-val{font-size:15px;}
+  .lc-chg{font-size:16px;font-weight:800;}
 
   .map-grid{grid-template-columns:1fr !important;gap:8px;}
   .map-card{padding:10px 12px;gap:4px 10px;justify-content:space-between;}

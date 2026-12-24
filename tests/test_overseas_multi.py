@@ -53,9 +53,7 @@ def test_falls_back_when_first_source_raises_429(patch_chain):
         "IXIC": _q(25028.96, 24745.98, 1.14),
         "DJI": _q(50106.46, 49781.23, 0.65),
         "N225": _q(44946.64, 45355.0, -0.90),
-        "USDJPY": _q(161.86, 161.84, 0.01),
         "KS11": _q(5265.43, 5223.6, 0.80),
-        "USDKRW": _q(1335.82, 1359.0, -1.73),
     }
     patch_chain(yahoo=om.BlockedSource("yahoo HTTP 429 rate limited"), sina=sina_payload)
 
@@ -77,7 +75,6 @@ def test_shapes_are_stable(patch_chain):
         "IXIC": _q(25028.96, 24745.98, 1.14),
         "DJI": _q(50106.46, 49781.23, 0.65),
         "SOX": _q(9831.26, 9662.63, 1.75),
-        "VIX": _q(21.67, 21.67, 0.0),
         "TNX": _q(4.15, 4.10, None),
         "DXY": _q(106.2, 106.3, -0.09),
         "N225": _q(44946.64, 45355.0, -0.90),
@@ -157,7 +154,63 @@ def test_symbols_cfg_filters_specs():
     assert {"GSPC", "IXIC", "N225"} <= keys
     assert "DJI" not in keys and "KS11" not in keys
     # fx + commodities defaults are always retained.
-    assert {"USDJPY", "GOLD"} <= keys
+    assert {"USDCNY", "GOLD"} <= keys
+
+
+def test_parse_treasury_yield_csv_dgs10():
+    csv_text = (
+        'Date,"1 Mo","3 Mo","2 Yr","10 Yr","30 Yr"\n'
+        '12/23/2026,4.30,4.28,4.10,4.25,4.45\n'
+        '12/24/2026,4.33,4.31,4.15,4.28,4.49\n'
+    )
+    q = om._parse_treasury_yield_csv(csv_text)
+    assert q is not None
+    assert q["value"] == pytest.approx(4.28)
+    assert q["prev"] == pytest.approx(4.25)
+    assert q["session_date"] == "2026-12-24"
+
+
+def test_parse_treasury_yield_csv_bad():
+    assert om._parse_treasury_yield_csv("") is None
+    assert om._parse_treasury_yield_csv("Date,1 Mo\n12/24/2026,4.3") is None
+
+
+def test_parse_fred_dgs10_csv():
+    csv_text = (
+        "observation_date,DGS10\n"
+        "2026-12-22,4.20\n"
+        "2026-12-23,4.25\n"
+        "2026-12-24,4.28\n"
+    )
+    q = om._parse_fred_csv(csv_text)
+    assert q is not None
+    assert q["value"] == pytest.approx(4.28)
+    assert q["prev"] == pytest.approx(4.25)
+    assert q["session_date"] == "2026-12-24"
+
+
+def test_parse_fred_skips_missing_dots():
+    csv_text = (
+        "observation_date,DGS10\n"
+        "2026-12-22,4.20\n"
+        "2026-12-23,.\n"
+        "2026-12-24,4.28\n"
+    )
+    q = om._parse_fred_csv(csv_text)
+    assert q is not None and q["value"] == pytest.approx(4.28)
+    assert q["prev"] == pytest.approx(4.20)
+
+
+def test_bond_fx_from_treasury_value_not_scaled():
+    """A treasury 4.28% quote must land as 4.28, not 0.43."""
+    tnx = om._parse_treasury_yield_csv(
+        'Date,"10 Yr"\n12/23/2026,4.25\n12/24/2026,4.28\n'
+    )
+    filled = {"TNX": {**om._mk_quote(tnx["value"], tnx["prev"], session_date=tnx["session_date"]), "asof": "2026-12-24T18:00:00+08:00"}}
+    us = om._build_us_obj(filled, "2026-12-24T18:00:00+08:00")
+    assert us is not None
+    assert us["bond_fx"]["us10y_pct"] == pytest.approx(4.28)
+    assert us["bond_fx"]["us10y_bp"] == 3
 
 
 def test_parse_eastmoney_kline_kospi_scales_to_points():

@@ -53,7 +53,6 @@ US_SYMBOLS = (
     ("^IXIC", "IXIC", "纳斯达克"),
     ("^DJI", "DJI", "道琼斯"),
     ("^SOX", "SOX", "费城半导体"),
-    ("^VIX", "VIX", "VIX"),
 )
 
 NEWS_CATEGORIES = ("policy", "macro", "company", "flash")

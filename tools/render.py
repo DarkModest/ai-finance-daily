@@ -51,6 +51,7 @@ def _build_overview_indices(data: dict[str, Any]) -> list[dict[str, Any]]:
                 "value": row.get("value"),
                 "chg_pct": row.get("chg_pct"),
                 "amount_yi": row.get("amount_yi"),
+                "market": "a",
             })
             used_ids.add(id(row))
     if not chosen:
@@ -59,7 +60,7 @@ def _build_overview_indices(data: dict[str, Any]) -> list[dict[str, Any]]:
                 chosen.append({
                     "name": row.get("name"), "code": row.get("code"),
                     "value": row.get("value"), "chg_pct": row.get("chg_pct"),
-                    "amount_yi": row.get("amount_yi"),
+                    "amount_yi": row.get("amount_yi"), "market": "a",
                 })
 
     us_list = ((data.get("us") or {}).get("indices") or [])
@@ -72,6 +73,7 @@ def _build_overview_indices(data: dict[str, Any]) -> list[dict[str, Any]]:
             "value": u.get("value"),
             "chg_pct": u.get("chg_pct"),
             "amount_yi": None,
+            "market": "os",
         })
     jp = data.get("jpkr") or {}
     chosen.append({
@@ -80,6 +82,7 @@ def _build_overview_indices(data: dict[str, Any]) -> list[dict[str, Any]]:
         "value": jp.get("nikkei225"),
         "chg_pct": jp.get("nikkei_chg_pct"),
         "amount_yi": None,
+        "market": "os",
     })
     chosen.append({
         "name": "KOSPI",
@@ -87,6 +90,7 @@ def _build_overview_indices(data: dict[str, Any]) -> list[dict[str, Any]]:
         "value": jp.get("kospi"),
         "chg_pct": jp.get("kospi_chg_pct"),
         "amount_yi": None,
+        "market": "os",
     })
     return chosen
 
@@ -328,8 +332,6 @@ def build_report_from_data(data: dict[str, Any], cfg: dict[str, Any]) -> dict[st
                 "items": [
                     {"name": "日经225", "display_value": _fmt_num(jp.get("nikkei225")), "display_chg": _fmt_pct(jp.get("nikkei_chg_pct")), "tone": _tone(jp.get("nikkei_chg_pct"))},
                     {"name": "KOSPI", "display_value": _fmt_num(jp.get("kospi")), "display_chg": _fmt_pct(jp.get("kospi_chg_pct")), "tone": _tone(jp.get("kospi_chg_pct"))},
-                    {"name": "USDJPY", "display_value": _fmt_num(jp.get("usdjpy")), "display_chg": None, "tone": "flat"},
-                    {"name": "USDKRW", "display_value": _fmt_num(jp.get("usdkrw")), "display_chg": None, "tone": "flat"},
                 ],
             }
         )

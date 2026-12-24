@@ -59,9 +59,9 @@ sources:
     multi_source: true                        # 优先多源兜底（Yahoo/Stooq/新浪/腾讯/akshare）
     markets: ["US", "JP", "KR"]
     symbols:
-      US: ["^GSPC", "^IXIC", "^DJI", "^SOX", "^VIX", "^TNX", "^TYX", "^IRX", "DX-Y.NYB"]
-      JP: ["^N225", "^KQ11", "JPY=X"]
-      KR: ["^KS11", "KRW=X"]
+      US: ["^GSPC", "^IXIC", "^DJI", "^SOX", "^TNX", "^TYX", "^IRX", "DX-Y.NYB"]
+      JP: ["^N225", "^KQ11"]
+      KR: ["^KS11"]
     timeout_sec: 25
     http_timeout_sec: 8
     retries: 1

@@ -23,6 +23,8 @@ can monkeypatch the chain fully offline.
 """
 from __future__ import annotations
 
+import csv
+import io
 import json
 import logging
 import shutil
@@ -98,7 +100,6 @@ US_INDEX = [
     Spec("IXIC", "index", "US", "纳斯达克", yahoo="^IXIC", stooq="^ndq", sina="gb_$ixic", tencent="usIXIC", push2="100.NDX"),
     Spec("DJI", "index", "US", "道琼斯", yahoo="^DJI", stooq="^dji", sina="gb_$dji", tencent="usDJI", push2="100.DJIA"),
     Spec("SOX", "index", "US", "费城半导体", yahoo="^SOX", stooq="^sox", sina="gb_$sox", tencent="usSOX"),
-    Spec("VIX", "index", "US", "VIX", yahoo="^VIX", stooq="^vix", sina="gb_$vix", tencent="usVIX"),
 ]
 US_BOND = [
     Spec("TNX", "bond", "US", "美国10年期国债收益率", yahoo="^TNX", stooq="^tnx", sina="gb_$tnx", tencent="usTNX", push2his="171.US10Y"),
@@ -114,8 +115,6 @@ JPKR_INDEX = [
     Spec("KQ11", "index", "KR", "韩国KOSDAQ", yahoo="^KQ11", stooq="^kq11", sina="int_kosdaq", tencent="krKOSDAQ", push2his="100.KQ11", naver="KOSDAQ"),
 ]
 FX = [
-    Spec("USDJPY", "fx", None, "美元/日元", yahoo="JPY=X", stooq="usdjpy", sina="fx_susdjpy"),
-    Spec("USDKRW", "fx", None, "美元/韩元", yahoo="KRW=X", stooq="usdkrw", sina="fx_susdkrw"),
     Spec("USDCNY", "fx", None, "美元/人民币", yahoo="CNY=X", stooq="usdcny", sina="fx_susdcny", push2="133.USDCNH"),
 ]
 COMMODITY = [
@@ -298,6 +297,129 @@ def _fetch_stooq(specs: list[Spec]) -> dict[str, dict[str, Any]]:
         q = _mk_quote(_f(rec.get("Close")), None, session_date=rec.get("Date"))
         if q:
             out[spec.key] = q
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Source 2b: US Treasury official CSV (DGS10 / "10 Yr") — authoritative prior close
+# ---------------------------------------------------------------------------
+
+
+def _iso_date(text: str) -> str | None:
+    """Parse a treasury/FRED date cell (MM/DD/YYYY or YYYY-MM-DD) to ISO YYYY-MM-DD."""
+    text = (text or "").strip()
+    if not text:
+        return None
+    for fmt in ("%m/%d/%Y", "%Y-%m-%d", "%m/%d/%y"):
+        try:
+            return datetime.strptime(text, fmt).strftime("%Y-%m-%d")
+        except ValueError:
+            continue
+    return None
+
+
+def _parse_treasury_yield_csv(text: str) -> dict[str, Any] | None:
+    """Parse the treasury daily_treasury_yield_curve CSV, return latest 10Y close + prior."""
+    rows = list(csv.reader(io.StringIO(text or "")))
+    if len(rows) < 2:
+        return None
+    header = [h.strip().lower() for h in rows[0]]
+    idx = None
+    for i, h in enumerate(header):
+        if h in ("10 yr", "10yr", "10 y", "10y", "dgs10", "10 year", "10-year"):
+            idx = i
+            break
+    if idx is None:
+        return None
+    data: list[tuple[str, float]] = []
+    for r in rows[1:]:
+        if len(r) <= idx:
+            continue
+        iso = _iso_date(r[0])
+        val = _f(r[idx])
+        if iso and val is not None:
+            data.append((iso, val))
+    if not data:
+        return None
+    data.sort(key=lambda x: x[0])
+    last = data[-1]
+    prev = data[-2] if len(data) >= 2 else None
+    return {"value": last[1], "prev": prev[1] if prev else None, "session_date": last[0]}
+
+
+def _fetch_treasury(specs: list[Spec]) -> dict[str, dict[str, Any]]:
+    out: dict[str, dict[str, Any]] = {}
+    if not any(s.key == "TNX" for s in specs):
+        return out
+    year = datetime.now(TZ_SHANGHAI).year
+    for y in (year, year - 1):
+        url = f"https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{y}/all"
+        params = {"type": "daily_treasury_yield_curve", "field_tdr_date_value": str(y), "page": "", "_format": "csv"}
+        try:
+            resp = _get(url, params=params)
+        except requests.RequestException as exc:
+            raise BlockedSource(f"treasury connection: {exc}") from exc
+        if resp.status_code in (401, 403, 429):
+            raise BlockedSource(f"treasury HTTP {resp.status_code} (blocked/rate-limited)")
+        if resp.status_code != 200 or "Date" not in (resp.text or ""):
+            continue
+        parsed = _parse_treasury_yield_csv(resp.text)
+        if parsed:
+            q = _mk_quote(parsed["value"], parsed["prev"], session_date=parsed["session_date"])
+            if q:
+                out["TNX"] = q
+                break
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Source 2c: FRED CSV (DGS10) — last observation
+# ---------------------------------------------------------------------------
+
+
+def _parse_fred_csv(text: str) -> dict[str, Any] | None:
+    """Parse a FRED graph CSV (observation_date,DGS10), return last + prior non-missing."""
+    rows = list(csv.reader(io.StringIO(text or "")))
+    if len(rows) < 2:
+        return None
+    header = [h.strip().lower() for h in rows[0]]
+    idx = header.index("dgs10") if "dgs10" in header else (1 if len(header) > 1 else None)
+    if idx is None:
+        return None
+    data: list[tuple[str, float]] = []
+    for r in rows[1:]:
+        if len(r) <= idx:
+            continue
+        iso = _iso_date(r[0])
+        val = _f(r[idx])
+        if iso and val is not None:
+            data.append((iso, val))
+    if not data:
+        return None
+    data.sort(key=lambda x: x[0])
+    last = data[-1]
+    prev = data[-2] if len(data) >= 2 else None
+    return {"value": last[1], "prev": prev[1] if prev else None, "session_date": last[0]}
+
+
+def _fetch_fred(specs: list[Spec]) -> dict[str, dict[str, Any]]:
+    out: dict[str, dict[str, Any]] = {}
+    if not any(s.key == "TNX" for s in specs):
+        return out
+    url = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10"
+    try:
+        resp = _get(url)
+    except requests.RequestException as exc:
+        raise BlockedSource(f"fred connection: {exc}") from exc
+    if resp.status_code in (401, 403, 429):
+        raise BlockedSource(f"fred HTTP {resp.status_code} (blocked/rate-limited)")
+    if resp.status_code != 200:
+        return out
+    parsed = _parse_fred_csv(resp.text)
+    if parsed:
+        q = _mk_quote(parsed["value"], parsed["prev"], session_date=parsed["session_date"])
+        if q:
+            out["TNX"] = q
     return out
 
 
@@ -710,11 +832,11 @@ def _fetch_yfinance(specs: list[Spec]) -> dict[str, dict[str, Any]]:
 
 # Ordered chain. Each step is resolved by name at call time (globals()[f"_fetch_{name}"])
 # so a test can monkeypatch ``overseas_multi._fetch_yahoo`` etc. and the runner picks it up.
-SOURCE_ORDER: list[str] = ["yahoo", "stooq", "sina", "tencent", "akshare", "naver", "eastmoney_kline", "yfinance"]
+SOURCE_ORDER: list[str] = ["yahoo", "stooq", "treasury", "fred", "sina", "tencent", "akshare", "naver", "eastmoney_kline", "yfinance"]
 
 # Hard wall-clock budget (seconds) per provider. A provider exceeding it is abandoned so the
 # whole overseas step stays bounded even when several upstreams hang or rate-limit.
-PROVIDER_BUDGET: dict[str, int] = {"sina": 10, "tencent": 10, "akshare": 12, "naver": 8, "eastmoney_kline": 10, "yahoo": 6, "stooq": 5, "yfinance": 6}
+PROVIDER_BUDGET: dict[str, int] = {"sina": 10, "tencent": 10, "akshare": 12, "naver": 8, "eastmoney_kline": 10, "yahoo": 6, "stooq": 5, "yfinance": 6, "treasury": 8, "fred": 8}
 
 
 def _select_specs(symbols_cfg: dict[str, Any] | None) -> list[Spec]:

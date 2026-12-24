@@ -274,10 +274,17 @@ def test_gemini_review_visual_and_mobile_fixes(tmp_path, sample_data, cfg):
     assert 'class="tape-wrap" data-more="1"' in html and 'class="tape-hint"' in html
     assert '.tape-wrap[data-more="1"] .tape-hint' in css and "syncTapeMask" in js
 
-    # 2.3: idx-table keeps visible thead + turnover dash explanation; no mobile display:block card transform
+    # 2.3: idx-table keeps visible thead; overview split into A股/海外 two subtables, no turnover note
     assert ".idx-table{display:block}" not in css
     assert ".idx-table thead{display:table-header-group" in css
-    assert "海外指数仅列点位与涨跌幅" in html
+    assert "A股指数" in html and "海外指数" in html
+    assert 'class="idx-table idx-table-a"' in html and 'class="idx-table idx-table-os"' in html
+    assert "海外指数仅列点位与涨跌幅" not in html
+    assert "idx-note" not in html
+    # 海外表头不含「成交额」列，全页仅 A 股表出现一次「成交额」表头
+    os_table = html.split("idx-table idx-table-os", 1)[1].split("</table>", 1)[0]
+    assert "成交额" not in os_table
+    assert html.count(">成交额<" ) == 1
 
     # 2.4: archive placeholder shortened so 390px never clips it
     assert 'placeholder="日期或关键词，如 半导体、' in html
@@ -306,3 +313,44 @@ def test_gemini_review_visual_and_mobile_fixes(tmp_path, sample_data, cfg):
 
 def edition_label_present(mast: str) -> bool:
     return "刊" in mast or "17:30" in mast or "08:15" in mast
+
+
+def test_three_state_theme_marquee_and_global_scope(tmp_path, sample_data, cfg):
+    data_file = tmp_path / "data.json"
+    data_file.write_text(json.dumps(sample_data, ensure_ascii=False), encoding="utf-8")
+    html = _render(tmp_path, data_file, cfg)
+    pub = tmp_path / "public"
+    arc_html = (pub / "archive" / "index.html").read_text(encoding="utf-8")
+    css = (ROOT / "assets/app.css").read_text(encoding="utf-8")
+    js = (ROOT / "assets/app.js").read_text(encoding="utf-8")
+
+    # Three-state theme: system / light / dark persisted via afd-theme
+    assert "matchMedia('(prefers-color-scheme: dark)')" in js
+    assert "addEventListener('change'" in js and "onSchemeChange" in js
+    assert "THEME_MODES = ['system', 'light', 'dark']" in js
+    assert "localStorage.setItem('afd-theme', mode)" in js
+    assert "[data-theme=\"dark\"]" in css
+    assert "data-theme-mode" in js
+
+    # Anti-FOUC: inline head script (before <body>) sets data-theme on both pages
+    for doc in (html, arc_html):
+        head_end = doc.index("<body")
+        inline = doc[:head_end]
+        assert "prefers-color-scheme: dark" in inline
+        assert "data-theme-mode" in inline
+        assert inline.index("prefers-color-scheme: dark") < head_end
+
+    # Marquee: duplicated track + seamless keyframes + reduced-motion + pause
+    assert "tape-track" in js and "buildMarquee" in js
+    assert "@keyframes afd-marquee" in css
+    assert "translateX(-100%)" in css
+    assert "prefers-reduced-motion: reduce" in css
+    assert "is-paused" in js and "is-paused" in css
+
+    # 05 美日韩: title changed to 「美日韩」, all content (债汇与商品/龙头/映射) retained
+    assert "债汇与商品" in html
+    assert "美债10Y" in html
+    assert "cur-dl" in html
+    assert "id=\"gl-title\">美日韩<" in html
+    assert "美日韩市场" not in html
+    assert "日经225" in html and "KOSPI" in html

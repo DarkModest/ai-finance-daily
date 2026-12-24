@@ -73,8 +73,7 @@
       { "code": "GSPC", "name": "标普500", "value": 6012.34, "prev_close": 5985.42, "chg": 26.92, "chg_pct": 0.45, "session_date": "2025-06-12", "asof": "2025-06-13T04:05:10+08:00" },
       { "code": "IXIC", "name": "纳斯达克", "value": 19876.12, "prev_close": 19694.98, "chg": 181.14, "chg_pct": 0.92, "session_date": "2025-06-12", "asof": "2025-06-13T04:05:10+08:00" },
       { "code": "DJI", "name": "道琼斯", "value": 42880.10, "prev_close": 42927.30, "chg": -47.20, "chg_pct": -0.11, "session_date": "2025-06-12", "asof": "2025-06-13T04:05:10+08:00" },
-      { "code": "SOX", "name": "费城半导体", "value": 5432.20, "prev_close": 5333.50, "chg": 98.70, "chg_pct": 1.85, "session_date": "2025-06-12", "asof": "2025-06-13T04:05:10+08:00" },
-      { "code": "VIX", "name": "VIX", "value": 13.42, "prev_close": 13.71, "chg": -0.29, "chg_pct": -2.10, "session_date": "2025-06-12", "asof": "2025-06-13T04:05:10+08:00" }
+      { "code": "SOX", "name": "费城半导体", "value": 5432.20, "prev_close": 5333.50, "chg": 98.70, "chg_pct": 1.85, "session_date": "2025-06-12", "asof": "2025-06-13T04:05:10+08:00" }
     ],
     "bond_fx": { "us10y_pct": 4.28, "us10y_bp": -3, "dxy": 104.32, "dxy_chg_pct": -0.15, "asof": "2025-06-13T04:06:02+08:00" }
   },

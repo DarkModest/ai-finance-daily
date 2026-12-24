@@ -541,7 +541,7 @@ def fetch_overseas_yfinance(symbols_cfg: dict[str, list[str]] | None = None) -> 
         for group in symbols_cfg.values():
             all_syms.extend(group)
     if not all_syms:
-        all_syms = ["^GSPC", "^IXIC", "^DJI", "^SOX", "^VIX", "^TNX", "DX-Y.NYB", "^N225", "JPY=X", "^KS11", "KRW=X"]
+        all_syms = ["^GSPC", "^IXIC", "^DJI", "^SOX", "^TNX", "DX-Y.NYB", "^N225", "JPY=X", "^KS11", "KRW=X"]
 
     try:
         df = yf.download(
@@ -581,7 +581,7 @@ def fetch_overseas_yfinance(symbols_cfg: dict[str, list[str]] | None = None) -> 
             continue
         cur, prev, sdate = pair
         pct = (cur / prev - 1.0) * 100.0
-        if not (-15.0 <= pct <= 15.0) and code != "VIX":
+        if not (-15.0 <= pct <= 15.0):
             continue
         us_indices.append(
             {

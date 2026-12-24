@@ -16,9 +16,15 @@
 <script>
 (function () {
   try {
-    if (localStorage.getItem('afd-theme') === 'dark') {
-      document.documentElement.setAttribute('data-theme', 'dark');
+    var m = localStorage.getItem('afd-theme');
+    if (m !== 'light' && m !== 'dark') m = 'system';
+    var eff = m;
+    if (m === 'system') {
+      eff = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
     }
+    var el = document.documentElement;
+    el.setAttribute('data-theme', eff);
+    el.setAttribute('data-theme-mode', m);
   } catch (e) {}
 })();
 </script>
@@ -55,8 +61,8 @@
         <div class="brand-sub">客观事实 · 来源可查</div>
       </div>
       <div class="ear ear-r">
-        <button class="theme-btn" id="themeToggle" type="button" aria-label="切换为深色主题">
-          <span class="th-ico" aria-hidden="true">◐</span><span id="themeLabel">切换深色</span>
+        <button class="theme-btn" id="themeToggle" type="button" aria-label="主题：跟随系统（点击切换到浅色）" title="主题：跟随系统" data-theme-mode="system">
+          <span class="th-ico" aria-hidden="true">◐</span><span id="themeLabel">跟随系统</span>
         </button>
       </div>
     </div>
@@ -71,7 +77,7 @@
     <a href="#watch"><span class="toc-num">02</span><span class="toc-full">我的关注</span><span class="toc-short">关注</span></a>
     <a href="#mainlines"><span class="toc-num">03</span><span class="toc-full">动态主线</span><span class="toc-short">主线</span></a>
     <a href="#wire"><span class="toc-num">04</span><span class="toc-full">全量快讯</span><span class="toc-short">快讯</span></a>
-    <a href="#global"><span class="toc-num">05</span><span class="toc-full">美日韩辅</span><span class="toc-short">海外</span></a>
+    <a href="#global"><span class="toc-num">05</span><span class="toc-full">美日韩</span><span class="toc-short">海外</span></a>
     <a href="#archive"><span class="toc-num">06</span><span class="toc-full">365 归档</span><span class="toc-short">归档</span></a>
   </nav>
 
@@ -91,23 +97,43 @@
 
       <div class="ov-top">
         <div class="ov-board">
-          <table class="idx-table">
-            <caption class="sr-only">A股三大指数与海外主要指数行情</caption>
-            <thead>
-              <tr><th scope="col" class="meta">指数</th><th scope="col" class="num">点位</th><th scope="col" class="num">涨跌幅</th><th scope="col" class="num">成交额</th></tr>
-            </thead>
-            <tbody>
-              {% for idx in overview_indices %}
-              <tr>
-                <th scope="row"><span class="idx-name">{{ idx.name }}</span><span class="idx-code">{{ idx.code }}</span></th>
-                <td class="num idx-val" data-label="点位">{{ '%.2f'|format(idx.value) if idx.value is not none else '—' }}</td>
-                <td class="num idx-chg {{ chgcls(idx.chg_pct) }}" data-label="涨跌幅">{% if idx.chg_pct is not none %}<span class="tri" aria-hidden="true">{{ '▲' if idx.chg_pct > 0 else ('▼' if idx.chg_pct < 0 else '■') }}</span>{{ '%+.2f%%'|format(idx.chg_pct) }}{% else %}—{% endif %}</td>
-                <td class="num idx-amt" data-label="成交额">{{ '%.1f 亿'|format(idx.amount_yi) if idx.amount_yi is not none else '—' }}</td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-          <p class="idx-note meta">A股列示成交额（亿元）；海外指数仅列点位与涨跌幅，成交额以 “—” 表示。</p>
+          <div class="idx-group">
+            <h3 class="idx-group-h">A股指数</h3>
+            <table class="idx-table idx-table-a">
+              <caption class="sr-only">A股三大指数行情（含成交额）</caption>
+              <thead>
+                <tr><th scope="col" class="meta">指数</th><th scope="col" class="num">点位</th><th scope="col" class="num">涨跌幅</th><th scope="col" class="num">成交额</th></tr>
+              </thead>
+              <tbody>
+                {% for idx in overview_indices if idx.market == 'a' %}
+                <tr>
+                  <th scope="row"><span class="idx-name">{{ idx.name }}</span><span class="idx-code">{{ idx.code }}</span></th>
+                  <td class="num idx-val" data-label="点位">{{ '%.2f'|format(idx.value) if idx.value is not none else '—' }}</td>
+                  <td class="num idx-chg {{ chgcls(idx.chg_pct) }}" data-label="涨跌幅">{% if idx.chg_pct is not none %}<span class="tri" aria-hidden="true">{{ '▲' if idx.chg_pct > 0 else ('▼' if idx.chg_pct < 0 else '■') }}</span>{{ '%+.2f%%'|format(idx.chg_pct) }}{% else %}—{% endif %}</td>
+                  <td class="num idx-amt" data-label="成交额">{{ '%.1f 亿'|format(idx.amount_yi) if idx.amount_yi is not none else '—' }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <div class="idx-group">
+            <h3 class="idx-group-h">海外指数</h3>
+            <table class="idx-table idx-table-os">
+              <caption class="sr-only">海外主要指数行情（点位与涨跌幅）</caption>
+              <thead>
+                <tr><th scope="col" class="meta">指数</th><th scope="col" class="num">点位</th><th scope="col" class="num">涨跌幅</th></tr>
+              </thead>
+              <tbody>
+                {% for idx in overview_indices if idx.market == 'os' %}
+                <tr>
+                  <th scope="row"><span class="idx-name">{{ idx.name }}</span><span class="idx-code">{{ idx.code }}</span></th>
+                  <td class="num idx-val" data-label="点位">{{ '%.2f'|format(idx.value) if idx.value is not none else '—' }}</td>
+                  <td class="num idx-chg {{ chgcls(idx.chg_pct) }}" data-label="涨跌幅">{% if idx.chg_pct is not none %}<span class="tri" aria-hidden="true">{{ '▲' if idx.chg_pct > 0 else ('▼' if idx.chg_pct < 0 else '■') }}</span>{{ '%+.2f%%'|format(idx.chg_pct) }}{% else %}—{% endif %}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <div class="ov-side">
@@ -274,9 +300,7 @@
           <div class="ml-chg {{ chgcls(ml.chg_pct) }}">{{ pct(ml.chg_pct) }}</div>
           <span class="ml-bar" aria-hidden="true"><span style="width:{{ '%.0f'|format((ml.chg_pct|abs) / (max_abs or 1) * 100) if ml.chg_pct is not none else '0' }}%"></span></span>
           <dl class="ml-dl">
-            <div><dt>领涨</dt><dd>{{ ml.leaders|join('、') if ml.leaders else '—' }}</dd></div>
             <div><dt>依据</dt><dd>{{ ml.evidence|join('；') if ml.evidence else '待观察' }}</dd></div>
-            {% if ml.tags %}<div><dt>标签</dt><dd>{{ ml.tags|join('、') }}</dd></div>{% endif %}
           </dl>
         </article>
         {% endfor %}
@@ -362,10 +386,10 @@
       </div>
     </section>
 
-    <!-- ============ 05 美日韩市场（辅） ============ -->
+    <!-- ============ 05 美日韩（辅） ============ -->
     <section class="section" id="global" aria-labelledby="gl-title">
       <div class="sec-head">
-        <div class="sec-head-main"><span class="sec-no" aria-hidden="true">05</span><div class="sec-title-box"><h2 id="gl-title">美日韩市场</h2></div></div>
+        <div class="sec-head-main"><span class="sec-no" aria-hidden="true">05</span><div class="sec-title-box"><h2 id="gl-title">美日韩</h2></div></div>
         <p class="sec-note">隔夜外盘、汇率与海外龙头</p>
       </div>
 

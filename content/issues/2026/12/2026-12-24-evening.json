@@ -7,7 +7,7 @@
     "edition": "evening",
     "slot": "17:30",
     "data_ref": "data/fetched/2026/12/2026-12-24-evening.json",
-    "data_hash": "sha256:9eaf24b2f8e30d6188e6b3a8b24d3fc8bf73dcc382cfb9a1cae9e2d77b8c21ca",
+    "data_hash": "sha256:6c5580c496796e54283e69e1c8ffed2495ac4047a89d4b08c54dd53c3ea33767",
     "title": "自动化设备领涨，上证指数+0.14%",
     "dek": "上证指数3583.72点（+0.14%），两市成交1.20万亿，涨2717跌2271。",
     "published_at": "2026-12-24T18:41:22+08:00",
@@ -17739,12 +17739,6 @@
           "display_value": "9831.26",
           "display_chg": "+1.75%",
           "tone": "up"
-        },
-        {
-          "name": "VIX",
-          "display_value": "21.67",
-          "display_chg": "—",
-          "tone": "flat"
         }
       ]
     },
@@ -17768,18 +17762,6 @@
           "display_value": "5246.43",
           "display_chg": "+0.44%",
           "tone": "up"
-        },
-        {
-          "name": "USDJPY",
-          "display_value": "161.93",
-          "display_chg": null,
-          "tone": "flat"
-        },
-        {
-          "name": "USDKRW",
-          "display_value": "1334.50",
-          "display_chg": null,
-          "tone": "flat"
         }
       ]
     },
