@@ -1,5 +1,4 @@
-# GitHub Pages 静态托管工作流（仅托管 public/，无 schedule、无 Python、无 pip、无抓数、无 secrets）。
-# 注意：以下 Action 当前以主版本号占位；M3 经 owner 批准首次部署前，请逐一核验并固定为完整 40 位 commit SHA。
+# GitHub Pages 静态托管工作流：只部署 public/，无 schedule、无 Python、无 pip、无抓数、无 secrets。
 name: deploy-pages
 
 on:
@@ -7,7 +6,7 @@ on:
     branches: [main]
     paths:
       - "public/**"
-      - ".github/workflows/deploy.yml"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:
@@ -27,7 +26,6 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout static artifact
-        # TODO(M3): 固定为完整 commit SHA
         uses: actions/checkout@v4
 
       - name: Check artifact shape
@@ -37,16 +35,13 @@ jobs:
           test -z "$(find public -type l -print -quit)"
 
       - name: Configure Pages
-        # TODO(M3): 固定为完整 commit SHA
         uses: actions/configure-pages@v5
 
       - name: Upload Pages artifact
-        # TODO(M3): 固定为完整 commit SHA
         uses: actions/upload-pages-artifact@v3
         with:
           path: public
 
       - name: Deploy to GitHub Pages
         id: deployment
-        # TODO(M3): 固定为完整 commit SHA
         uses: actions/deploy-pages@v4

@@ -11,8 +11,17 @@ __pycache__/
 .runtime/
 .env
 .env.*
+config.local.*
+*.local.yaml
+.secrets*
+*.pem
+*.key
 *.log
 cache/
+Temp/
+
+# Local fetched raw data (regenerated locally, not a public artifact)
+data/fetched/
 
 # OS / Editor
 .DS_Store

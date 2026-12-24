@@ -32,7 +32,7 @@ def test_config_rejects_invalid(cfg, mutate):
 
 
 def test_workflow_pages_only_constraints(repo_root):
-    wf_text = (repo_root / ".github" / "workflows" / "deploy.yml").read_text(encoding="utf-8")
+    wf_text = (repo_root / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
     wf = yaml.safe_load(wf_text)
     on_block = wf.get("on", wf.get(True, {}))
     assert "schedule" not in on_block
@@ -58,6 +58,6 @@ def test_no_local_paths_or_tokens_in_repo_sources(repo_root):
             if path.is_file() and path.suffix in (".py", ".js", ".css", ".j2", ".md", ".json"):
                 text = path.read_text(encoding="utf-8")
                 assert not local_pat.search(text), f"forbidden path/token found in {path}"
-    for top in ("README.md", "config.yaml", ".github/workflows/deploy.yml"):
+    for top in ("README.md", "config.yaml", ".github/workflows/pages.yml"):
         text = (repo_root / top).read_text(encoding="utf-8")
         assert not local_pat.search(text), f"forbidden path/token found in {top}"

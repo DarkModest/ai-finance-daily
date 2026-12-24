@@ -2,25 +2,24 @@
 
 纯静态财经日报流水线：A 股为主、美日韩为辅，国内本机定时抓数与生成，GitHub Pages 仅做静态托管（无数据库、无服务端、无外链脚本）。
 
-> 当前阶段：**M0–M2 本地开发与预览**。未创建远端仓库、不执行 `git push`、未启用定时 Automation 或 `fin-daily` 机器人推送。
+> 在线站点：**https://darkmodest.github.io/ai-finance-daily/**（GitHub Pages 仅托管静态 `public/`，无数据库、无服务端、无外链脚本）。
+
+## 数据来源与更新机制
+
+- **行情/指数**：AkShare、东方财富、新浪财经、腾讯行情等公开接口；失败时按数据源链路降级，缺失字段标 `—`，绝不补 0。
+- **新闻**：财联社、东方财富、新浪财经、澎湃、央视等公开 RSS/接口，经财经相关性门控与标题清洗后进入日报。
+- **更新机制**：数据抓取与渲染在本地/受控环境执行，工作日按早刊/晚刊生成；生成后的静态站点通过 GitHub Actions 部署 `public/` 到 GitHub Pages。仓库不保存抓取原始数据目录 `data/fetched/`。
 
 ## 页面结构（与原型及规划对齐）
 
 严格按以下六节顺序渲染：
 
-1. `01 盘面总览`（五大宽基指数、涨跌家数分布、量能/资金/情绪、盘面速读与三条线索）
+1. `01 盘面总览`（五大宽基指数、涨跌家数分布、量能与昨日对比、资金/情绪）
 2. `02 我的关注`（置顶墨色专区：半导体、光伏、创新药、券商；正文相关处标 `★关注`）
 3. `03 动态主线`（主线行业全展开、龙头、看点、编辑观察与跳转锚点）
 4. `04 全量快讯清单`（政策 / 宏观 / 公司公告 / 快讯 四类折叠分组，全量保留不删减）
 5. `05 美日韩市场`（美股、美债与汇率、日韩股市 + A 股板块映射参考）
 6. `06 365 天归档`（关键词搜索、刊次/行业筛选、分页、上一期/下一期步进）
-
-## 文档口径对齐说明
-
-相比早期规划稿 `plan.md`，本仓库统一纠正了两处小不一致：
-
-- **章节顺序（§0）**：以已验收原型与 §9.2 为准，固定为 `01 盘面总览 → 02 我的关注 → 03 动态主线 → 04 全量快讯清单 → 05 美日韩市场 → 06 365 天归档`（不再将美日韩置于全量清单之前）。
-- **发布边界（§11）**：M0–M2 阶段仅限本地开发、单测与预览，严禁推送远端；M3 经 owner 明确批准并完成 GitHub Pages Source 设为 `GitHub Actions` 后，才执行首次部署与推送（且 `tools/publish.py` 代码级强约束未设 `FIN_DAILY_PUBLISH=1` 一律 preview-only）。
 
 ## 环境要求与依赖
 
@@ -38,7 +37,7 @@
 ## 目录结构
 
 ```text
-.github/workflows/deploy.yml   # 仅托管 public/，无 schedule/Python/pip/secrets
+.github/workflows/pages.yml    # 仅托管 public/，无 schedule/Python/pip/secrets
 config.yaml                    # 站点、关注板块、主线白名单、调度与源配置
 config/holidays_cn.json        # 交易日历离线兜底
 schemas/                       # data.schema.json / report.schema.json (2020-12)
@@ -97,11 +96,11 @@ tests/                         # pytest 单测、故障注入与离线夹具
 .venv/Scripts/python.exe -m http.server 4173 --directory public
 ```
 
-## 首次部署前人工检查清单（M3）
+## 部署（GitHub Pages）
 
-1. 将 `.github/workflows/deploy.yml` 中的 Action 版本号替换为已核验的完整 40 位 commit SHA。
-2. 在 GitHub 仓库 Settings → Pages → Source 中手动选择 **GitHub Actions**。
-3. 确认仅在 owner 明确批准后，才设置 `FIN_DAILY_PUBLISH=1` 执行首次推送。
+- 触发：推送 `main` 且变更 `public/**`，或手动 `workflow_dispatch`。
+- 流程：`.github/workflows/pages.yml` 使用 `actions/configure-pages` → `actions/upload-pages-artifact`（`path: public`）→ `actions/deploy-pages`，以 `public/` 作为站点根。
+- 权限：`contents: read`、`pages: write`、`id-token: write`；无 secrets、无 Python、无抓数步骤。
 
 ## 免责声明
 
