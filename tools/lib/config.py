@@ -71,3 +71,30 @@ def validate_config(cfg: dict[str, Any]) -> None:
             or not (1 <= card_lines[0] <= card_lines[1] <= 12)
         ):
             raise ConfigError("notify.card_lines must be [min, max] with 1 <= min <= max <= 12")
+
+    # Optional: global LLM + news_rank blocks (backward compatible when absent).
+    llm = cfg.get("llm")
+    if llm is not None:
+        if not isinstance(llm, dict):
+            raise ConfigError("llm must be a mapping")
+        for key in ("base_url", "model", "api_key_env"):
+            if not str(llm.get(key) or "").strip():
+                raise ConfigError(f"llm.{key} is required")
+
+    news_rank = cfg.get("news_rank")
+    if news_rank is not None:
+        if not isinstance(news_rank, dict):
+            raise ConfigError("news_rank must be a mapping")
+        if "enabled" in news_rank and not isinstance(news_rank["enabled"], bool):
+            raise ConfigError("news_rank.enabled must be a bool")
+        lo = news_rank.get("min_items", 2)
+        hi = news_rank.get("max_items", 10)
+        if not (isinstance(lo, int) and isinstance(hi, int) and 1 <= lo <= hi <= 20):
+            raise ConfigError("news_rank.min_items/max_items must satisfy 1 <= min <= max <= 20")
+        thr = news_rank.get("score_threshold", 65)
+        if not (isinstance(thr, (int, float)) and 0 <= thr <= 100):
+            raise ConfigError("news_rank.score_threshold must be in [0, 100]")
+        if news_rank.get("weights") is not None and not isinstance(news_rank["weights"], dict):
+            raise ConfigError("news_rank.weights must be a mapping")
+        if news_rank.get("quota") is not None and not isinstance(news_rank["quota"], dict):
+            raise ConfigError("news_rank.quota must be a mapping")

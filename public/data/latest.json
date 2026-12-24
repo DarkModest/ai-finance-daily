@@ -104,7 +104,7 @@
       "2024-08-19 起北向资金不再披露单日净买入额，缺省标 null/unavailable，不补 0。",
       "本期为补跑/非标准窗口抓取，数据截止时间以 generated_at 为准。"
     ],
-    "content_hash": "sha256:703241dacb6dd7a9c967f7a7eb4b9b50a89e0c9d4d90ac03032cb0c736432648"
+    "content_hash": "sha256:3d6b80fc29b18416acedad00f66b12c216d8eabb0ed1c793b5f4f15bdd59b40a"
   },
   "overview": {
     "lead_index": {
@@ -31807,5 +31807,64 @@
     "prev_issue": null,
     "next_issue": null,
     "index_ref": "archive/index.json"
-  }
+  },
+  "news_rank": {
+    "items": [
+      {
+        "rank": 1,
+        "category": "基本面",
+        "headline": "央行：12月25日开展2000亿元MLF操作 期",
+        "summary": "【央行：12月25日开展2000亿元MLF操作 期限为1年期】财联社12月24日电，央行公告，为保持银行体系流动性充裕，2026年12月25日，中国人民银行将以固定数量、利率招标、多重价位中标方式开展2000亿元MLF操作，期限为1年期。",
+        "reason": "规则评分 68（重大政策，降级模式）",
+        "score": 68,
+        "ids": [
+          "n_aa54d2e2e7"
+        ],
+        "sectors": [],
+        "sources": [
+          "财联社"
+        ],
+        "direction": "中性",
+        "key_numbers": [
+          "12",
+          "25",
+          "2000",
+          "1",
+          "24",
+          "2026"
+        ]
+      },
+      {
+        "rank": 2,
+        "category": "基本面",
+        "headline": "中金辐照：拟收购云南元赫科技70%股权",
+        "summary": "【中金辐照：拟收购云南元赫科技70%股权】财联社12月24日电，中金辐照(300962.SZ)公告称，公司拟以现金支付方式收购云南元赫科技70%股权，资金来源于自有资金。收购完成后，元赫科技将成为公司控股子公司。本次交易尚处筹划阶段，存在不",
+        "reason": "规则评分 56（并购重组，降级模式）",
+        "score": 56,
+        "ids": [
+          "n_d73e28f12d"
+        ],
+        "sectors": [],
+        "sources": [
+          "财联社"
+        ],
+        "direction": "中性",
+        "key_numbers": [
+          "70",
+          "12",
+          "24",
+          "300962"
+        ]
+      }
+    ],
+    "generated_at": "2026-12-24T20:44:25+08:00",
+    "count": 2,
+    "mode": "rule_fallback",
+    "llm_available": false,
+    "status": "ok"
+  },
+  "news_rank_ids": [
+    "n_aa54d2e2e7",
+    "n_d73e28f12d"
+  ]
 }

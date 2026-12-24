@@ -14,7 +14,7 @@ watchlist:                                    # 「我的关注」置顶专区 +
     半导体: ["芯片", "IC", "晶圆", "封测", "集成电路", "存储"]
     光伏: ["组件", "硅料", "逆变器", "电池片", "光伏设备"]
     创新药: ["生物医药", "临床", "BD", "License-out", "集采", "化学制药", "生物制品"]
-    券商: ["证券", "两融", "经纪", "投行"]
+    券商: ["证券公司", "证券股份", "券商", "两融", "经纪", "投行"]  # 裸 "证券" 会误匹配大量券商保荐/核查公告
 
 mainlines:                                    # 动态主线白名单 + 置顶权重（LLM 只能在集合内命名主线）
   allow: ["AI算力(CPO/光模块)", "半导体设备", "存储", "创新药", "券商", "光伏", "军工", "有色", "机器人"]
@@ -81,3 +81,21 @@ render:
   theme_default: "auto"                       # auto|light|dark
   generate_search_index: true
   minify: false
+
+llm:                      # 全站唯一 LLM 配置，所有需要大模型的功能都复用这里
+  provider: deepseek      # deepseek / qwen / glm / openai_compatible
+  base_url: https://api.deepseek.com
+  api_key_env: DEEPSEEK_API_KEY
+  model: deepseek-chat
+  temperature: 0.2
+  timeout_sec: 30
+
+news_rank:                # 今日要闻筛选（引用上面的全局 llm，不单独配模型）
+  enabled: true
+  use_llm: llm
+  score_threshold: 65
+  min_items: 2
+  max_items: 10
+  weights: { llm: 0.75, rule: 0.25, a_share_bonus: 3 }
+  quota: { per_industry: 2, per_category: 3, per_company: 1 }
+  decision_log_keep: 30

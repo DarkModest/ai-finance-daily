@@ -671,6 +671,25 @@ def run_fetch(
                 "index_ref": "archive/index.json",
             },
         }
+        # 今日要闻：规则聚类 + LLM 精评（失败自动降级，绝不影响出刊）
+        try:
+            from tools.rank_news import rank_news_data
+
+            news_rank, _rank_decisions = rank_news_data(data, cfg)
+            data["news_rank"] = news_rank
+            data["news_rank_ids"] = [
+                str(nid)
+                for item in news_rank.get("items", [])
+                for nid in (item.get("ids") or [])
+            ]
+            logger.emit(stage="fetch", event="news_rank", outcome="ok",
+                        counts={"items": news_rank.get("count", 0), "mode": news_rank.get("mode")})
+        except Exception as exc:  # noqa: BLE001 - ranking must never block publication
+            data["news_rank"] = {"items": [], "generated_at": _iso_now(), "count": 0,
+                                 "status": "error", "reason": str(exc)[:200]}
+            data["news_rank_ids"] = []
+            logger.emit(level="WARN", stage="fetch", event="news_rank_fail", outcome="error", message=str(exc))
+
         data["meta"]["content_hash"] = compute_data_hash(data)
 
         target = out_path or (ROOT / "data" / "fetched" / date_str[:4] / date_str[5:7] / f"{date_str}-{edition}.json")

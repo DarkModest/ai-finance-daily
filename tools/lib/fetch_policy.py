@@ -51,7 +51,16 @@ _LISTED_COMPANY_PREFIX_RE = re.compile(r"^[\u4e00-\u9fa5]{2,6}[：:]")
 # Market digest / price round-ups are行情, never policy.
 _MARKET_DIGEST_RE = re.compile(
     r"(稀土价格|价格维持|价格弱稳|每日债券市场要闻|要闻速递|行情汇总)")
-_OFFICIAL_TITLE_PREFIXES = ("证监会", "中国人民银行", "央行", "财政部", "发改委", "商务部", "国务院", "银保监", "海关总署", "海关", "国家统计局", "统计局", "工信部", "国资委", "外汇局", "金融监管总局")
+_OFFICIAL_TITLE_PREFIXES = (
+    "证监会", "中国人民银行", "央行", "财政部", "发改委", "商务部", "国务院",
+    "银保监", "海关总署", "海关", "国家统计局", "统计局", "工信部", "国资委",
+    "外汇局", "金融监管总局",
+    # exchanges / healthcare / social-security regulators whose titles were
+    # previously mis-bucketed into "company" because they start with e.g.
+    # "关于…" and mention 公告/上市/回购.
+    "上交所", "上海证券交易所", "深交所", "深圳证券交易所", "北交所", "北京证券交易所",
+    "医保局", "国家医保局", "社保基金", "全国社保基金", "国家外汇管理局",
+)
 
 # --- finance-relevance gate -------------------------------------------------
 # Professional financial / policy verticals: their rows are always kept (a
@@ -310,6 +319,10 @@ def classify_news(title: str, raw: str = "") -> str:
     # 行情/汇总 round-ups belong in flash, never policy (e.g. 包头稀交所稀土价格).
     if _MARKET_DIGEST_RE.search(title_s):
         return "flash"
+    # Anything that starts with a regulator/exchange prefix is a policy/notice row,
+    # ahead of the generic company "公告" rule (e.g. "上交所：关于…停牌的公告").
+    if title_s.startswith(_OFFICIAL_TITLE_PREFIXES):
+        return "policy"
     # A stock-name-prefixed listed-company flash ("伟明环保：参股公司…") is company,
     # even though it also mentions 上期所/注册.  Official regulator prefixes stay policy.
     if (_LISTED_COMPANY_PREFIX_RE.match(title_s)

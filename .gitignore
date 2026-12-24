@@ -33,3 +33,6 @@ Thumbs.db
 _verify_shots/
 _verify_notes/
 _probe_*.py
+
+# News-rank decision logs (per-issue runtime audit)
+data/rank_log/
