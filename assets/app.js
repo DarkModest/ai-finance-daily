@@ -1,10 +1,7 @@
 (function () {
   'use strict';
 
-  /* ---------- 主题切换 ---------- */
   var root = document.documentElement;
-  var themeBtn = document.getElementById('themeToggle');
-  var themeLabel = document.getElementById('themeLabel');
 
   /* ---------- 吸顶目录高度 → CSS 变量（锚点不被遮挡） ---------- */
   function syncTocHeight() {
@@ -13,12 +10,17 @@
     root.style.setProperty('--toc-h', h + 'px');
   }
   syncTocHeight();
-  window.addEventListener('resize', syncTocHeight);
+  window.addEventListener('resize', syncTocHeight, { passive: true });
   window.addEventListener('load', syncTocHeight);
   if (window.ResizeObserver) {
     var tocEl = document.querySelector('.toc');
     if (tocEl) { try { new ResizeObserver(syncTocHeight).observe(tocEl); } catch (e) {} }
   }
+
+  /* ---------- 主题切换 ---------- */
+  var themeBtn = document.getElementById('themeToggle');
+  var themeLabel = document.getElementById('themeLabel');
+  var themeMeta = document.querySelector('meta[name="theme-color"]');
 
   function readStoredTheme() {
     try { return localStorage.getItem('afd-theme'); } catch (e) { return null; }
@@ -34,6 +36,7 @@
       themeLabel.textContent = dark ? '切换浅色' : '切换深色';
       themeBtn.setAttribute('aria-label', dark ? '切换为浅色主题' : '切换为深色主题');
     }
+    if (themeMeta) themeMeta.setAttribute('content', theme === 'dark' ? '#141618' : '#f7f2e7');
   }
   applyTheme(readStoredTheme() || 'light');
   if (themeBtn) {
@@ -52,8 +55,12 @@
     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
     if (panel) panel.hidden = !open;
     if (sign) sign.textContent = open ? '−' : '+';
+    var group = btn.closest ? btn.closest('.wire-block, .acc-group') : null;
+    if (group) group.classList.toggle('is-open', !!open);
   }
   accBtns.forEach(function (btn) {
+    var g0 = btn.closest ? btn.closest('.wire-block, .acc-group') : null;
+    if (g0) g0.classList.toggle('is-open', btn.getAttribute('aria-expanded') === 'true');
     btn.addEventListener('click', function () {
       setAccordion(btn, btn.getAttribute('aria-expanded') !== 'true');
     });
@@ -72,20 +79,238 @@
   }
 
   /* ---------- 锚点联动自动展开 ---------- */
+  function scrollToEl(el, offsetCenter) {
+    if (!el) return;
+    var toc = document.querySelector('.toc');
+    var offset = (toc ? toc.getBoundingClientRect().height : 0) + 14;
+    var rect = el.getBoundingClientRect();
+    var targetY = window.scrollY + rect.top - offset;
+    if (offsetCenter) {
+      targetY = window.scrollY + rect.top - offset - Math.max(0, (window.innerHeight - offset - rect.height) / 2);
+    }
+    window.scrollTo(0, Math.max(0, Math.round(targetY)));
+  }
+
   Array.prototype.forEach.call(document.querySelectorAll('[data-goto]'), function (a) {
-    a.addEventListener('click', function () {
+    a.addEventListener('click', function (e) {
       var id = a.getAttribute('data-goto');
       var tgt = document.getElementById(id);
       if (!tgt) return;
+      e.preventDefault();
       var btn = tgt.classList && tgt.classList.contains('acc-btn') ? tgt : null;
       if (!btn) {
         var panel = tgt.closest ? tgt.closest('.acc-panel') : null;
         if (panel) btn = document.querySelector('.acc-btn[aria-controls="' + panel.id + '"]');
       }
       if (btn) setAccordion(btn, true);
-      setTimeout(function () { tgt.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 40);
+      setTimeout(function () { scrollToEl(btn || tgt, false); }, 30);
     });
   });
+
+  /* ---------- 目录点击：精准锚点定位（避开吸顶导航，不依赖平滑滚动时序） ---------- */
+  Array.prototype.forEach.call(document.querySelectorAll('.toc a[href^="#"]'), function (link) {
+    link.addEventListener('click', function (e) {
+      var id = (link.getAttribute('href') || '').slice(1);
+      var sec = document.getElementById(id);
+      if (!sec) return;
+      e.preventDefault();
+      syncTocHeight();
+      var toc = document.querySelector('.toc');
+      var tocH = toc ? toc.getBoundingClientRect().height : 0;
+      var y = window.scrollY + sec.getBoundingClientRect().top - tocH - 12;
+      window.scrollTo(0, Math.max(0, Math.round(y)));
+      try { window.history.replaceState(null, '', '#' + id); } catch (err) {}
+    });
+  });
+
+  /* ---------- 目录当前章节高亮 ---------- */
+  (function initScrollSpy() {
+    var tocLinks = Array.prototype.slice.call(document.querySelectorAll('.toc a[href^="#"]'));
+    if (!tocLinks.length) return;
+    var targets = tocLinks.map(function (a) {
+      var id = (a.getAttribute('href') || '').slice(1);
+      return { link: a, sec: document.getElementById(id) };
+    }).filter(function (t) { return !!t.sec; });
+    if (!targets.length) return;
+    var ticking = false;
+    function update() {
+      ticking = false;
+      var line = (parseInt(getComputedStyle(root).getPropertyValue('--toc-h'), 10) || 0) + 40;
+      var current = targets[0];
+      for (var i = 0; i < targets.length; i++) {
+        if (targets[i].sec.getBoundingClientRect().top <= line) current = targets[i];
+      }
+      targets.forEach(function (t) {
+        var on = t === current;
+        t.link.classList.toggle('is-current', on);
+        if (on) t.link.setAttribute('aria-current', 'location');
+        else t.link.removeAttribute('aria-current');
+      });
+    }
+    window.addEventListener('scroll', function () {
+      if (!ticking) { ticking = true; requestAnimationFrame(update); }
+    }, { passive: true });
+    update();
+  })();
+
+  /* ---------- 04 全量快讯：搜索 + 分组筛选（1516 条） ---------- */
+  (function initWireFilter() {
+    var wireSearch = document.getElementById('wireSearch');
+    var wireBar = document.getElementById('wireFilters');
+    var wireCount = document.getElementById('wireCount');
+    var wireClear = document.getElementById('wireClear');
+    if (!wireSearch && !wireBar) return;
+
+    var groups = [];
+    var total = 0;
+    var seen = [];
+    var candidates = document.querySelectorAll('.acc-btn[aria-controls]');
+    Array.prototype.forEach.call(candidates, function (btn) {
+      var id = btn.getAttribute('aria-controls');
+      var panel = document.getElementById(id);
+      if (!panel || seen.indexOf(panel) !== -1) return;
+      if (!panel.querySelector('.wire-item') && !/acc-|wire/.test(id || '')) return;
+      if (id.indexOf('arc-') === 0) return;
+      seen.push(panel);
+      var cat = panel.getAttribute('data-cat-group') || (id.indexOf('acc-') === 0 ? id.slice(4) : id);
+      var entry = { panel: panel, btn: btn, cat: cat, items: [], visible: 0, total: 0 };
+      Array.prototype.forEach.call(panel.querySelectorAll('.wire-item'), function (el) {
+        var srcEl = el.querySelector ? (el.querySelector('.w-src-name') || el.querySelector('.wire-src') || el.querySelector('[data-source]')) : null;
+        var rec = {
+          el: el,
+          g: entry,
+          text: (el.textContent || '').toLowerCase(),
+          watch: el.getAttribute('data-watch') === '1' || (el.textContent || '').indexOf('★关注') !== -1 || ((el.getAttribute('data-tags') || '').length > 0 && (el.getAttribute('data-tags') || '').split(' ').some(function (tg) { return ['半导体', '光伏', '创新药', '券商'].indexOf(tg) !== -1; })),
+          src: (srcEl ? srcEl.textContent : '') + ' ' + (el.getAttribute('data-source') || ''),
+          tier: el.getAttribute('data-tier') || ''
+        };
+        entry.items.push(rec);
+      });
+      entry.total = entry.items.length;
+      total += entry.total;
+      groups.push(entry);
+    });
+
+    var wireSource = document.getElementById('wireSource');
+    var wireMatchCount = document.getElementById('wireMatchCount');
+    var state = { q: '', cat: 'all', watchOnly: false, source: 'all' };
+    var wasFiltering = false;
+    var defaultOpenCat = groups.length ? groups[0].cat : 'policy';
+    groups.forEach(function (g) {
+      if (g.btn && g.btn.getAttribute('aria-expanded') === 'true') defaultOpenCat = g.cat;
+    });
+
+    function setPills() {
+      if (wireBar) {
+        Array.prototype.forEach.call(wireBar.querySelectorAll('.wire-pill'), function (pill) {
+          var on = pill.getAttribute('data-cat') === state.cat;
+          pill.classList.toggle('is-active', on);
+          pill.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        Array.prototype.forEach.call(wireBar.querySelectorAll('.wire-chip'), function (chip) {
+          var mode = chip.getAttribute('data-wire-filter') || chip.getAttribute('data-cat') || 'all';
+          var on;
+          if (mode === 'watch' || mode === 'badge') on = state.watchOnly;
+          else if (mode === 'all' && chip.getAttribute('data-wire-filter')) on = !state.watchOnly;
+          else on = mode === state.cat;
+          chip.classList.toggle('is-active', on);
+          chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      }
+      if (wireClear) wireClear.hidden = !(state.q.trim() || state.cat !== 'all' || state.watchOnly || state.source !== 'all');
+    }
+
+    function applyFilter() {
+      var q = state.q.trim().toLowerCase();
+      var src = (state.source || 'all').toLowerCase();
+      var filtering = q !== '' || state.cat !== 'all' || state.watchOnly || src !== 'all';
+      var prevWasFiltering = wasFiltering;
+      wasFiltering = filtering;
+      var tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+      var totalHits = 0;
+      groups.forEach(function (g) {
+        var catOn = state.cat === 'all' || state.cat === g.cat;
+        var hits = 0;
+        if (!filtering) {
+          g.items.forEach(function (rec) { rec.el.hidden = false; });
+          g.visible = g.total;
+          if (prevWasFiltering && g.btn) setAccordion(g.btn, true);
+          hits = g.total;
+        } else {
+          g.items.forEach(function (rec) {
+            if (!catOn || (state.watchOnly && !rec.watch)) { rec.el.hidden = true; return; }
+            var ok = tokens.every(function (tk) { return rec.text.indexOf(tk) !== -1; });
+            if (ok && src !== 'all') ok = rec.src.toLowerCase().indexOf(src) !== -1 || rec.text.indexOf(src) !== -1;
+            rec.el.hidden = !ok;
+            if (ok) hits += 1;
+          });
+          g.visible = hits;
+          if (g.btn) setAccordion(g.btn, catOn && hits > 0);
+        }
+        if (g.panel.parentElement) g.panel.parentElement.setAttribute('data-visible', String(hits));
+        totalHits += hits;
+      });
+      setPills();
+      var countText = filtering
+        ? '筛选出 ' + totalHits.toLocaleString('zh-CN') + ' / ' + total.toLocaleString('zh-CN') + ' 条'
+        : '共 ' + total.toLocaleString('zh-CN') + ' 条（全部在册）';
+      if (wireCount) wireCount.textContent = countText;
+      if (wireMatchCount) {
+        wireMatchCount.textContent = '命中 ' + totalHits.toLocaleString('zh-CN') + ' / ' + total.toLocaleString('zh-CN') + ' 条';
+        if (filtering && wireMatchCount.hidden) wireMatchCount.hidden = false;
+      }
+    }
+
+    var timer = null;
+    if (wireSearch) {
+      wireSearch.addEventListener('input', function () {
+        clearTimeout(timer);
+        timer = setTimeout(function () { state.q = wireSearch.value; applyFilter(); }, 120);
+      });
+      wireSearch.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && wireSearch.value) {
+          wireSearch.value = '';
+          state.q = '';
+          applyFilter();
+        }
+      });
+    }
+    if (wireBar) {
+      wireBar.addEventListener('click', function (e) {
+        var chip = e.target.closest ? e.target.closest('.wire-chip[data-wire-filter], .wire-chip[data-cat]') : null;
+        if (chip) {
+          var mode = chip.getAttribute('data-wire-filter') || chip.getAttribute('data-cat') || 'all';
+          if (mode === 'watch' || mode === 'badge') state.watchOnly = !state.watchOnly;
+          else if (mode === 'all' && chip.hasAttribute('data-wire-filter')) state.watchOnly = false;
+          else state.cat = mode;
+          applyFilter();
+          return;
+        }
+        var pill = e.target.closest ? e.target.closest('.wire-pill') : null;
+        if (!pill) return;
+        state.cat = pill.getAttribute('data-cat') || 'all';
+        applyFilter();
+      });
+    }
+    if (wireSource) {
+      wireSource.addEventListener('change', function () {
+        state.source = wireSource.value || 'all';
+        applyFilter();
+      });
+    }
+    function resetWire() {
+      state.q = '';
+      state.cat = 'all';
+      state.watchOnly = false;
+      state.source = 'all';
+      if (wireSearch) wireSearch.value = '';
+      if (wireSource) wireSource.value = 'all';
+      applyFilter();
+    }
+    if (wireClear) wireClear.addEventListener('click', resetWire);
+    var wireReset = document.getElementById('wireReset');
+    if (wireReset) wireReset.addEventListener('click', resetWire);
+  })();
 
   /* ---------- 365 天归档搜筛（内联 + HTTP 异步兼容） ---------- */
   var arcList = document.getElementById('arcList');
@@ -114,6 +339,7 @@
   var rsBody = document.getElementById('rsBody');
   var rsPrev = document.getElementById('rsPrev');
   var rsNext = document.getElementById('rsNext');
+  var rsStrip = document.getElementById('rsStrip') || (rsBody ? rsBody.parentElement : null);
 
   var ALIASES = {};
   var ENTRIES = [];
@@ -271,6 +497,7 @@
     var parts = dayGroup.date.split('-');
     var y = parts[0], m = parts[1], d = parts[2];
     var lead = dayGroup.items[0];
+    var selectedDay = dayGroup.items.some(function (it) { return it.id === state.selectedId; });
     var seenTags = {};
     var tags = [];
     dayGroup.items.forEach(function (it) {
@@ -287,7 +514,7 @@
       return '<button type="button" class="ed" data-issue-id="' + escapeHtml(it.id) + '" aria-pressed="' + (active ? 'true' : 'false') + '">' +
         escapeHtml(info.label) + ' <span class="ed-t">' + escapeHtml(it.slot || info.time) + '</span></button>';
     }).join('');
-    return '<li><article class="arc-row">' +
+    return '<li><article class="arc-row' + (selectedDay ? ' is-selected' : '') + '">' +
       '<div class="arc-date" aria-hidden="true"><span class="arc-day">' + escapeHtml(d) + '</span><span class="arc-meta">' + escapeHtml(y + '.' + m) + '<br>' + escapeHtml(dayGroup.weekday) + '</span></div>' +
       '<div class="arc-main">' +
         '<h3><button type="button" class="arc-title" data-issue-id="' + escapeHtml(lead.id) + '">' + escapeHtml(lead.title) + '</button></h3>' +
@@ -308,12 +535,14 @@
     if (!rsBody) return;
     var list = getFiltered();
     if (!list.length) {
-      rsBody.innerHTML = '<span class="rs-tag">当前筛选</span><span>无匹配期次</span>';
+      rsBody.innerHTML = '<span class="rs-tag">当前筛选</span><span>无匹配期次，请调整关键词或行业筛选。</span>';
       if (rsPrev) rsPrev.disabled = true;
       if (rsNext) rsNext.disabled = true;
       return;
     }
     var item = findEntry(state.selectedId) || list[0];
+    var inList = list.some(function (x) { return x.id === item.id; });
+    if (!inList) item = list[0];
     state.selectedId = item.id;
     var idx = -1;
     for (var i = 0; i < list.length; i++) {
@@ -323,8 +552,8 @@
     var href = basePrefix + item.url + 'index.html';
     rsBody.innerHTML =
       '<span class="rs-tag">当前选中</span>' +
-      '<strong>' + escapeHtml(item.date + ' ' + item.weekday + ' ' + info.label + ' ' + (item.slot || info.time)) + '</strong>' +
-      '<span>' + escapeHtml(item.headline || item.title) + '</span>' +
+      '<strong class="rs-when">' + escapeHtml(item.date + ' ' + item.weekday + ' · ' + info.label + ' ' + (item.slot || info.time)) + '</strong>' +
+      '<span class="rs-headline">' + escapeHtml(item.headline || item.title) + '</span>' +
       '<a class="rs-open" href="' + escapeHtml(href) + '">打开本期 ↗</a>';
     if (rsPrev) rsPrev.disabled = idx <= 0;
     if (rsNext) rsNext.disabled = idx < 0 || idx >= list.length - 1;
@@ -341,7 +570,7 @@
     if (arcCount) arcCount.textContent = '共 ' + filtered.length + ' 期';
     arcList.innerHTML = rows.map(rowHTML).join('');
     if (arcEmpty) arcEmpty.hidden = filtered.length !== 0;
-    if (arcPager) arcPager.hidden = filtered.length === 0;
+    if (arcPager) arcPager.hidden = filtered.length === 0 || totalPages <= 1;
 
     if (pgPrev) pgPrev.disabled = state.page <= 1;
     if (pgNext) pgNext.disabled = state.page >= totalPages;
@@ -365,7 +594,7 @@
       }
       if (pgNums) pgNums.innerHTML = nums;
       var end = Math.min(start + PAGE_SIZE, groups.length);
-      if (pgInfo) pgInfo.textContent = '第 ' + (start + 1) + '–' + end + ' 日，共 ' + groups.length + ' 日 / ' + filtered.length + ' 期，第 ' + state.page + '/' + totalPages + ' 页';
+      if (pgInfo) pgInfo.textContent = '第 ' + (start + 1) + '–' + end + ' 日 · 共 ' + groups.length + ' 日 / ' + filtered.length + ' 期 · 第 ' + state.page + '/' + totalPages + ' 页';
     }
   }
 
@@ -398,6 +627,16 @@
         renderAll();
       }, 120);
     });
+    arcSearch.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && arcSearch.value) {
+        arcSearch.value = '';
+        state.q = '';
+        state.page = 1;
+        syncClear();
+        writeHash();
+        renderAll();
+      }
+    });
   }
 
   if (arcFilters) {
@@ -420,7 +659,8 @@
     var btn = e.target.closest ? e.target.closest('button[data-issue-id]') : null;
     if (!btn) return;
     state.selectedId = btn.getAttribute('data-issue-id');
-    renderAll();
+    renderArchive();
+    renderReader();
   });
 
   if (arcClear) arcClear.addEventListener('click', resetFilters);
@@ -452,6 +692,7 @@
     for (var i = 0; i < list.length; i++) {
       if (list[i].id === state.selectedId) { idx = i; break; }
     }
+    if (idx < 0 && list.length) idx = 0;
     if (idx < 0) return;
     var ni = idx + dir;
     if (ni < 0 || ni >= list.length) return;
@@ -461,18 +702,7 @@
   if (rsPrev) rsPrev.addEventListener('click', function () { stepIssue(-1); });
   if (rsNext) rsNext.addEventListener('click', function () { stepIssue(1); });
 
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && arcSearch && document.activeElement === arcSearch && arcSearch.value) {
-      arcSearch.value = '';
-      state.q = '';
-      state.page = 1;
-      syncClear();
-      writeHash();
-      renderAll();
-    }
-  });
-
-  /* Prefer inline JSON (works under file:// without CORS); refresh via fetch only over http(s) */
+  window.AFDArchive = { reload: hydrate, reset: resetFilters };
   var inlineData = loadInlineArchive();
   if (inlineData) {
     hydrate(inlineData);

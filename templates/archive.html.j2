@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f7f2e7">
 <title>AI 财经日报｜365 天归档索引</title>
 <script>
 (function () {
@@ -16,34 +17,41 @@
 </script>
 <link rel="stylesheet" href="../assets/app.css">
 </head>
-<body>
+<body class="archive-page">
 <a class="skip-link" href="#main">跳到正文</a>
 <div class="wrap">
-  <header class="masthead">
-    <div class="masthead-top">
-      <a class="arc-back" href="../index.html">← 返回最新一期</a>
+  <div class="masthead arc-masthead">
+    <div class="mast-top">
+      <p class="mast-kicker"><a class="arc-back meta" href="../index.html">← 返回最新一期</a><span class="dot" aria-hidden="true">◆</span><span class="meta">ARCHIVE · 365 DAY LEDGER</span></p>
       <button class="theme-btn" id="themeToggle" type="button" aria-label="切换为深色主题">
         <span class="th-ico" aria-hidden="true">◐</span><span id="themeLabel">切换深色</span>
       </button>
     </div>
-    <div class="nameplate">
-      <div class="ear ear-l"><strong>归档索引</strong><span>滚动保留 {{ archive_index.retention_days }} 天</span><span>截止 {{ archive_index.cutoff_date }}</span></div>
-      <h1>AI 财经日报</h1>
-      <div class="ear ear-r"><strong>全量可搜可筛</strong><span>按关键词 / 刊次 / 行业</span><span>纯静态零外链</span></div>
+    <div class="mast-nameplate">
+      <div class="ear ear-l"><strong>全年卷宗</strong><span class="meta">滚动保留 {{ archive_index.retention_days }} 天</span><span class="meta">截止 {{ archive_index.cutoff_date }}</span></div>
+      <div class="nameplate-center">
+        <h1>AI 财经日报</h1>
+        <p class="nameplate-sub">365 天归档索引</p>
+      </div>
+      <div class="ear ear-r"><strong>可搜 · 可筛 · 可翻</strong><span class="meta">关键词 / 刊次 / 行业</span><span class="meta">共收录 {{ archive_index.count }} 期</span></div>
     </div>
-  </header>
+    <p class="arc-disclaimer-line meta">客观事实，来源可查 ｜ 缺失显示 “—”，不补 0</p>
+  </div>
 
   <main id="main">
-    <section class="section" id="archive" aria-labelledby="arc-title">
-      <header class="sec-head">
-        <h2 id="arc-title"><span class="sec-no">06</span>365 天归档</h2>
-        <p class="sec-note">近一年早晚刊与合刊 ｜ <span id="arcCount">共 {{ archive_index.count }} 期</span></p>
-      </header>
+    <section class="section archive-sec" id="archive" aria-labelledby="arc-title">
+      <div class="sec-head">
+        <div class="sec-head-main">
+          <span class="sec-no" aria-hidden="true">06</span>
+          <div class="sec-title-box"><span class="sec-en kicker" aria-hidden="true">365-DAY ARCHIVE</span><h2 id="arc-title">365 天归档</h2></div>
+        </div>
+        <p class="sec-note">近一年早刊 08:15 / 晚刊 17:30 / 节假日合刊 18:00 ｜ <span id="arcCount">共 {{ archive_index.count }} 期</span></p>
+      </div>
       <div class="arc-controls" id="arcFilters">
         <div class="filter-line">
           <div class="search-field">
             <label for="arcSearch">搜索归档</label>
-            <input id="arcSearch" type="search" placeholder="输入日期或关键词" autocomplete="off" spellcheck="false">
+            <input id="arcSearch" type="search" placeholder="输入日期或关键词（如 半导体、12-24）" autocomplete="off" spellcheck="false">
           </div>
           <div class="chip-row" role="group" aria-label="按刊次筛选">
             <span class="filter-label" aria-hidden="true">刊次</span>
@@ -65,9 +73,9 @@
         </div>
       </div>
 
-      <div class="reader-strip" id="readerStrip" role="status" aria-live="polite" aria-atomic="true">
+      <div class="reader-strip" id="readerStrip" role="region" aria-label="上下期步进阅读条">
         <button type="button" class="rs-step" id="rsPrev" aria-label="上一期">‹ 上一期</button>
-        <div class="rs-body" id="rsBody"></div>
+        <div class="rs-body" id="rsBody" aria-live="polite"></div>
         <button type="button" class="rs-step" id="rsNext" aria-label="下一期">下一期 ›</button>
       </div>
 
@@ -75,7 +83,7 @@
 
       <div class="arc-empty" id="arcEmpty" hidden>
         <p>没有匹配的期次。可以换个关键词，或清除筛选后重试。</p>
-        <button type="button" id="arcClearEmpty">清除全部筛选</button>
+        <button type="button" class="clear-btn" id="arcClearEmpty">清除全部筛选</button>
       </div>
 
       <nav class="pager" id="arcPager" aria-label="归档分页">
@@ -90,7 +98,7 @@
 <footer class="footer">
   <div class="wrap">
     <p class="disc"><strong>免责声明</strong>{{ disclaimer }}</p>
-    <p class="colophon">AI 财经日报 ｜ 归档索引 ｜ 完</p>
+    <p class="colophon">AI 财经日报 ｜ 归档索引 ｜ 纯静态零外链 ｜ 完</p>
   </div>
 </footer>
 <script type="application/json" id="archive-data">{{ archive_json | safe }}</script>

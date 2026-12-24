@@ -448,7 +448,7 @@ def main(argv: list[str] | None = None) -> int:
         except Exception:
             pass
     parser = argparse.ArgumentParser(description="Render AI Finance Daily static site")
-    parser.add_argument("--data", required=True, help="Path to data.json")
+    parser.add_argument("--data", default=None, help="Path to data.json (defaults to latest file under data/fetched/)")
     parser.add_argument("--report", default=None, help="Optional pre-written report.json")
     parser.add_argument("--public", default=str(ROOT / "public"))
     parser.add_argument("--no-latest", action="store_true")
@@ -456,8 +456,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--apply-prune", action="store_true")
     args = parser.parse_args(argv)
 
+    if args.data:
+        data_path = Path(args.data)
+    else:
+        fetched_dir = ROOT / "data" / "fetched"
+        candidates = list(fetched_dir.glob("*/*/*-*-*.json")) if fetched_dir.is_dir() else []
+        candidates = [p for p in candidates if len(p.name) >= 14 and p.name[4] == "-" and p.name[7] == "-"]
+        if candidates:
+            data_path = max(candidates, key=lambda p: p.stat().st_mtime)
+        elif (ROOT / "public" / "data" / "latest.json").is_file():
+            data_path = ROOT / "public" / "data" / "latest.json"
+        else:
+            print("[FAIL] No --data given and no data/fetched/**/*.json found", file=sys.stderr)
+            return EXIT_VALIDATE_FAIL
+
     code, out = render_site(
-        data_path=Path(args.data),
+        data_path=data_path,
         report_path=Path(args.report) if args.report else None,
         public_dir=Path(args.public),
         set_latest=not args.no_latest,
