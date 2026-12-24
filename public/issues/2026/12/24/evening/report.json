@@ -7,10 +7,10 @@
     "edition": "evening",
     "slot": "17:30",
     "data_ref": "data/fetched/2026/12/2026-12-24-evening.json",
-    "data_hash": "sha256:39aa50a50a4cfa8e59317ded76ccc55acd2d5a4e500818841592874c15299658",
+    "data_hash": "sha256:9eaf24b2f8e30d6188e6b3a8b24d3fc8bf73dcc382cfb9a1cae9e2d77b8c21ca",
     "title": "自动化设备领涨，上证指数+0.14%",
     "dek": "上证指数3583.72点（+0.14%），两市成交1.20万亿，涨2717跌2271。",
-    "published_at": "2026-12-24T18:33:57+08:00",
+    "published_at": "2026-12-24T18:41:22+08:00",
     "sections_present": [
       "overview",
       "watchlist",
@@ -235,7 +235,7 @@
       "source_refs": [
         "news.policy"
       ],
-      "total": 17,
+      "total": 16,
       "items": [
         {
           "id": "n_b99df0e5e7",
@@ -412,19 +412,6 @@
           "url": "https://api3.cls.cn/share/article/2571827?os=web&sv=8.4.6&app=CailianpressWeb",
           "badge": null,
           "tier": "lead"
-        },
-        {
-          "id": "n_97551d5b7d",
-          "title": "2026年版医保药品目录总数达到3331种",
-          "source": "财联社",
-          "time": "15:43",
-          "note": null,
-          "tags": [
-            "创新药"
-          ],
-          "url": "https://api3.cls.cn/share/article/2571786?os=web&sv=8.4.6&app=CailianpressWeb",
-          "badge": "★关注",
-          "tier": "lead"
         }
       ]
     },
@@ -483,8 +470,19 @@
       "source_refs": [
         "news.company"
       ],
-      "total": 1498,
+      "total": 1509,
       "items": [
+        {
+          "id": "n_2effc4fb06",
+          "title": "华斯股份：聚焦全渠道运营策略 盈利迎来改善迹象",
+          "source": "中国证券报",
+          "time": "12-24",
+          "note": null,
+          "tags": [],
+          "url": "https://www.cs.com.cn/ssgs/01/2026/12/24/detail_2026122410061805.html",
+          "badge": null,
+          "tier": "normal"
+        },
         {
           "id": "n_fc99a2de44",
           "title": "北京：前三季度机器人产业产值同比增加超4成",
@@ -675,17 +673,6 @@
           "tier": "normal"
         },
         {
-          "id": "n_d781f2f909",
-          "title": "高盛斥资约4.49亿美元收购韩国导航服务商Tmap Mobility 81.5%股权 押注AI智能出行市场",
-          "source": "财联社",
-          "time": "15:46",
-          "note": null,
-          "tags": [],
-          "url": "https://api3.cls.cn/share/article/2571790?os=web&sv=8.4.6&app=CailianpressWeb",
-          "badge": null,
-          "tier": "normal"
-        },
-        {
           "id": "n_5c8e42fd12",
           "title": "发行人及中介机构回复意见(甘肃金川瑞翔新材料股份有限公司)",
           "source": "东方财富",
@@ -772,6 +759,28 @@
           "note": null,
           "tags": [],
           "url": "https://data.eastmoney.com/notices/detail/920971/AN202612241833093159.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_829d6f1f99",
+          "title": "创远信科:第八届董事会第十四次会议决议公告",
+          "source": "东方财富",
+          "time": "12-24",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/920961/AN202612241833098111.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_94dd7462c8",
+          "title": "创远信科:董事会秘书变动公告",
+          "source": "东方财富",
+          "time": "12-24",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/920961/AN202612241833098112.html",
           "badge": null,
           "tier": "normal"
         },
@@ -921,6 +930,39 @@
           "note": null,
           "tags": [],
           "url": "https://data.eastmoney.com/notices/detail/920942/AN202612241833090758.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_4ba9b1c223",
+          "title": "惠同新材:第七届董事会第三次会议决议公告",
+          "source": "东方财富",
+          "time": "12-24",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/920751/AN202612241833098179.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_fd17009843",
+          "title": "惠同新材:关于预计2027年日常性关联交易公告",
+          "source": "东方财富",
+          "time": "12-24",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/920751/AN202612241833098181.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_6275e3b6dd",
+          "title": "惠同新材:中国国际金融股份有限公司关于湖南惠同新材料股份有限公司预计2027年日常性关联交易的核查意见",
+          "source": "东方财富",
+          "time": "12-24",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/920751/AN202612241833098180.html",
           "badge": null,
           "tier": "normal"
         },
@@ -1088,6 +1130,17 @@
           "note": null,
           "tags": [],
           "url": "https://data.eastmoney.com/notices/detail/920469/AN202612241833093106.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_82bb2d502b",
+          "title": "华维设计:关于使用部分闲置募集资金进行现金管理的进展公告",
+          "source": "东方财富",
+          "time": "12-24",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/920427/AN202612241833098028.html",
           "badge": null,
           "tier": "normal"
         },
@@ -10797,6 +10850,61 @@
           "tier": "normal"
         },
         {
+          "id": "n_59cc609dc3",
+          "title": "毓恬冠佳:关于调整公司组织架构的公告",
+          "source": "东方财富",
+          "time": "12-24",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/301173/AN202612241833098227.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_c4038e00e9",
+          "title": "毓恬冠佳:关于新增募集资金专户并授权签订募集资金监管协议的公告",
+          "source": "东方财富",
+          "time": "12-24",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/301173/AN202612241833098226.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_eedc0d00ac",
+          "title": "毓恬冠佳:关于对外投资暨拟设立韩国全资子公司的公告",
+          "source": "东方财富",
+          "time": "12-24",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/301173/AN202612241833098224.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_3351fdea16",
+          "title": "毓恬冠佳:第二届董事会第二十二次会议决议公告",
+          "source": "东方财富",
+          "time": "12-24",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/301173/AN202612241833098225.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_1ff8d9d379",
+          "title": "毓恬冠佳:关于变更总经理及调整董事会审计委员会委员的公告",
+          "source": "东方财富",
+          "time": "12-24",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/301173/AN202612241833098228.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
           "id": "n_da56e4a863",
           "title": "通灵股份:关于以结构性存款等资产进行质押向银行申请开具银行承兑汇票的公告",
           "source": "东方财富",
@@ -17239,7 +17347,7 @@
       "source_refs": [
         "news.flash"
       ],
-      "total": 34,
+      "total": 32,
       "items": [
         {
           "id": "n_75496e40d8",
@@ -17596,28 +17704,6 @@
           "url": "https://api3.cls.cn/share/article/2571792?os=web&sv=8.4.6&app=CailianpressWeb",
           "badge": null,
           "tier": "normal"
-        },
-        {
-          "id": "n_910520e4c8",
-          "title": "今年1—11月 协议期内谈判药报销达2.5亿人次",
-          "source": "财联社",
-          "time": "15:44",
-          "note": null,
-          "tags": [],
-          "url": "https://api3.cls.cn/share/article/2571788?os=web&sv=8.4.6&app=CailianpressWeb",
-          "badge": null,
-          "tier": "normal"
-        },
-        {
-          "id": "n_a855f30df9",
-          "title": "警惕！所谓“经济寒冬论”是流感病毒",
-          "source": "财联社",
-          "time": "15:39",
-          "note": null,
-          "tags": [],
-          "url": "https://api3.cls.cn/share/article/2571780?os=web&sv=8.4.6&app=CailianpressWeb",
-          "badge": null,
-          "tier": "normal"
         }
       ]
     },
@@ -17685,13 +17771,13 @@
         },
         {
           "name": "USDJPY",
-          "display_value": "161.96",
+          "display_value": "161.93",
           "display_chg": null,
           "tone": "flat"
         },
         {
           "name": "USDKRW",
-          "display_value": "1335.25",
+          "display_value": "1334.50",
           "display_chg": null,
           "tone": "flat"
         }
