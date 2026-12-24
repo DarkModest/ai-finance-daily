@@ -84,6 +84,8 @@
     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
     if (panel) panel.hidden = !open;
     if (sign) sign.textContent = open ? '−' : '+';
+    var masterLbl = btn.querySelector('.wire-master-label');
+    if (masterLbl) masterLbl.textContent = open ? '收起全量快讯' : '展开全量快讯';
     var group = btn.closest ? btn.closest('.wire-block, .acc-group') : null;
     if (group) group.classList.toggle('is-open', !!open);
   }
@@ -94,6 +96,12 @@
       setAccordion(btn, btn.getAttribute('aria-expanded') !== 'true');
     });
   });
+  var wireMasterBtn = document.getElementById('wireMasterBtn');
+  if (wireMasterBtn) {
+    wireMasterBtn.addEventListener('click', function () {
+      setAccordion(wireMasterBtn, wireMasterBtn.getAttribute('aria-expanded') !== 'true');
+    });
+  }
   var expandAll = document.getElementById('expandAll');
   var collapseAll = document.getElementById('collapseAll');
   if (expandAll) {
@@ -130,6 +138,11 @@
       if (!btn) {
         var panel = tgt.closest ? tgt.closest('.acc-panel') : null;
         if (panel) btn = document.querySelector('.acc-btn[aria-controls="' + panel.id + '"]');
+      }
+      var masterPanel = tgt.closest ? tgt.closest('.wire-master-panel') : null;
+      if (masterPanel) {
+        var masterBtn = document.getElementById('wireMasterBtn');
+        if (masterBtn) setAccordion(masterBtn, true);
       }
       if (btn) setAccordion(btn, true);
       setTimeout(function () { scrollToEl(btn || tgt, false); }, 30);

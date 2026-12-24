@@ -74,11 +74,12 @@
   <!-- ============ 粘性目录 ============ -->
   <nav class="toc" aria-label="页面目录">
     <a href="#overview"><span class="toc-num">01</span><span class="toc-full">盘面总览</span><span class="toc-short">总览</span></a>
-    <a href="#watch"><span class="toc-num">02</span><span class="toc-full">我的关注</span><span class="toc-short">关注</span></a>
-    <a href="#mainlines"><span class="toc-num">03</span><span class="toc-full">动态主线</span><span class="toc-short">主线</span></a>
-    <a href="#wire"><span class="toc-num">04</span><span class="toc-full">全量快讯</span><span class="toc-short">快讯</span></a>
-    <a href="#global"><span class="toc-num">05</span><span class="toc-full">美日韩</span><span class="toc-short">海外</span></a>
-    <a href="#archive"><span class="toc-num">06</span><span class="toc-full">365 归档</span><span class="toc-short">归档</span></a>
+    <a href="#news-rank"><span class="toc-num">02</span><span class="toc-full">今日要闻</span><span class="toc-short">要闻</span></a>
+    <a href="#watch"><span class="toc-num">03</span><span class="toc-full">我的关注</span><span class="toc-short">关注</span></a>
+    <a href="#mainlines"><span class="toc-num">04</span><span class="toc-full">动态主线</span><span class="toc-short">主线</span></a>
+    <a href="#wire"><span class="toc-num">05</span><span class="toc-full">全量快讯</span><span class="toc-short">快讯</span></a>
+    <a href="#global"><span class="toc-num">06</span><span class="toc-full">美日韩</span><span class="toc-short">海外</span></a>
+    <a href="#archive"><span class="toc-num">07</span><span class="toc-full">365 归档</span><span class="toc-short">归档</span></a>
   </nav>
 
   <main id="main">
@@ -251,9 +252,46 @@
 
     </section>
 
-    <!-- ============ 02 我的关注 ============ -->
+    <!-- ============ 02 今日要闻 ============ -->
+    {% set nr = data.get('news_rank') if data.get('news_rank') is mapping else {} %}
+    {% set nr_items = nr.get('items') or [] %}
+    {% set nr_sorted = nr_items|sort(attribute='rank') if nr_items else [] %}
+    {% set nr_fallback = nr and (nr.get('mode') != 'llm' or nr.get('llm_available') == false) %}
+    {% set rank_ids = data.get('news_rank_ids') or [] %}
+    <section class="section news-rank" id="news-rank" aria-labelledby="nr-title">
+      <div class="sec-head">
+        <div class="sec-head-main"><span class="sec-no" aria-hidden="true">02</span><div class="sec-title-box"><h2 id="nr-title">今日要闻</h2></div></div>
+        <p class="sec-note">{% if nr_sorted %}{{ nr_sorted|length }} 条{% if nr_fallback %} · {% endif %}{% endif %}{% if nr_fallback %}<span class="nr-mode-tag">算法初筛</span>{% endif %}</p>
+      </div>
+      {% if nr_sorted %}
+      <div class="news-rank-grid">
+        {% for item in nr_sorted %}
+        {% set cat_cls = {'基本面': 'fund', '盘面': 'mkt', '海外': 'os'}.get(item.category, 'other') %}
+        <article class="nr-card" data-rank="{{ item.rank if item.rank is not none else loop.index }}">
+          <div class="nr-meta">
+            <span class="nr-rank">{{ '%02d'|format(item.rank if item.rank is number else loop.index) }}</span>
+            {% if item.category %}<span class="nr-badge nr-cat-{{ cat_cls }}">{{ item.category }}</span>{% endif %}
+            {% if item.sources %}<span class="nr-src meta">{{ item.sources|join('、') }}</span>{% endif %}
+          </div>
+          {% if item.headline %}<h3 class="nr-headline">{{ item.headline }}</h3>{% endif %}
+          {% if item.summary %}<p class="nr-summary">{{ item.summary }}</p>{% endif %}
+          {% if item.reason %}<p class="nr-reason">{{ item.reason }}</p>{% endif %}
+        </article>
+        {% endfor %}
+      </div>
+      {% elif data.get('news_rank') is mapping %}
+      <div class="nr-empty" role="status">
+        <p class="nr-empty-title">今日无重大基本面要闻</p>
+        <p class="nr-empty-sub">完整资讯请展开下方全量快讯查看</p>
+      </div>
+      {% else %}
+      <p class="muted-note">本期要闻排序数据暂未生成，完整资讯见下方全量快讯。</p>
+      {% endif %}
+    </section>
+
+    <!-- ============ 03 我的关注 ============ -->
     <section class="watch" id="watch" aria-labelledby="watch-title">
-      <div class="watch-head sec-head"><div class="sec-head-main"><span class="sec-no" aria-hidden="true">02</span><div class="sec-title-box"><h2 id="watch-title">我的关注</h2></div></div>
+      <div class="watch-head sec-head"><div class="sec-head-main"><span class="sec-no" aria-hidden="true">03</span><div class="sec-title-box"><h2 id="watch-title">我的关注</h2></div></div>
         <p class="watch-note meta">配置行业：{{ watchlist_sectors|join('、') }}</p>
       </div>
       <div class="watch-grid">
@@ -285,17 +323,18 @@
       </div>
     </section>
 
-    <!-- ============ 03 动态主线行业 ============ -->
+    <!-- ============ 04 动态主线行业 ============ -->
     <section class="section" id="mainlines" aria-labelledby="ml-title">
       <div class="sec-head">
-        <div class="sec-head-main"><span class="sec-no" aria-hidden="true">03</span><div class="sec-title-box"><h2 id="ml-title">动态主线行业</h2></div></div>
+        <div class="sec-head-main"><span class="sec-no" aria-hidden="true">04</span><div class="sec-title-box"><h2 id="ml-title">动态主线行业</h2></div></div>
         <p class="sec-note">{{ data.mainlines|length }} 条主线</p>
       </div>
       {% if data.mainlines %}
       {% set max_abs = (data.mainlines | map(attribute='chg_pct') | select('number') | map('abs') | list | max) if (data.mainlines | map(attribute='chg_pct') | select('number') | list) else 1 %}
       <div class="ml-grid">
         {% for ml in data.mainlines %}
-        <article class="ml">
+        {% set ml_news_ids = (ml.news_ids or [])|reject('in', rank_ids)|list %}
+        <article class="ml" data-news-ids="{{ ml_news_ids|join(' ') }}">
           <div class="ml-top"><span class="ml-rank">{{ '%02d'|format(ml.rank) }}</span><h3>{{ ml.name }}{% if ml.is_watch %}<span class="mark">★关注</span>{% endif %}</h3></div>
           <div class="ml-chg {{ chgcls(ml.chg_pct) }}">{{ pct(ml.chg_pct) }}</div>
           <span class="ml-bar" aria-hidden="true"><span style="width:{{ '%.0f'|format((ml.chg_pct|abs) / (max_abs or 1) * 100) if ml.chg_pct is not none else '0' }}%"></span></span>
@@ -311,13 +350,18 @@
       <div class="edit-note"><strong>编辑观察</strong>{{ edit_note }} <span class="edit-links">关联：<a class="anchor-link meta" data-goto="accbtn-policy" href="#wire">政策快讯 ↗</a><a class="anchor-link meta" data-goto="accbtn-macro" href="#wire">宏观数据 ↗</a><a class="anchor-link meta" data-goto="accbtn-company" href="#wire">公司公告 ↗</a><a class="anchor-link meta" data-goto="accbtn-flash" href="#wire">盘中快讯 ↗</a></span></div>
     </section>
 
-    <!-- ============ 04 全量快讯 ============ -->
+    <!-- ============ 05 全量快讯 ============ -->
     <section class="section" id="wire" aria-labelledby="wire-title">
       <div class="sec-head">
-        <div class="sec-head-main"><span class="sec-no" aria-hidden="true">04</span><div class="sec-title-box"><h2 id="wire-title">全量快讯清单</h2></div></div>
+        <div class="sec-head-main"><span class="sec-no" aria-hidden="true">05</span><div class="sec-title-box"><h2 id="wire-title">全量快讯清单</h2></div></div>
         <p class="sec-note">政策 / 宏观 / 公告 / 快讯 · 共 {{ data.news.counts.total }} 条</p>
       </div>
 
+      <div class="acc-group wire-master">
+      <button type="button" class="wire-master-btn" id="wireMasterBtn" aria-expanded="false" aria-controls="wirePanel">
+        <span class="wire-master-label">展开全量快讯</span><span class="acc-count">共 {{ data.news.counts.total }} 条</span><span class="acc-sign" aria-hidden="true">+</span>
+      </button>
+      <div class="wire-master-panel" id="wirePanel" role="region" aria-labelledby="wireMasterBtn" hidden>
       <div class="wire-bar" id="wireFilters">
         <div class="wire-search-row">
           <label class="sr-only" for="wireSearch">搜索快讯</label>
@@ -383,12 +427,14 @@
         </div>
         {% endfor %}
       </div>
+      </div>
+      </div>
     </section>
 
-    <!-- ============ 05 美日韩（辅） ============ -->
+    <!-- ============ 06 美日韩（辅） ============ -->
     <section class="section" id="global" aria-labelledby="gl-title">
       <div class="sec-head">
-        <div class="sec-head-main"><span class="sec-no" aria-hidden="true">05</span><div class="sec-title-box"><h2 id="gl-title">美日韩</h2></div></div>
+        <div class="sec-head-main"><span class="sec-no" aria-hidden="true">06</span><div class="sec-title-box"><h2 id="gl-title">美日韩</h2></div></div>
         <p class="sec-note">隔夜外盘、汇率与海外龙头</p>
       </div>
 
@@ -486,10 +532,10 @@
       </div>
     </section>
 
-    <!-- ============ 06 365 天归档 ============ -->
+    <!-- ============ 07 365 天归档 ============ -->
     <section class="section" id="archive" aria-labelledby="arc-title">
       <div class="sec-head">
-        <div class="sec-head-main"><span class="sec-no" aria-hidden="true">06</span><div class="sec-title-box"><h2 id="arc-title">365 天归档</h2></div></div>
+        <div class="sec-head-main"><span class="sec-no" aria-hidden="true">07</span><div class="sec-title-box"><h2 id="arc-title">365 天归档</h2></div></div>
         <p class="sec-note"><span id="arcCount">共 {{ archive_index.count }} 期</span> · <a class="archive-link meta" href="{{ base_prefix }}archive/index.html">独立归档页 ↗</a></p>
       </div>
 
