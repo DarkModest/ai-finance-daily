@@ -369,7 +369,6 @@
                   <h4 class="wire-h">{{ dtitle }}{% if item.badge or isw %}<span class="mark">★关注</span>{% endif %}</h4>
                   <p class="wire-src">
                     <span class="w-src-name">{{ item.source }}</span>
-                    <span class="w-time">{{ item.time }}</span>
                     {% if item.url %}<a class="wire-url meta" href="{{ item.url }}" rel="noopener noreferrer" target="_blank">原文 ↗</a>{% endif %}
                   </p>
                 </div>
@@ -546,7 +545,7 @@
 <footer class="footer">
   <div class="wrap">
     <p class="disc disclaimer"><strong>免责声明</strong>{{ report.meta.disclaimer }}</p>
-    <p class="foot-meta meta">来源与时间见各条标注；时间均为北京时间，全页红涨绿跌；缺失值以 “—” 表示，不补 0。</p>
+    <p class="foot-meta meta">来源见各条标注；全页红涨绿跌；缺失值以 “—” 表示，不补 0。</p>
   </div>
 </footer>
 

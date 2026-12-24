@@ -229,9 +229,10 @@ def _parse_iso_dt(value: str) -> datetime | None:
     if not value:
         return None
     try:
-        return datetime.fromisoformat(value)
+        dt = datetime.fromisoformat(value)
     except ValueError:
         return None
+    return dt.replace(tzinfo=TZ_SHANGHAI) if dt.tzinfo is None else dt
 
 
 def run_fetch(
@@ -444,16 +445,23 @@ def run_fetch(
         wl_cfg = cfg.get("watchlist") or {}
         for item in cleaned_news:
             forced_cat = item.get("_force_cat")
-            # Strict issue-window filter: drop historical items (e.g. 11-25~12-23) that
-            # leak in from list endpoints. Day-level rows without a clock time are kept
-            # only when their date is the issue date, and are shown as MM-DD (no fake 00:00).
+            # Strict issue-window filter: timed rows must fall inside
+            # [window.from, window.to]. Day-level rows without a real clock time
+            # (announcements / list pages stamped T00:00) are kept when their
+            # calendar date overlaps the window's dates (morning spans prev_td
+            # 15:00 -> issue_date 08:15, single spans prev_td 15:00 -> 18:00),
+            # instead of a bare "issue date" check. Original time field is kept.
             pa = str(item.get("published_at") or "")
             day_level = len(pa) == 10 or "T00:00" in pa
             if day_level:
-                if pa[:10] != date_str:
+                try:
+                    row_day = date.fromisoformat(pa[:10])
+                except ValueError:
                     dropped_out_of_window += 1
                     continue
-                item["time"] = pa[5:10]
+                if win_from_dt is None or win_to_dt is None or not (win_from_dt.date() <= row_day <= win_to_dt.date()):
+                    dropped_out_of_window += 1
+                    continue
             else:
                 dt = _parse_iso_dt(pa)
                 if dt is None or win_from_dt is None or win_to_dt is None or not (win_from_dt <= dt <= win_to_dt):

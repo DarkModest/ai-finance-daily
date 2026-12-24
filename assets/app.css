@@ -430,7 +430,6 @@ main{display:block}
 .wire-h{font-family:var(--serif);font-weight:700;font-size:15.5px;line-height:1.55;letter-spacing:.01em;color:var(--ink)}
 .wire-note{margin-top:3px;font-size:13.5px;line-height:1.7;color:var(--ink-soft)}
 .wire-src{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;font:500 11px/1.5 var(--sans);color:var(--muted);letter-spacing:.01em}
-.wire-src .w-time{padding-left:8px;border-left:1px solid var(--rule)}
 .wire-url{margin-left:auto;color:var(--accent);font:600 11.5px/1.4 var(--sans);padding:0 8px;border:1px solid var(--rule);border-radius:2px;white-space:nowrap}
 .wire-url:hover{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .wire-empty{padding:10px 0}
@@ -950,7 +949,6 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
 .wire-note{font-size:13.5px;line-height:1.65;color:var(--ink-soft);margin-top:5px;overflow-wrap:anywhere;}
 .wire-src{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:6px;font-size:12px;color:var(--muted);}
 .w-src-name{font-size:12px;color:var(--ink-soft);font-weight:600;}
-.w-time{font-size:12px;color:var(--muted);}
 .wire-url.meta{min-height:44px;min-width:44px;padding:0 10px;margin:2px 0;display:inline-flex;align-items:center;font-size:12px;color:var(--accent);border:1px solid var(--rule);background:var(--paper-2);border-radius:2px;text-decoration:none;}
 .wire-empty{font-size:14px;padding:14px 0;}
 
@@ -1310,7 +1308,6 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
 .wire-h{flex:1 1 220px;min-width:0;font-size:18px;font-weight:700;line-height:1.42;}
 .wire-line .wire-src{margin:0 0 0 auto;flex:0 0 auto;display:inline-flex;flex-wrap:nowrap;align-items:center;gap:8px;white-space:nowrap;}
 .wire-line .wire-src .w-src-name{white-space:nowrap;}
-.wire-line .wire-src .w-time{white-space:nowrap;}
 .wire-url.meta{min-height:44px;min-width:44px;margin:0;padding:0 9px;font-size:12px;}
 .wire-note{margin-top:4px;font-size:14px;line-height:1.5;}
 
