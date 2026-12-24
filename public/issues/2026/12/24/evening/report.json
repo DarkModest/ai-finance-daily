@@ -7,10 +7,10 @@
     "edition": "evening",
     "slot": "17:30",
     "data_ref": "data/fetched/2026/12/2026-12-24-evening.json",
-    "data_hash": "sha256:ef7ba768eeb3c7c1c541a7811cc721516b7894ec36408612b9c0ba4e5efc53f8",
+    "data_hash": "sha256:ae501c0022bcd08ceb560922602da242158c4cf1049496247b47bc1a844ca277",
     "title": "自动化设备领涨，上证指数+0.14%",
     "dek": "上证指数3583.72点（+0.14%），两市成交1.20万亿，涨2717跌2271。",
-    "published_at": "2026-12-24T21:05:29+08:00",
+    "published_at": "2026-12-24T21:51:24+08:00",
     "sections_present": [
       "overview",
       "watchlist",
@@ -42,7 +42,7 @@
         {
           "label": "两市成交",
           "display": "1.20万亿",
-          "delta_display": "-8.60%",
+          "delta_display": "-8.70%",
           "tone": "down",
           "ref": "overview.turnover_total_yi"
         },
@@ -79,7 +79,7 @@
       "clues": [
         "板块涨幅居前：自动化设备 +3.00%，领涨 绿的谐波。",
         "两市成交 1.20万亿，后续量能变化待观察。",
-        "美债10Y 收益率 5.03%（+2bp），海外利率波动需跟踪。"
+        "美债10Y 收益率 5.03%（+1bp），海外利率波动需跟踪。"
       ]
     },
     {
@@ -142,10 +142,10 @@
           ],
           "note": null,
           "news_ids": [
+            "n_7658234fc6",
             "n_d56fba9396",
             "n_9c001a79be",
-            "n_edcf029405",
-            "n_e9d1b9d889"
+            "n_edcf029405"
           ],
           "tags": [
             "半导体"
@@ -236,7 +236,7 @@
       "source_refs": [
         "news.policy"
       ],
-      "total": 9,
+      "total": 7,
       "items": [
         {
           "id": "n_b99df0e5e7",
@@ -246,28 +246,6 @@
           "note": null,
           "tags": [],
           "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061642.html",
-          "badge": null,
-          "tier": "lead"
-        },
-        {
-          "id": "n_64a17f09b3",
-          "title": "最高法、国家金融监管总局发布金融纠纷多元化解典型案例",
-          "source": "中国证券报",
-          "time": "00:00",
-          "note": null,
-          "tags": [],
-          "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061807.html",
-          "badge": null,
-          "tier": "lead"
-        },
-        {
-          "id": "n_60698f2fc3",
-          "title": "国务院食安办要求加强元旦、春节期间食品安全监管",
-          "source": "中国证券报",
-          "time": "00:00",
-          "note": null,
-          "tags": [],
-          "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061802.html",
           "badge": null,
           "tier": "lead"
         },
@@ -358,7 +336,7 @@
       "source_refs": [
         "news.company"
       ],
-      "total": 1643,
+      "total": 1644,
       "items": [
         {
           "id": "n_2effc4fb06",
@@ -380,6 +358,19 @@
           "tags": [],
           "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061812.html",
           "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_7658234fc6",
+          "title": "艾为电子：向平台型芯片供应商稳步迈进",
+          "source": "中国证券报",
+          "time": "00:00",
+          "note": null,
+          "tags": [
+            "半导体"
+          ],
+          "url": "https://www.cs.com.cn/ssgs/2026/12/24/detail_2026122410061688.html",
+          "badge": "★关注",
           "tier": "normal"
         },
         {
@@ -563,17 +554,6 @@
           "tier": "normal"
         },
         {
-          "id": "n_65a09a291f",
-          "title": "森萱医药:2026年第三次临时股东会决议公告",
-          "source": "东方财富",
-          "time": "00:00",
-          "note": null,
-          "tags": [],
-          "url": "https://data.eastmoney.com/notices/detail/920946/AN202612241833098254.html",
-          "badge": null,
-          "tier": "normal"
-        },
-        {
           "id": "n_6a6fcfa4cc",
           "title": "森萱医药:江苏世纪同仁律师事务所关于江苏森萱医药股份有限公司2026年第三次临时股东会的法律意见书",
           "source": "东方财富",
@@ -581,6 +561,17 @@
           "note": null,
           "tags": [],
           "url": "https://data.eastmoney.com/notices/detail/920946/AN202612241833098253.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_65a09a291f",
+          "title": "森萱医药:2026年第三次临时股东会决议公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/920946/AN202612241833098254.html",
           "badge": null,
           "tier": "normal"
         },
@@ -875,17 +866,6 @@
           "tier": "normal"
         },
         {
-          "id": "n_4c29947694",
-          "title": "天力复合:第三届董事会第七次会议决议公告",
-          "source": "东方财富",
-          "time": "00:00",
-          "note": null,
-          "tags": [],
-          "url": "https://data.eastmoney.com/notices/detail/920576/AN202612241833093720.html",
-          "badge": null,
-          "tier": "normal"
-        },
-        {
           "id": "n_49f0dac2d7",
           "title": "天力复合:国泰海通证券股份有限公司关于西安天力金属复合材料股份有限公司2027年度日常关联交易预计的核查意见",
           "source": "东方财富",
@@ -906,6 +886,17 @@
           "note": null,
           "tags": [],
           "url": "https://data.eastmoney.com/notices/detail/920576/AN202612241833093716.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_4c29947694",
+          "title": "天力复合:第三届董事会第七次会议决议公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/920576/AN202612241833093720.html",
           "badge": null,
           "tier": "normal"
         },
@@ -18674,6 +18665,17 @@
           "tier": "normal"
         },
         {
+          "id": "n_cb147a13f5",
+          "title": "四川低空经济潜力大 空域和区域优势突出——访四川省经济发展促进会会长罗友平",
+          "source": "中国证券报",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061885.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
           "id": "n_d0c672dc37",
           "title": "科林电气举办投资者交流活动 聚焦高质量发展战略升级",
           "source": "中国证券报",
@@ -18751,28 +18753,6 @@
           "tier": "normal"
         },
         {
-          "id": "n_3529119376",
-          "title": "年终报道｜2026，中国科技创新惠及世界",
-          "source": "中国证券报",
-          "time": "00:00",
-          "note": null,
-          "tags": [],
-          "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061801.html",
-          "badge": null,
-          "tier": "normal"
-        },
-        {
-          "id": "n_79f1c1b6f0",
-          "title": "中央纪委国家监委公开通报六起违反中央八项规定精神典型问题",
-          "source": "中国证券报",
-          "time": "00:00",
-          "note": null,
-          "tags": [],
-          "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061800.html",
-          "badge": null,
-          "tier": "normal"
-        },
-        {
           "id": "n_9602d96b2f",
           "title": "傅苏颖 春雪食品总经理郑钧：服务全球餐桌 靠调理品与品质穿越周期 白羽肉鸡行业正在经历一场深刻调整，产能富余、价格竞争加剧、消费需求分化，在行业“下半场”的诸多不确定性中，深耕鸡肉调理品赛道20余年的春雪食品，走出了一条不一样的轨迹。",
           "source": "中国证券报",
@@ -18814,6 +18794,19 @@
           "tags": [],
           "url": "https://www.cs.com.cn/ssgs/2026/12/24/detail_2026122410061692.html",
           "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_3f7daf8282",
+          "title": "万宇 公募研判港股具备较大估值修复空间 港股市场今年出现较大波动，投资港股的基金业绩出现较大分化，站在当前的时点，公募机构积极研判港股市场2027年的投资机会，多家机构认为，港股市场部分细分板块估值已下跌至历史极值水平，具备较强的中长期配置",
+          "source": "中国证券报",
+          "time": "00:00",
+          "note": null,
+          "tags": [
+            "创新药"
+          ],
+          "url": "https://www.cs.com.cn/gppd/ggzx/2026/12/24/detail_2026122410061662.html",
+          "badge": "★关注",
           "tier": "normal"
         },
         {
@@ -18869,7 +18862,7 @@
         },
         {
           "name": "费城半导体",
-          "display_value": "9831.27",
+          "display_value": "9831.26",
           "display_chg": "+1.75%",
           "tone": "up"
         }
@@ -18886,9 +18879,9 @@
       "items": [
         {
           "name": "日经225",
-          "display_value": "60615.39",
-          "display_chg": "+0.70%",
-          "tone": "up"
+          "display_value": "44946.64",
+          "display_chg": "-0.90%",
+          "tone": "down"
         },
         {
           "name": "KOSPI",
@@ -18913,9 +18906,9 @@
           "note": null
         },
         {
-          "from": "日经225 +0.70%",
+          "from": "日经225 -0.90%",
           "to": "A股设备链",
-          "direction": "positive",
+          "direction": "negative",
           "note": null
         },
         {

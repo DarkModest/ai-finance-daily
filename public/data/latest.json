@@ -7,9 +7,9 @@
     "edition": "evening",
     "slot": "17:30",
     "is_trading_day": true,
-    "calendar_source": "calendar_fallback",
+    "calendar_source": "akshare",
     "consecutive_closed_days": 0,
-    "generated_at": "2026-12-24T21:05:29+08:00",
+    "generated_at": "2026-12-24T21:51:24+08:00",
     "timezone": "Asia/Shanghai",
     "window": {
       "from": "2026-12-24T08:15:00+08:00",
@@ -23,78 +23,78 @@
       "a_share.indices": {
         "source": "easyquotation.sina",
         "status": "fallback",
-        "fetched_at": "2026-12-24T21:02:43+08:00",
+        "fetched_at": "2026-12-24T21:50:38+08:00",
         "attempts": 1,
-        "latency_ms": 563
+        "latency_ms": 93
       },
       "a_share.sectors": {
         "source": "adapters.fetch_sectors_full",
         "status": "ok",
-        "fetched_at": "2026-12-24T21:03:20+08:00",
+        "fetched_at": "2026-12-24T21:50:51+08:00",
         "attempts": 1,
-        "latency_ms": 36660
+        "latency_ms": 13125
       },
       "a_share.breadth": {
         "source": "akshare.stock_market_activity_legu",
         "status": "ok",
-        "fetched_at": "2026-12-24T21:03:21+08:00",
+        "fetched_at": "2026-12-24T21:50:51+08:00",
         "attempts": 1,
-        "latency_ms": 923
+        "latency_ms": 344
       },
       "a_share.sentiment": {
         "source": "akshare.stock_zt_pool_em",
         "status": "ok",
-        "fetched_at": "2026-12-24T21:03:24+08:00",
+        "fetched_at": "2026-12-24T21:50:51+08:00",
         "attempts": 1,
-        "latency_ms": 2662
+        "latency_ms": 233
       },
       "a_share.capital": {
         "source": "akshare.stock_fund_flow_market_em",
         "status": "ok",
-        "fetched_at": "2026-12-24T21:03:25+08:00",
+        "fetched_at": "2026-12-24T21:50:52+08:00",
         "attempts": 1,
-        "latency_ms": 1714
+        "latency_ms": 109
       },
       "news.flash": {
         "source": "news_cn.collect_news",
         "status": "ok",
-        "fetched_at": "2026-12-24T21:03:56+08:00",
+        "fetched_at": "2026-12-24T21:50:56+08:00",
         "attempts": 1,
-        "latency_ms": 30549
+        "latency_ms": 4406
       },
       "news.company": {
         "source": "cninfo+em_notice",
         "status": "ok",
-        "fetched_at": "2026-12-24T21:04:50+08:00",
+        "fetched_at": "2026-12-24T21:50:59+08:00",
         "attempts": 1,
         "latency_ms": 0
       },
       "news.finance_gate": {
         "source": "is_finance_relevant",
         "status": "ok",
-        "fetched_at": "2026-12-24T21:04:51+08:00",
+        "fetched_at": "2026-12-24T21:50:59+08:00",
         "attempts": 1,
         "latency_ms": 0,
-        "dropped_nonfinance": 0
+        "dropped_nonfinance": 4
       },
       "us": {
         "source": "multi_source",
         "status": "ok",
-        "fetched_at": "2026-12-24T21:04:53+08:00",
+        "fetched_at": "2026-12-24T21:51:17+08:00",
         "attempts": 1,
-        "latency_ms": 2425
+        "latency_ms": 17625
       },
       "jpkr": {
         "source": "multi_source",
         "status": "ok",
-        "fetched_at": "2026-12-24T21:04:53+08:00",
+        "fetched_at": "2026-12-24T21:51:17+08:00",
         "attempts": 1,
-        "latency_ms": 2425
+        "latency_ms": 17625
       },
       "a_share.turnover_prev": {
-        "source": "eastmoney_kline",
+        "source": "sse_szse",
         "status": "ok",
-        "fetched_at": "2026-12-24T21:04:56+08:00",
+        "fetched_at": "2026-12-24T21:51:18+08:00",
         "attempts": 1,
         "latency_ms": 0
       }
@@ -104,7 +104,7 @@
       "2024-08-19 起北向资金不再披露单日净买入额，缺省标 null/unavailable，不补 0。",
       "本期为补跑/非标准窗口抓取，数据截止时间以 generated_at 为准。"
     ],
-    "content_hash": "sha256:ef7ba768eeb3c7c1c541a7811cc721516b7894ec36408612b9c0ba4e5efc53f8"
+    "content_hash": "sha256:ae501c0022bcd08ceb560922602da242158c4cf1049496247b47bc1a844ca277"
   },
   "overview": {
     "lead_index": {
@@ -114,7 +114,7 @@
       "chg_pct": 0.14
     },
     "turnover_total_yi": 11982.7,
-    "turnover_chg_pct": -8.6,
+    "turnover_chg_pct": -8.7,
     "breadth": {
       "up": 2717,
       "down": 2271,
@@ -148,7 +148,7 @@
         "low": 3568.09,
         "amount_yi": 5403.7,
         "session_date": "2026-12-24",
-        "asof": "2026-12-24T21:02:43+08:00"
+        "asof": "2026-12-24T21:50:38+08:00"
       },
       {
         "code": "399001",
@@ -162,7 +162,7 @@
         "low": 10439.16,
         "amount_yi": 6579.0,
         "session_date": "2026-12-24",
-        "asof": "2026-12-24T21:02:43+08:00"
+        "asof": "2026-12-24T21:50:38+08:00"
       },
       {
         "code": "399006",
@@ -176,7 +176,7 @@
         "low": 2224.06,
         "amount_yi": 2975.6,
         "session_date": "2026-12-24",
-        "asof": "2026-12-24T21:02:43+08:00"
+        "asof": "2026-12-24T21:50:38+08:00"
       },
       {
         "code": "000688",
@@ -190,7 +190,7 @@
         "low": 1233.85,
         "amount_yi": 730.7,
         "session_date": "2026-12-24",
-        "asof": "2026-12-24T21:02:43+08:00"
+        "asof": "2026-12-24T21:50:38+08:00"
       },
       {
         "code": "899050",
@@ -204,7 +204,7 @@
         "low": 782.54,
         "amount_yi": 77.0,
         "session_date": "2026-12-24",
-        "asof": "2026-12-24T21:02:43+08:00"
+        "asof": "2026-12-24T21:50:38+08:00"
       }
     ],
     "sectors": [
@@ -1201,11 +1201,11 @@
     ],
     "turnover": {
       "total_yi": 11982.7,
-      "prev_yi": 13110.2,
-      "chg_pct": -8.6,
+      "prev_yi": 13123.5,
+      "chg_pct": -8.7,
       "scope": "sh_sz",
       "prev_date": "2026-12-23",
-      "prev_source": "eastmoney_kline"
+      "prev_source": "sse_szse"
     },
     "breadth": {
       "up": 2717,
@@ -1246,7 +1246,7 @@
       "chg_pct": 1.15,
       "leader_name": "赛微电子",
       "leader_chg_pct": 9.55,
-      "news_count": 18,
+      "news_count": 19,
       "in_mainlines": true
     },
     {
@@ -1271,7 +1271,7 @@
       "chg_pct": 0.54,
       "leader_name": "百普赛斯",
       "leader_chg_pct": 8.16,
-      "news_count": 3,
+      "news_count": 4,
       "in_mainlines": false
     },
     {
@@ -1301,10 +1301,10 @@
         "半导体"
       ],
       "news_ids": [
+        "n_7658234fc6",
         "n_d56fba9396",
         "n_9c001a79be",
-        "n_edcf029405",
-        "n_e9d1b9d889"
+        "n_edcf029405"
       ],
       "evidence": [
         "板块涨跌幅 +1.15%",
@@ -1424,8 +1424,8 @@
         "prev_close": 7318.07,
         "chg": 60.37,
         "chg_pct": 0.82,
-        "session_date": "2026-12-23",
-        "asof": "2026-12-24T21:04:51+08:00"
+        "session_date": "2026-12-24",
+        "asof": "2026-12-24T21:50:59+08:00"
       },
       {
         "code": "IXIC",
@@ -1434,8 +1434,8 @@
         "prev_close": 24745.98,
         "chg": 282.98,
         "chg_pct": 1.14,
-        "session_date": "2026-12-23",
-        "asof": "2026-12-24T21:04:51+08:00"
+        "session_date": "2026-12-24",
+        "asof": "2026-12-24T21:50:59+08:00"
       },
       {
         "code": "DJI",
@@ -1444,39 +1444,39 @@
         "prev_close": 49781.23,
         "chg": 325.23,
         "chg_pct": 0.65,
-        "session_date": "2026-12-23",
-        "asof": "2026-12-24T21:04:51+08:00"
+        "session_date": "2026-12-24",
+        "asof": "2026-12-24T21:50:59+08:00"
       },
       {
         "code": "SOX",
         "name": "费城半导体",
-        "value": 9831.27,
+        "value": 9831.26,
         "prev_close": 9662.64,
         "chg": 168.63,
         "chg_pct": 1.75,
-        "session_date": "2026-12-23",
-        "asof": "2026-12-24T21:04:51+08:00"
+        "session_date": "2026-12-24",
+        "asof": "2026-12-24T21:50:59+08:00"
       }
     ],
     "bond_fx": {
       "us10y_pct": 5.03,
-      "us10y_bp": 2,
-      "dxy": 106.24,
-      "dxy_chg_pct": -0.12,
-      "asof": "2026-12-24T21:04:51+08:00"
+      "us10y_bp": 1,
+      "dxy": 106.16,
+      "dxy_chg_pct": -0.16,
+      "asof": "2026-12-24T21:50:59+08:00"
     }
   },
   "jpkr": {
-    "nikkei225": 60615.39,
-    "nikkei_chg_pct": 0.7,
-    "nikkei_session_date": "2026-12-24",
+    "nikkei225": 44946.64,
+    "nikkei_chg_pct": -0.9,
+    "nikkei_session_date": null,
     "usdjpy": null,
     "usdjpy_chg_pct": null,
     "kospi": 5246.43,
     "kospi_chg_pct": 0.44,
-    "kospi_session_date": "2026-12-24",
+    "kospi_session_date": null,
     "usdkrw": null,
-    "asof": "2026-12-24T21:04:51+08:00"
+    "asof": "2026-12-24T21:50:59+08:00"
   },
   "mapping": [
     {
@@ -1494,13 +1494,13 @@
     },
     {
       "id": "nikkei_to_cn_equip",
-      "from": "日经225 +0.70%",
+      "from": "日经225 -0.90%",
       "from_ref": "jpkr.nikkei_chg_pct",
       "to": "A股设备链",
       "sectors": [
         "半导体设备"
       ],
-      "direction": "positive",
+      "direction": "negative",
       "note": null,
       "auto": true
     },
@@ -2939,17 +2939,6 @@
         "board_type": "concept"
       },
       {
-        "code": "301259",
-        "name": "百度概念",
-        "chg_pct": 0.85,
-        "up_count": null,
-        "down_count": null,
-        "turnover_yi": null,
-        "leader_name": "宇信科技",
-        "leader_chg_pct": 15.52,
-        "board_type": "concept"
-      },
-      {
         "code": "301505",
         "name": "医疗器械概念",
         "chg_pct": 0.85,
@@ -2958,6 +2947,17 @@
         "turnover_yi": null,
         "leader_name": "恒勃股份",
         "leader_chg_pct": 13.86,
+        "board_type": "concept"
+      },
+      {
+        "code": "301259",
+        "name": "百度概念",
+        "chg_pct": 0.85,
+        "up_count": null,
+        "down_count": null,
+        "turnover_yi": null,
+        "leader_name": "宇信科技",
+        "leader_chg_pct": 15.52,
         "board_type": "concept"
       },
       {
@@ -3742,17 +3742,6 @@
         "board_type": "concept"
       },
       {
-        "code": "300061",
-        "name": "京津冀一体化",
-        "chg_pct": 0.42,
-        "up_count": null,
-        "down_count": null,
-        "turnover_yi": null,
-        "leader_name": "恒工精密",
-        "leader_chg_pct": 20.0,
-        "board_type": "concept"
-      },
-      {
         "code": "301227",
         "name": "在线教育",
         "chg_pct": 0.42,
@@ -3761,6 +3750,17 @@
         "turnover_yi": null,
         "leader_name": "思特奇",
         "leader_chg_pct": 11.86,
+        "board_type": "concept"
+      },
+      {
+        "code": "300061",
+        "name": "京津冀一体化",
+        "chg_pct": 0.42,
+        "up_count": null,
+        "down_count": null,
+        "turnover_yi": null,
+        "leader_name": "恒工精密",
+        "leader_chg_pct": 20.0,
         "board_type": "concept"
       },
       {
@@ -4776,17 +4776,6 @@
         "board_type": "concept"
       },
       {
-        "code": "301402",
-        "name": "上海国企改革",
-        "chg_pct": -0.13,
-        "up_count": null,
-        "down_count": null,
-        "turnover_yi": null,
-        "leader_name": "上海机电",
-        "leader_chg_pct": 4.62,
-        "board_type": "concept"
-      },
-      {
         "code": "300180",
         "name": "时空大数据",
         "chg_pct": -0.13,
@@ -4795,6 +4784,17 @@
         "turnover_yi": null,
         "leader_name": "赛微电子",
         "leader_chg_pct": 9.55,
+        "board_type": "concept"
+      },
+      {
+        "code": "301402",
+        "name": "上海国企改革",
+        "chg_pct": -0.13,
+        "up_count": null,
+        "down_count": null,
+        "turnover_yi": null,
+        "leader_name": "上海机电",
+        "leader_chg_pct": 4.62,
         "board_type": "concept"
       },
       {
@@ -5128,17 +5128,6 @@
         "board_type": "concept"
       },
       {
-        "code": "301032",
-        "name": "净水概念",
-        "chg_pct": -0.39,
-        "up_count": null,
-        "down_count": null,
-        "turnover_yi": null,
-        "leader_name": "狮头股份",
-        "leader_chg_pct": 8.03,
-        "board_type": "concept"
-      },
-      {
         "code": "301171",
         "name": "深圳国企改革",
         "chg_pct": -0.39,
@@ -5147,6 +5136,17 @@
         "turnover_yi": null,
         "leader_name": "深赛格",
         "leader_chg_pct": 3.23,
+        "board_type": "concept"
+      },
+      {
+        "code": "301032",
+        "name": "净水概念",
+        "chg_pct": -0.39,
+        "up_count": null,
+        "down_count": null,
+        "turnover_yi": null,
+        "leader_name": "狮头股份",
+        "leader_chg_pct": 8.03,
         "board_type": "concept"
       },
       {
@@ -10587,22 +10587,22 @@
     "commodities": [
       {
         "name": "黄金",
-        "value": 3653.3,
-        "chg_pct": 0.96,
+        "value": 3660.96,
+        "chg_pct": 0.53,
         "unit": "USD/oz"
       },
       {
         "name": "原油",
-        "value": 80.82,
-        "chg_pct": -0.58,
+        "value": 80.52,
+        "chg_pct": -0.81,
         "unit": "USD/bbl"
       }
     ],
     "fx": [
       {
         "pair": "美元/人民币",
-        "value": 6.67,
-        "chg_pct": -0.55
+        "value": 6.6796,
+        "chg_pct": -0.02
       }
     ]
   },
@@ -10616,32 +10616,6 @@
         "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061642.html",
         "raw": "12-24 07:35 海富通基金  深耕文化根基 凝聚发展合力 深耕文化根基 凝聚发展合力 “十五五”规划对加快建设金融强国、扎实推进文化强国建设作出部署，为资本市场和基金行业高质量发展、行业文化建设指明了前进方向。《推动公募基金高质量发展行动方案》就“夯实行业文化根基”作出专门部署，明确提出建立健全行业文化建设工作评估评价体系，加大对正面典型的宣传推广，大力弘扬和践行“五要五不”的中国特色金融文化。",
         "id": "n_b99df0e5e7",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 1
-      },
-      {
-        "title": "最高法、国家金融监管总局发布金融纠纷多元化解典型案例",
-        "source": "中国证券报",
-        "published_at": "2026-12-24T00:00:00+08:00",
-        "time": "00:00",
-        "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061807.html",
-        "raw": "最高法、国家金融监管总局发布金融纠纷多元化解典型案例",
-        "id": "n_64a17f09b3",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 1
-      },
-      {
-        "title": "国务院食安办要求加强元旦、春节期间食品安全监管",
-        "source": "中国证券报",
-        "published_at": "2026-12-24T00:00:00+08:00",
-        "time": "00:00",
-        "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061802.html",
-        "raw": "国务院食安办要求加强元旦、春节期间食品安全监管",
-        "id": "n_60698f2fc3",
         "date_offset": 0,
         "tags": [],
         "note": null,
@@ -10753,6 +10727,21 @@
         "tags": [],
         "note": null,
         "importance": 3
+      },
+      {
+        "title": "艾为电子：向平台型芯片供应商稳步迈进",
+        "source": "中国证券报",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "00:00",
+        "url": "https://www.cs.com.cn/ssgs/2026/12/24/detail_2026122410061688.html",
+        "raw": "艾为电子：向平台型芯片供应商稳步迈进",
+        "id": "n_7658234fc6",
+        "date_offset": 0,
+        "tags": [
+          "半导体"
+        ],
+        "note": null,
+        "importance": 2
       },
       {
         "title": "3-3-1上海市锦天城律师事务所关于浙江锐鹰传感技术股份有限公司首次公开发行股票并在科创板上市的法律意见书(申报稿)(浙江锐鹰传感技术股份有限公司)",
@@ -10967,19 +10956,6 @@
         "importance": 3
       },
       {
-        "title": "森萱医药:2026年第三次临时股东会决议公告",
-        "source": "东方财富",
-        "published_at": "2026-12-24T00:00:00+08:00",
-        "time": "00:00",
-        "url": "https://data.eastmoney.com/notices/detail/920946/AN202612241833098254.html",
-        "raw": "{'代码': '920946', '名称': '森萱医药', '公告标题': '森萱医药:2026年第三次临时股东会决议公告', '公告类型': '股东大会决议公告', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920946/AN202612241833098254.html'}",
-        "id": "n_65a09a291f",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
         "title": "森萱医药:江苏世纪同仁律师事务所关于江苏森萱医药股份有限公司2026年第三次临时股东会的法律意见书",
         "source": "东方财富",
         "published_at": "2026-12-24T00:00:00+08:00",
@@ -10987,6 +10963,19 @@
         "url": "https://data.eastmoney.com/notices/detail/920946/AN202612241833098253.html",
         "raw": "{'代码': '920946', '名称': '森萱医药', '公告标题': '森萱医药:江苏世纪同仁律师事务所关于江苏森萱医药股份有限公司2026年第三次临时股东会的法律意见书', '公告类型': '法律意见书', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920946/AN202612241833098253.html'}",
         "id": "n_6a6fcfa4cc",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "森萱医药:2026年第三次临时股东会决议公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "00:00",
+        "url": "https://data.eastmoney.com/notices/detail/920946/AN202612241833098254.html",
+        "raw": "{'代码': '920946', '名称': '森萱医药', '公告标题': '森萱医药:2026年第三次临时股东会决议公告', '公告类型': '股东大会决议公告', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920946/AN202612241833098254.html'}",
+        "id": "n_65a09a291f",
         "date_offset": 0,
         "tags": [],
         "note": null,
@@ -11335,19 +11324,6 @@
         "importance": 3
       },
       {
-        "title": "天力复合:第三届董事会第七次会议决议公告",
-        "source": "东方财富",
-        "published_at": "2026-12-24T00:00:00+08:00",
-        "time": "00:00",
-        "url": "https://data.eastmoney.com/notices/detail/920576/AN202612241833093720.html",
-        "raw": "{'代码': '920576', '名称': '天力复合', '公告标题': '天力复合:第三届董事会第七次会议决议公告', '公告类型': '董事会决议公告', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920576/AN202612241833093720.html'}",
-        "id": "n_4c29947694",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
         "title": "天力复合:国泰海通证券股份有限公司关于西安天力金属复合材料股份有限公司2027年度日常关联交易预计的核查意见",
         "source": "东方财富",
         "published_at": "2026-12-24T00:00:00+08:00",
@@ -11370,6 +11346,19 @@
         "url": "https://data.eastmoney.com/notices/detail/920576/AN202612241833093716.html",
         "raw": "{'代码': '920576', '名称': '天力复合', '公告标题': '天力复合:关于召开2027年第一次临时股东会通知公告(提供网络投票)', '公告类型': '召开股东大会通知', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920576/AN202612241833093716.html'}",
         "id": "n_2485d26117",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "天力复合:第三届董事会第七次会议决议公告",
+        "source": "东方财富",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "00:00",
+        "url": "https://data.eastmoney.com/notices/detail/920576/AN202612241833093720.html",
+        "raw": "{'代码': '920576', '名称': '天力复合', '公告标题': '天力复合:第三届董事会第七次会议决议公告', '公告类型': '董事会决议公告', '公告日期': datetime.date(2026, 12, 24), '网址': 'https://data.eastmoney.com/notices/detail/920576/AN202612241833093720.html'}",
+        "id": "n_4c29947694",
         "date_offset": 0,
         "tags": [],
         "note": null,
@@ -32322,6 +32311,19 @@
         "importance": 3
       },
       {
+        "title": "四川低空经济潜力大 空域和区域优势突出——访四川省经济发展促进会会长罗友平",
+        "source": "中国证券报",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "00:00",
+        "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061885.html",
+        "raw": "四川低空经济潜力大 空域和区域优势突出——访四川省经济发展促进会会长罗友平",
+        "id": "n_cb147a13f5",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
         "title": "科林电气举办投资者交流活动 聚焦高质量发展战略升级",
         "source": "中国证券报",
         "published_at": "2026-12-24T00:00:00+08:00",
@@ -32413,32 +32415,6 @@
         "importance": 3
       },
       {
-        "title": "年终报道｜2026，中国科技创新惠及世界",
-        "source": "中国证券报",
-        "published_at": "2026-12-24T00:00:00+08:00",
-        "time": "00:00",
-        "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061801.html",
-        "raw": "年终报道｜2026，中国科技创新惠及世界",
-        "id": "n_3529119376",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "中央纪委国家监委公开通报六起违反中央八项规定精神典型问题",
-        "source": "中国证券报",
-        "published_at": "2026-12-24T00:00:00+08:00",
-        "time": "00:00",
-        "url": "https://www.cs.com.cn/xwzx/01/2026/12/24/detail_2026122410061800.html",
-        "raw": "中央纪委国家监委公开通报六起违反中央八项规定精神典型问题",
-        "id": "n_79f1c1b6f0",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
         "title": "傅苏颖 春雪食品总经理郑钧：服务全球餐桌 靠调理品与品质穿越周期 白羽肉鸡行业正在经历一场深刻调整，产能富余、价格竞争加剧、消费需求分化，在行业“下半场”的诸多不确定性中，深耕鸡肉调理品赛道20余年的春雪食品，走出了一条不一样的轨迹。",
         "source": "中国证券报",
         "published_at": "2026-12-24T00:00:00+08:00",
@@ -32491,6 +32467,21 @@
         "importance": 3
       },
       {
+        "title": "万宇 公募研判港股具备较大估值修复空间 港股市场今年出现较大波动，投资港股的基金业绩出现较大分化，站在当前的时点，公募机构积极研判港股市场2027年的投资机会，多家机构认为，港股市场部分细分板块估值已下跌至历史极值水平，具备较强的中长期配置",
+        "source": "中国证券报",
+        "published_at": "2026-12-24T00:00:00+08:00",
+        "time": "00:00",
+        "url": "https://www.cs.com.cn/gppd/ggzx/2026/12/24/detail_2026122410061662.html",
+        "raw": "12-24 08:10 万宇 公募研判港股具备较大估值修复空间 公募研判港股具备较大估值修复空间 港股市场今年出现较大波动，投资港股的基金业绩出现较大分化，站在当前的时点，公募机构积极研判港股市场2027年的投资机会，多家机构认为，港股市场部分细分板块估值已下跌至历史极值水平，具备较强的中长期配置价值，2027年港股有望迎来“筑底之年”，保险、创新药、低估值消费等领域均有投资机会。",
+        "id": "n_3f7daf8282",
+        "date_offset": 0,
+        "tags": [
+          "创新药"
+        ],
+        "note": null,
+        "importance": 2
+      },
+      {
         "title": "2027年贵金属纪念币项目发行计划",
         "source": "央行",
         "published_at": "2026-12-24T00:00:00+08:00",
@@ -32518,20 +32509,20 @@
       }
     ],
     "counts": {
-      "policy": 9,
+      "policy": 7,
       "macro": 0,
-      "company": 1643,
+      "company": 1644,
       "flash": 17,
-      "total": 1669
+      "total": 1668
     },
     "status": "ok",
     "window": {
       "from": "2026-12-24T08:15:00+08:00",
       "to": "2026-12-24T17:30:00+08:00"
     },
-    "dropped_duplicates": 2,
-    "dropped_nonfinance": 0,
-    "dropped_out_of_window": 273
+    "dropped_duplicates": 3,
+    "dropped_nonfinance": 4,
+    "dropped_out_of_window": 269
   },
   "archive": {
     "prev_issue": null,
@@ -32540,10 +32531,10 @@
   },
   "news_rank": {
     "items": [],
-    "generated_at": "2026-12-24T21:05:29+08:00",
+    "generated_at": "2026-12-24T21:51:24+08:00",
     "count": 0,
-    "mode": "rule_fallback",
-    "llm_available": false,
+    "mode": "llm",
+    "llm_available": true,
     "status": "empty"
   },
   "news_rank_ids": []
