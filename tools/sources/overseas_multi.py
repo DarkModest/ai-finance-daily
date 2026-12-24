@@ -24,8 +24,12 @@ can monkeypatch the chain fully offline.
 from __future__ import annotations
 
 import json
+import logging
+import shutil
+import subprocess
 import time
 from datetime import date, datetime
+from urllib.parse import urlencode
 from typing import Any, Callable
 
 import requests
@@ -38,6 +42,8 @@ USER_AGENT = (
 )
 SINA_REFERER = "https://finance.sina.com.cn"
 HTTP_TIMEOUT = 8
+log = logging.getLogger(__name__)
+EASTMONEY_KLINE_URL = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
 
 
 class BlockedSource(Exception):
@@ -64,6 +70,8 @@ class Spec:
         sina: str | None = None,
         tencent: str | None = None,
         push2: str | None = None,
+        push2his: str | None = None,
+        naver: str | None = None,
         unit: str | None = None,
     ) -> None:
         self.key = key
@@ -77,6 +85,8 @@ class Spec:
             "sina": sina,
             "tencent": tencent,
             "push2": push2,
+            "push2his": push2his,
+            "naver": naver,
         }
 
     def sym(self, source: str) -> str | None:
@@ -91,17 +101,17 @@ US_INDEX = [
     Spec("VIX", "index", "US", "VIX", yahoo="^VIX", stooq="^vix", sina="gb_$vix", tencent="usVIX"),
 ]
 US_BOND = [
-    Spec("TNX", "bond", "US", "美国10年期国债收益率", yahoo="^TNX", stooq="^tnx", sina="gb_$tnx", tencent="usTNX"),
+    Spec("TNX", "bond", "US", "美国10年期国债收益率", yahoo="^TNX", stooq="^tnx", sina="gb_$tnx", tencent="usTNX", push2his="171.US10Y"),
     Spec("TYX", "bond", "US", "美国30年期国债收益率", yahoo="^TYX", stooq="^tyx", sina="gb_$tyx"),
     Spec("IRX", "bond", "US", "美国13周国债收益率", yahoo="^IRX", stooq="^irx", sina="gb_$irx"),
 ]
 US_DXY = [
-    Spec("DXY", "dxy", "US", "美元指数", yahoo="DX-Y.NYB", stooq="dx.f", sina="gb_$dxy", tencent="usDXY", push2="100.UDI"),
+    Spec("DXY", "dxy", "US", "美元指数", yahoo="DX-Y.NYB", stooq="dx.f", sina="gb_$dxy", tencent="usDXY", push2="100.UDI", push2his="100.UDI", naver=".DXY"),
 ]
 JPKR_INDEX = [
-    Spec("N225", "index", "JP", "日经225", yahoo="^N225", stooq="^nkx", sina="int_nikkei", tencent="jpN225", push2="100.N225"),
-    Spec("KS11", "index", "KR", "韩国KOSPI", yahoo="^KS11", stooq="^kospi", sina="int_kospi", tencent="krKOSPI", push2="100.KS11"),
-    Spec("KQ11", "index", "KR", "韩国KOSDAQ", yahoo="^KQ11", stooq="^kq11", sina="int_kosdaq", tencent="krKOSDAQ"),
+    Spec("N225", "index", "JP", "日经225", yahoo="^N225", stooq="^nkx", sina="int_nikkei", tencent="jpN225", push2="100.N225", push2his="100.N225"),
+    Spec("KS11", "index", "KR", "韩国KOSPI", yahoo="^KS11", stooq="^kospi", sina="int_kospi", tencent="krKOSPI", push2="100.KS11", push2his="100.KS11", naver="KOSPI"),
+    Spec("KQ11", "index", "KR", "韩国KOSDAQ", yahoo="^KQ11", stooq="^kq11", sina="int_kosdaq", tencent="krKOSDAQ", push2his="100.KQ11", naver="KOSDAQ"),
 ]
 FX = [
     Spec("USDJPY", "fx", None, "美元/日元", yahoo="JPY=X", stooq="usdjpy", sina="fx_susdjpy"),
@@ -207,11 +217,12 @@ def _session_from(text: str) -> str | None:
     return None
 
 
-def _get(url: str, *, headers: dict[str, str] | None = None) -> requests.Response:
+def _get(url: str, *, headers: dict[str, str] | None = None,
+         params: dict[str, str] | None = None) -> requests.Response:
     hdrs = {"User-Agent": USER_AGENT, "Accept": "*/*"}
     if headers:
         hdrs.update(headers)
-    return requests.get(url, headers=hdrs, timeout=HTTP_TIMEOUT)
+    return requests.get(url, headers=hdrs, params=params, timeout=HTTP_TIMEOUT)
 
 
 # ---------------------------------------------------------------------------
@@ -515,6 +526,147 @@ def _fetch_akshare_lib(specs: list[Spec], out: dict[str, dict[str, Any]]) -> Non
 
 
 # ---------------------------------------------------------------------------
+# Source 5b2: Naver Finance realtime domestic index (KR fallback)
+# ---------------------------------------------------------------------------
+
+NAVER_INDEX_URL = "https://polling.finance.naver.com/api/realtime/domestic/index/{code}"
+NAVER_WORLD_URL = "https://polling.finance.naver.com/api/realtime/worldstock/index/{code}"
+
+
+def _parse_naver_index(payload: str) -> dict[str, Any] | None:
+    try:
+        obj = json.loads(payload)
+        row = (obj.get("datas") or [])[0]
+    except (TypeError, ValueError, IndexError, AttributeError):
+        return None
+    value = _f(row.get("closePrice"))
+    if value is None:
+        return None
+    chg = _f(row.get("compareToPreviousClosePrice"))
+    prev = (value - chg) if chg is not None else None
+    sdate = _session_from(str(row.get("localTradedAt") or ""))
+    return _mk_quote(value, prev, chg_pct=_f(row.get("fluctuationsRatio")), session_date=sdate)
+
+
+def _fetch_naver(specs: list[Spec]) -> dict[str, dict[str, Any]]:
+    out: dict[str, dict[str, Any]] = {}
+    for spec in specs:
+        code = spec.sym("naver")
+        if not code:
+            continue
+        url = (NAVER_WORLD_URL if code.startswith(".") else NAVER_INDEX_URL).format(code=code)
+        try:
+            resp = _get(url)
+        except requests.RequestException as exc:
+            log.warning("naver %s connection failed: %s", code, exc)
+            continue
+        if resp.status_code in (401, 403, 429):
+            raise BlockedSource(f"naver HTTP {resp.status_code}")
+        if resp.status_code != 200:
+            log.warning("naver %s HTTP %s", code, resp.status_code)
+            continue
+        q = _parse_naver_index(resp.text)
+        if q is None:
+            log.warning("naver %s: no parsable quote", code)
+            continue
+        out[spec.key] = q
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Source 5c: eastmoney push2his daily klines (reliable for global indices)
+# ---------------------------------------------------------------------------
+
+
+def _parse_eastmoney_kline(payload: str) -> dict[str, Any] | None:
+    """Parse a push2his kline payload into a quote.
+
+    Klines are ``date,open,close`` rows (fields2=f51,f52,f53).  The last row is
+    today's session; the previous row's close is the change baseline.
+    """
+    try:
+        obj = json.loads(payload)
+    except (TypeError, ValueError):
+        return None
+    data = obj.get("data") or {}
+    klines = data.get("klines") or []
+    rows: list[list[str]] = []
+    for line in klines:
+        parts = str(line).split(",")
+        if len(parts) >= 3:
+            rows.append(parts)
+    if not rows:
+        return None
+    last = rows[-1]
+    value = _f(last[2])
+    prev = _f(rows[-2][2]) if len(rows) >= 2 else _f(last[1])
+    return _mk_quote(value, prev, session_date=last[0])
+
+
+def _eastmoney_kline_text(params: dict[str, str]) -> str | None:
+    """Fetch a push2his kline payload, using system curl when OpenSSL is blocked.
+
+    On some Windows networks push2his closes Python's OpenSSL connection
+    immediately, while the OS curl (schannel) gets a normal response.  Try
+    requests first, then curl, and return None only when both fail.
+    """
+    url = f"{EASTMONEY_KLINE_URL}?{urlencode(params)}"
+    try:
+        resp = _get(EASTMONEY_KLINE_URL, params=params)
+        if resp.status_code == 200:
+            return resp.text
+        log.warning("eastmoney kline HTTP %s: %s", resp.status_code, url)
+    except requests.RequestException as exc:
+        log.warning("eastmoney kline requests failed: %s", exc)
+    curl = shutil.which("curl")
+    if not curl:
+        return None
+    try:
+        cp = subprocess.run(
+            [curl, "-sS", "--http1.1", "--max-time", str(HTTP_TIMEOUT), url],
+            capture_output=True, text=True, timeout=HTTP_TIMEOUT + 3,
+        )
+        if cp.returncode == 0 and cp.stdout.strip():
+            return cp.stdout
+        log.warning("eastmoney kline curl rc=%s stderr=%s", cp.returncode, (cp.stderr or "")[:200])
+    except (subprocess.SubprocessError, OSError) as exc:
+        log.warning("eastmoney kline curl failed: %s", exc)
+    return None
+
+
+def _fetch_eastmoney_kline(specs: list[Spec]) -> dict[str, dict[str, Any]]:
+    out: dict[str, dict[str, Any]] = {}
+    for spec in specs:
+        secid = spec.sym("push2his")
+        if not secid:
+            continue
+        params = {
+            "secid": secid,
+            "fields1": "f1,f2,f3",
+            "fields2": "f51,f52,f53",
+            "klt": "101",
+            "fqt": "0",
+            "lmt": "3",
+            "end": "20500101",
+        }
+        text = None
+        for attempt in range(2):
+            text = _eastmoney_kline_text(params)
+            if text:
+                break
+            time.sleep(0.3 * (attempt + 1))
+        if not text:
+            log.warning("eastmoney kline %s unreachable after retries", secid)
+            continue  # one broken secid must not sink the whole source
+        q = _parse_eastmoney_kline(text)
+        if q is None:
+            log.warning("eastmoney kline %s: no parsable klines (empty/invalid)", secid)
+            continue
+        out[spec.key] = q
+    return out
+
+
+# ---------------------------------------------------------------------------
 # Source 6: yfinance (last resort)
 # ---------------------------------------------------------------------------
 
@@ -558,11 +710,11 @@ def _fetch_yfinance(specs: list[Spec]) -> dict[str, dict[str, Any]]:
 
 # Ordered chain. Each step is resolved by name at call time (globals()[f"_fetch_{name}"])
 # so a test can monkeypatch ``overseas_multi._fetch_yahoo`` etc. and the runner picks it up.
-SOURCE_ORDER: list[str] = ["yahoo", "stooq", "sina", "tencent", "akshare", "yfinance"]
+SOURCE_ORDER: list[str] = ["yahoo", "stooq", "sina", "tencent", "akshare", "naver", "eastmoney_kline", "yfinance"]
 
 # Hard wall-clock budget (seconds) per provider. A provider exceeding it is abandoned so the
 # whole overseas step stays bounded even when several upstreams hang or rate-limit.
-PROVIDER_BUDGET: dict[str, int] = {"sina": 10, "tencent": 10, "akshare": 12, "yahoo": 6, "stooq": 5, "yfinance": 6}
+PROVIDER_BUDGET: dict[str, int] = {"sina": 10, "tencent": 10, "akshare": 12, "naver": 8, "eastmoney_kline": 10, "yahoo": 6, "stooq": 5, "yfinance": 6}
 
 
 def _select_specs(symbols_cfg: dict[str, Any] | None) -> list[Spec]:
@@ -640,6 +792,9 @@ def fetch_overseas_multi(
                 entry["_fallback"] += 1
         if won:
             entry["count"] = won
+        else:
+            entry["reason"] = entry.get("reason") or "no valid quotes"
+            log.info("overseas source %s returned no valid quotes", name)
 
     # Finalise provenance status semantics.
     for entry in provenance.values():

@@ -158,3 +158,69 @@ def test_symbols_cfg_filters_specs():
     assert "DJI" not in keys and "KS11" not in keys
     # fx + commodities defaults are always retained.
     assert {"USDJPY", "GOLD"} <= keys
+
+
+def test_parse_eastmoney_kline_kospi_scales_to_points():
+    """KOSPI klines already carry points: 5246.43, not 524643."""
+    payload = ('{"rc":0,"data":{"code":"KS11","market":100,"klines":'
+               '["2026-12-23,5200.64,5223.44","2026-12-24,5293.32,5246.43"]}}')
+    q = om._parse_eastmoney_kline(payload)
+    assert q is not None
+    assert q["value"] == pytest.approx(5246.43)
+    assert q["prev_close"] == pytest.approx(5223.44)
+    assert q["chg_pct"] == pytest.approx(0.44, abs=0.01)
+    assert q["session_date"] == "2026-12-24"
+
+
+def test_parse_eastmoney_kline_invalid_returns_none():
+    assert om._parse_eastmoney_kline('{"rc":100,"data":null}') is None
+    assert om._parse_eastmoney_kline('not json') is None
+    assert om._parse_eastmoney_kline('{"data":{"klines":[]}}') is None
+
+
+def test_empty_sources_fall_through_to_eastmoney_kline(patch_chain):
+    """sina empty / tencent none_match / akshare empty must not count as success."""
+    patch_chain(
+        yahoo={}, stooq={}, sina={}, tencent={}, akshare={},
+        eastmoney_kline={"KS11": _q(5246.43, 5223.44, 0.44, "2026-12-24")},
+        yfinance={},
+    )
+    us, jpkr, extras, prov = om.fetch_overseas_multi()
+    assert jpkr is not None and jpkr["kospi"] == pytest.approx(5246.43)
+    assert jpkr["kospi_chg_pct"] == pytest.approx(0.44)
+    assert prov["eastmoney_kline"]["status"] == "fallback"
+    assert prov["eastmoney_kline"]["count"] == 1
+    assert prov["sina"]["status"] == "unavailable"
+
+
+def test_parse_naver_kospi_quote():
+    payload = ('{"datas":[{"closePrice":"5,246.43","compareToPreviousClosePrice":"22.99",'
+               '"fluctuationsRatio":"0.44","localTradedAt":"2026-12-24T16:15:00+09:00"}]}')
+    q = om._parse_naver_index(payload)
+    assert q is not None
+    assert q["value"] == pytest.approx(5246.43)
+    assert q["prev_close"] == pytest.approx(5223.44)
+    assert q["chg_pct"] == pytest.approx(0.44)
+    assert q["session_date"] == "2026-12-24"
+
+
+def test_naver_fills_kospi_before_eastmoney(patch_chain):
+    """KR fallback: Naver supplies KOSPI when yahoo/stooq/sina/tencent are empty."""
+    patch_chain(
+        yahoo={}, stooq={}, sina={}, tencent={}, akshare={},
+        naver={"KS11": _q(5246.43, 5223.44, 0.44, "2026-12-24")},
+        eastmoney_kline={}, yfinance={},
+    )
+    us, jpkr, extras, prov = om.fetch_overseas_multi()
+    assert jpkr is not None and jpkr["kospi"] == pytest.approx(5246.43)
+    assert prov["naver"]["status"] == "fallback"
+    assert prov["naver"]["count"] == 1
+
+
+def test_parse_naver_world_dxy_quote():
+    payload = ('{"datas":[{"closePrice":"106.31","compareToPreviousClosePrice":"-0.05",'
+               '"fluctuationsRatio":"-0.05","localTradedAt":"2026-12-24T04:55:17-05:00"}]}')
+    q = om._parse_naver_index(payload)
+    assert q is not None and q["value"] == pytest.approx(106.31)
+    assert q["prev_close"] == pytest.approx(106.36)
+    assert q["chg_pct"] == pytest.approx(-0.05)
