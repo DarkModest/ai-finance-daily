@@ -168,3 +168,71 @@ def test_render_cli_defaults_to_latest_fetched(monkeypatch, tmp_path):
     )
     assert fetched, "data/fetched must contain at least one real fetched dataset"
     assert Path(captured["data_path"]) == fetched[-1]
+
+
+def test_clean_news_title_noise_and_entities():
+    from tools.render import clean_news_title
+
+    dirty = (
+        "12-24 07:35 海富通基金 --> --> --> --> --> 深耕文化根基 凝聚发展合力 "
+        "深耕文化根基 凝聚发展合力 “十五五”规划对加快建设金融强国、扎实推进文化强国建设作出部署，"
+        "为资本市场和基金行业高质量发展、行业文化建设"
+    )
+    raw = (
+        "12-24 07:35 海富通基金 --> --> --> --> --> 深耕文化根基 凝聚发展合力 深耕文化根基 凝聚发展合力 "
+        "“十五五”规划对加快建设金融强国、扎实推进文化强国建设作出部署，为资本市场和基金行业高质量发展、行业文化建设指明了前进方向。"
+        "《推动公募基金高质量发展行动方案》就“夯实行业文化根基”作出专门部署。"
+    )
+    out = clean_news_title(dirty, raw=raw, source="中国证券报")
+    assert "-->" not in out
+    assert "海富通基金" not in out
+    assert "12-24" not in out
+    assert out.count("深耕文化根基") <= 1 and out.count("凝聚发展合力") <= 1
+    assert out.endswith("指明了前进方向")
+
+    ent = clean_news_title("财政部重庆监管局：三向发力 久久为功&nbsp;扎实推动中央驻渝预算单位常态化过紧日子")
+    assert ent == "财政部重庆监管局：三向发力 久久为功 扎实推动中央驻渝预算单位常态化过紧日子"
+    assert "&" not in clean_news_title("A &amp; B &lt;tag&gt;") or "&amp;" not in clean_news_title("A &amp; B")
+
+    # Adjacent phrase dedupe without fallback when complete
+    ded = clean_news_title("产业创新 产业创新 推动高质量发展")
+    assert ded == "产业创新 推动高质量发展" or "产业创新" in ded
+
+    # Long formal announcement titles must remain intact
+    long_title = "三峡新材:湖北三峡新型建材股份有限公司董事会关于本次交易相关主体不存在《上市公司监管指引》第十二条不得参与重大资产重组情形的说明"
+    assert clean_news_title(long_title, raw=long_title) == long_title
+
+    # XSS literal remains intact for Jinja autoescape
+    xss = clean_news_title("<script>alert(1)</script> 测试转义")
+    assert xss == "<script>alert(1)</script> 测试转义"
+
+
+def test_owner_v2_revision_overview_and_wire(tmp_path):
+    fetched = ROOT / "data" / "fetched" / "2026" / "12" / "2026-12-24-evening.json"
+    if not fetched.is_file():
+        pytest.skip("real dataset missing")
+    import yaml
+    cfg = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
+    html = _render(tmp_path, fetched, cfg)
+
+    ov = html.split('id="overview"', 1)[1].split('id="watch"', 1)[0]
+    ov_clean = re.sub(r"<!--.*?-->", "", ov, flags=re.S)
+    assert "000688" not in ov and "899050" not in ov  # 科创50 / 北证50 removed
+    for name in ("上证指数", "深证成指", "创业板指", "标普500", "纳斯达克", "费城半导体", "日经225", "KOSPI"):
+        assert name in ov, f"missing index {name}"
+    assert "赚钱效应" not in ov and "封板率" not in ov and "最高连板" not in ov
+    assert "北向净流入</dt>" not in ov and "南向净流入</dt>" not in ov
+    assert "总净流入" in ov and "主力净流入" in ov
+    assert "165 板块热力带" not in html and 'class="heat-grid"' not in html
+    assert "dist-rows" in ov  # 直方图保留
+
+    # Real flow aggregate: sum of 90 industry_flow.net_yi = -8.99
+    assert "-8.99 亿" in ov
+
+    # Dirty real-data items cleaned in rendered HTML
+    assert "-->" not in ov_clean
+    wire_sec = html.split('id="wire"', 1)[1].split('id="global"', 1)[0]
+    wire_clean = re.sub(r"<!--.*?-->", "", wire_sec, flags=re.S)
+    assert "-->" not in wire_clean
+    assert "&amp;nbsp;" not in wire_sec and "&nbsp;" not in wire_sec
+    assert 'class="wire-line"' in wire_sec

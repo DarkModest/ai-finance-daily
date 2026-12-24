@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#f4f1ea">
 <meta name="fin-daily-revision" content="{{ report.meta.data_hash }}">
 <meta name="description" content="{{ report.meta.title }} — {{ report.meta.dek }}">
-<title>AI 财经日报｜{{ data.meta.issue_date }} {{ data.meta.weekday }}{{ edition_label }}{% if data.meta.label %}（{{ data.meta.label }}）{% endif %}</title>
+<title>AI 财经日报｜{{ data.meta.issue_date }} {{ data.meta.weekday }}{{ edition_label }}</title>
 <script>
 (function () {
   try {
@@ -55,34 +55,21 @@
     </div>
     <div class="nameplate">
       <div class="ear ear-l">
-        <strong>期号 {{ data.meta.issue_date[5:7] }}{{ data.meta.issue_date[8:10] }} · {{ edition_label }}</strong>
-        <span class="meta">{{ data.meta.issue_date }} {{ data.meta.weekday }}</span>
-        <span class="meta">出刊 {{ data.meta.slot }}（北京时间）</span>
+        <strong>{{ data.meta.issue_date }} {{ data.meta.weekday }}</strong>
+        <span class="meta">{{ edition_label }} {{ data.meta.slot }}</span>
       </div>
       <div class="brand">
-        <div class="brand-kicker" aria-hidden="true">THE FINANCIAL WIRE · 每日财经电讯</div>
-        <div class="brand-title-row"><h1>AI 财经日报</h1><span class="stamp seal" aria-hidden="true">号外</span></div>
-        <div class="brand-sub" aria-hidden="true">AI FINANCE DAILY · 客观事实 · 来源可查 · 一句判断</div>
+        <div class="brand-title-row"><h1>AI 财经日报</h1></div>
+        <div class="brand-sub">客观事实 · 来源可查</div>
       </div>
       <div class="ear ear-r">
         <button class="theme-btn" id="themeToggle" type="button" aria-label="切换为深色主题">
           <span class="th-ico" aria-hidden="true">◐</span><span id="themeLabel">切换深色</span>
         </button>
-        {% if data.meta.label %}
-        <span class="stamp">{{ data.meta.label }}</span>
-        {% elif data.meta.data_status != 'ok' %}
-        <span class="stamp">部分源降级</span>
-        {% else %}
-        <span class="stamp">{{ edition_label }} {{ data.meta.slot }}</span>
-        {% endif %}
       </div>
     </div>
     <div class="dateline">
-      <span class="meta">抓取时间 {{ data.meta.generated_at[11:16] }}（北京时间）</span>
-      <span class="meta" aria-hidden="true">◆</span>
-      <span class="meta">交易日 08:15 早刊 / 17:30 晚刊</span>
-      <span class="meta" aria-hidden="true">◆</span>
-      <span class="meta">缺失值以 “—” 表示，不补 0</span>
+      <span class="meta">抓取时间 {{ data.meta.generated_at[11:16] }}（北京时间） · 缺失值以 “—” 表示</span>
     </div>
   </div>
 
@@ -100,25 +87,25 @@
     <noscript><p class="noscript">需要启用 JavaScript 才能使用折叠、归档搜筛与深浅色切换；正文仍可完整阅读。</p></noscript>
 
     {% if degraded_sources %}
-    <p class="degraded-banner" role="note"><strong>数据提示</strong>以下来源本次未取到或使用备源降级：{{ degraded_sources|join('、') }}。缺失数值统一显示为 “—”，不补 0。</p>
+    <p class="degraded-banner meta" role="note">来源提示：{{ degraded_sources|join('、') }} 未取到或使用备源，缺失项以 “—” 表示。</p>
     {% endif %}
 
     <!-- ============ 01 盘面总览 ============ -->
     <section class="section" id="overview" aria-labelledby="ov-title">
       <div class="sec-head">
-        <div class="sec-head-main"><span class="sec-no" aria-hidden="true">01</span><div class="sec-title-box"><span class="sec-en kicker" aria-hidden="true">MARKET OVERVIEW</span><h2 id="ov-title">盘面总览</h2></div></div>
-        <p class="sec-note">A 股 ｜ {{ data.meta.issue_date }} {{ data.meta.weekday }} ｜ 状态：{{ data.meta.data_status }}{% if data.meta.label %} ｜ {{ data.meta.label }}{% endif %}</p>
+        <div class="sec-head-main"><span class="sec-no" aria-hidden="true">01</span><div class="sec-title-box"><h2 id="ov-title">盘面总览</h2></div></div>
+        <p class="sec-note">A股与海外主要指数 · 红涨绿跌</p>
       </div>
 
       <div class="ov-top">
         <div class="ov-board">
           <table class="idx-table">
-            <caption class="sr-only">A股主要指数行情</caption>
+            <caption class="sr-only">A股三大指数与海外主要指数行情</caption>
             <thead>
               <tr><th scope="col" class="meta">指数</th><th scope="col" class="num">点位</th><th scope="col" class="num">涨跌幅</th><th scope="col" class="num">成交额</th></tr>
             </thead>
             <tbody>
-              {% for idx in data.a_share.indices %}
+              {% for idx in overview_indices %}
               <tr>
                 <th scope="row"><span class="idx-name">{{ idx.name }}</span><span class="idx-code">{{ idx.code }}</span></th>
                 <td class="num idx-val" data-label="点位">{{ '%.2f'|format(idx.value) if idx.value is not none else '—' }}</td>
@@ -153,7 +140,7 @@
           </div>
         </div>
 
-        <aside class="ov-stats" aria-label="量能、资金与情绪">
+        <aside class="ov-stats" aria-label="量能与净流入">
           <div class="stat">
             <div class="stat-k meta">量能 · 两市成交</div>
             {% set tyi = data.a_share.turnover.total_yi %}
@@ -166,47 +153,29 @@
             {% else %}
               <div class="stat-big">—</div>
             {% endif %}
-            <p class="stat-sub">沪深两市合计（不含北交所）{% if data.a_share.turnover.chg_pct is not none %}，较前日 <span class="{{ 'up' if data.a_share.turnover.chg_pct > 0 else 'down' }}">{{ '%+.1f%%'|format(data.a_share.turnover.chg_pct) }}</span>{% else %}（前日口径暂缺）{% endif %}</p>
+            <p class="stat-sub meta">沪深两市合计{% if data.a_share.turnover.chg_pct is not none %}，较前日 <span class="{{ 'up' if data.a_share.turnover.chg_pct > 0 else 'down' }}">{{ '%+.1f%%'|format(data.a_share.turnover.chg_pct) }}</span>{% endif %}</p>
           </div>
           <div class="stat">
             <div class="stat-k meta">资金 · 净流入</div>
             <dl class="kv">
-              <div><dt>北向净流入</dt><dd class="{{ chgcls(data.a_share.capital.north_net_yi) }}">{{ '%+.1f 亿'|format(data.a_share.capital.north_net_yi) if data.a_share.capital.north_net_yi is not none else '—（已停披露）' }}</dd></div>
-              <div><dt>主力净流入</dt><dd class="{{ chgcls(data.a_share.capital.main_net_yi) }}">{{ '%+.1f 亿'|format(data.a_share.capital.main_net_yi) if data.a_share.capital.main_net_yi is not none else '—' }}</dd></div>
-              <div><dt>南向净流入</dt><dd class="{{ chgcls(data.a_share.capital.south_net_yi) }}">{{ '%+.1f 亿'|format(data.a_share.capital.south_net_yi) if data.a_share.capital.south_net_yi is not none else '—' }}</dd></div>
+              <div><dt>总净流入</dt><dd class="{{ chgcls(flow_summary.total_yi) }}">{{ '%+.2f 亿'|format(flow_summary.total_yi) if flow_summary.total_yi is not none else '—' }}</dd></div>
+              <div><dt>主力净流入</dt><dd class="{{ chgcls(flow_summary.main_yi) }}">{{ '%+.2f 亿'|format(flow_summary.main_yi) if flow_summary.main_yi is not none else '—' }}</dd></div>
             </dl>
-          </div>
-          <div class="stat">
-            <div class="stat-k meta">情绪 · 赚钱效应</div>
-            {% set sm = data.a_share.sentiment %}
-            <div class="meter-row">
-              <span class="meter-k meta">赚钱效应</span>
-              <span class="meter" aria-hidden="true"><span style="width:{{ '%.1f'|format(sm.money_effect_pct) if sm.money_effect_pct is not none else '0' }}%"></span></span>
-              <span class="meter-v">{{ '%.1f%%'|format(sm.money_effect_pct) if sm.money_effect_pct is not none else '—' }}</span>
-            </div>
-            <div class="meter-row">
-              <span class="meter-k meta">封板率</span>
-              <span class="meter" aria-hidden="true"><span style="width:{{ '%.1f'|format(sm.seal_rate_pct) if sm.seal_rate_pct is not none else '0' }}%"></span></span>
-              <span class="meter-v">{{ '%.1f%%'|format(sm.seal_rate_pct) if sm.seal_rate_pct is not none else '—' }}</span>
-            </div>
-            <div class="streak">
-              <span class="meter-k meta">最高连板</span>
-              <strong>{{ (sm.max_streak|string + ' 板') if sm.max_streak is not none else '—' }}</strong>
-            </div>
+            <p class="stat-sub meta">{{ flow_summary.scope_note }} ｜ 北向：—（已停披露）</p>
           </div>
         </aside>
       </div>
 
-      <!-- ===== 165 行业热力矩阵 · 市场宽度 ===== -->
+      <!-- ===== 行业涨跌分布 · 市场宽度（保留直方图与TOP5，已删除165热力带） ===== -->
       {% set sectors = data.a_share.sectors %}
       {% set s_total = sectors|length %}
       {% set s_up = sectors | selectattr('chg_pct', 'ne', none) | selectattr('chg_pct', 'gt', 0) | list | length %}
       {% set s_down = sectors | selectattr('chg_pct', 'ne', none) | selectattr('chg_pct', 'lt', 0) | list | length %}
       {% set s_flat = s_total - s_up - s_down %}
       {% set s_sorted = sectors | selectattr('chg_pct', 'ne', none) | sort(attribute='chg_pct', reverse=true) | list %}
-      <div class="heat">
+      <div class="heat sector-summary">
         <div class="heat-head">
-          <h3 class="sub-h">行业热力矩阵 · 市场宽度</h3>
+          <h3 class="sub-h">行业涨跌分布 · 市场宽度</h3>
           <div class="heat-tally">
             <span class="ht up">涨 {{ s_up }}</span>
             <span class="ht flat">平 {{ s_flat }}</span>
@@ -235,37 +204,25 @@
               <div class="dist-row"><span class="dist-lbl">{{ lbl }}</span><span class="dist-track"><i class="dist-fill {{ cls }}" style="width:{{ '%.1f'|format(cnt / bmax * 100) }}%"></i></span><b class="dist-n">{{ cnt }}</b></div>
               {% endfor %}
             </div>
-            <p class="dist-foot meta">以涨跌幅着色，红涨绿跌{% if ns.nonec %} · 另有 {{ ns.nonec }} 个板块行情暂缺{% endif %}；平盘计入「-1 ~ 0%」区间。</p>
+            <p class="dist-foot meta">红涨绿跌 · 平盘计入“-1 ~ 0%”{% if ns.nonec %} · 暂缺 {{ ns.nonec }}{% endif %}</p>
           </div>
-          <div class="heat-card">
-            <div class="heat-sub"><span>165 板块热力带</span><span class="meta">色阶按涨跌幅深浅 · 悬停查看板块名</span></div>
-            <div class="heat-grid" role="img" aria-label="全部 {{ s_total }} 个行业按涨跌幅着色的热力矩阵">
-              {% for s in sectors %}
-              <span class="hcell {{ heatcls(s.chg_pct) }}" title="{{ s.name }}　{{ pct(s.chg_pct)|trim }}"></span>
-              {% endfor %}
+          <div class="heat-lists">
+            <div class="heat-list">
+              <div class="hl-h meta"><span class="hl-tag up">领涨</span> TOP 5 行业</div>
+              <ol>
+                {% for s in s_sorted[:5] %}
+                <li><span class="hl-n">{{ s.name }}</span><span class="hl-v up">{{ pct(s.chg_pct) }}</span></li>
+                {% endfor %}
+              </ol>
             </div>
-            <div class="heat-scale" aria-hidden="true">
-              <span class="sc u4"></span><span class="sc u3"></span><span class="sc u2"></span><span class="sc u1"></span><span class="sc flat"></span><span class="sc d1"></span><span class="sc d2"></span><span class="sc d3"></span><span class="sc d4"></span>
-              <span class="sc-lbl meta">跌 ← 色阶 → 涨</span>
+            <div class="heat-list">
+              <div class="hl-h meta"><span class="hl-tag down">领跌</span> BOTTOM 5 行业</div>
+              <ol>
+                {% for s in s_sorted[-5:]|reverse %}
+                <li><span class="hl-n">{{ s.name }}</span><span class="hl-v down">{{ pct(s.chg_pct) }}</span></li>
+                {% endfor %}
+              </ol>
             </div>
-          </div>
-        </div>
-        <div class="heat-lists">
-          <div class="heat-list">
-            <div class="hl-h meta"><span class="hl-tag up">领涨</span> TOP 5 行业</div>
-            <ol>
-              {% for s in s_sorted[:5] %}
-              <li><span class="hl-n">{{ s.name }}</span><span class="hl-v up">{{ pct(s.chg_pct) }}</span></li>
-              {% endfor %}
-            </ol>
-          </div>
-          <div class="heat-list">
-            <div class="hl-h meta"><span class="hl-tag down">领跌</span> BOTTOM 5 行业</div>
-            <ol>
-              {% for s in s_sorted[-5:]|reverse %}
-              <li><span class="hl-n">{{ s.name }}</span><span class="hl-v down">{{ pct(s.chg_pct) }}</span></li>
-              {% endfor %}
-            </ol>
           </div>
         </div>
       </div>
@@ -288,8 +245,8 @@
 
     <!-- ============ 02 我的关注 ============ -->
     <section class="watch" id="watch" aria-labelledby="watch-title">
-      <div class="watch-head sec-head"><div class="sec-head-main"><span class="sec-no" aria-hidden="true">02</span><div class="sec-title-box"><span class="sec-en kicker" aria-hidden="true">WATCHLIST</span><h2 id="watch-title">我的关注</h2></div></div>
-        <p class="watch-note">置顶专区 ｜ 配置行业：{{ watchlist_sectors|join('、') }} ｜ 正文相关处标 <b class="meta">★关注</b></p>
+      <div class="watch-head sec-head"><div class="sec-head-main"><span class="sec-no" aria-hidden="true">02</span><div class="sec-title-box"><h2 id="watch-title">我的关注</h2></div></div>
+        <p class="watch-note meta">配置行业：{{ watchlist_sectors|join('、') }}</p>
       </div>
       <div class="watch-grid">
         {% for w in data.watchlist_sectors %}
@@ -314,7 +271,7 @@
             <div class="w-kv-row"><dt>领涨龙头</dt><dd>{% if w.leader_name %}{{ w.leader_name }}{% if w.leader_chg_pct is not none %} <b class="{{ chgcls(w.leader_chg_pct) }}">{{ pct(w.leader_chg_pct) }}</b>{% endif %}{% else %}—{% endif %}</dd></div>
             <div class="w-kv-row"><dt>关联快讯</dt><dd>{{ w.news_count }} 条</dd></div>
           </dl>
-          <p class="w-src {{ 'is-in' if w.in_mainlines else '' }}"><span class="w-dot" aria-hidden="true"></span>{{ '已入主线 · 与 03 联动' if w.in_mainlines else '待观察主线联动' }}</p>
+          <p class="w-src {{ 'is-in' if w.in_mainlines else '' }}"><span class="w-dot" aria-hidden="true"></span>{{ '已入主线' if w.in_mainlines else '待入主线' }}</p>
         </article>
         {% endfor %}
       </div>
@@ -323,8 +280,8 @@
     <!-- ============ 03 动态主线行业 ============ -->
     <section class="section" id="mainlines" aria-labelledby="ml-title">
       <div class="sec-head">
-        <div class="sec-head-main"><span class="sec-no" aria-hidden="true">03</span><div class="sec-title-box"><span class="sec-en kicker" aria-hidden="true">MAINLINES</span><h2 id="ml-title">动态主线行业</h2></div></div>
-        <p class="sec-note">按板块涨跌幅与关注配置排序 ｜ {{ data.mainlines|length }} 条主线 · 全部展开</p>
+        <div class="sec-head-main"><span class="sec-no" aria-hidden="true">03</span><div class="sec-title-box"><h2 id="ml-title">动态主线行业</h2></div></div>
+        <p class="sec-note">{{ data.mainlines|length }} 条主线</p>
       </div>
       {% if data.mainlines %}
       {% set max_abs = (data.mainlines | map(attribute='chg_pct') | select('number') | map('abs') | list | max) if (data.mainlines | map(attribute='chg_pct') | select('number') | list) else 1 %}
@@ -351,8 +308,8 @@
     <!-- ============ 04 全量快讯 ============ -->
     <section class="section" id="wire" aria-labelledby="wire-title">
       <div class="sec-head">
-        <div class="sec-head-main"><span class="sec-no" aria-hidden="true">04</span><div class="sec-title-box"><span class="sec-en kicker" aria-hidden="true">THE NEWS WIRE</span><h2 id="wire-title">全量快讯清单</h2></div></div>
-        <p class="sec-note">政策 / 宏观 / 公司公告 / 快讯 ｜ 共 {{ data.news.counts.total }} 条 ｜ 不删减</p>
+        <div class="sec-head-main"><span class="sec-no" aria-hidden="true">04</span><div class="sec-title-box"><h2 id="wire-title">全量快讯清单</h2></div></div>
+        <p class="sec-note">政策 / 宏观 / 公告 / 快讯 · 共 {{ data.news.counts.total }} 条</p>
       </div>
 
       <div class="wire-bar" id="wireFilters">
@@ -384,7 +341,7 @@
             <button type="button" class="tool-btn" id="collapseAll">收起全部</button>
             <button type="button" class="wire-clear" id="wireClear" hidden>清除筛选</button>
           </div>
-          <span class="wire-count meta" id="wireCount" aria-live="polite">共 {{ data.news.counts.total }} 条（默认展开首类）</span>
+          <span class="wire-count meta" id="wireCount" aria-live="polite">共 {{ data.news.counts.total }} 条</span>
           <span class="wire-count meta" id="wireMatchCount" hidden></span>
         </div>
       </div>
@@ -402,14 +359,17 @@
             <ol class="wire-list">
               {% for item in grp['items'] %}
               {% set isw = (item.tags | select('in', watchlist_sectors) | list | length > 0) if item.tags else false %}
-              <li class="wire-item" data-tier="{{ item.tier }}" data-tags="{{ item.tags|join(' ') }}" data-watch="{{ '1' if isw else '0' }}" data-search="{{ (item.title ~ ' ' ~ (item.source or '') ~ ' ' ~ (item.tags|join(' ')))|lower }}">
-                <h4 class="wire-h">{{ item.title }}{% if item.badge %}<span class="mark">{{ item.badge }}</span>{% endif %}{% if isw %}<span class="mark">★关注</span>{% endif %}</h4>
-                {% if item.note %}<p class="wire-note">{{ item.note }}</p>{% endif %}
-                <p class="wire-src">
-                  <span class="w-src-name">{{ item.source }}</span>
-                  <span class="w-time">{{ item.time }}</span>
-                  {% if item.url %}<a class="wire-url meta" href="{{ item.url }}" rel="noopener noreferrer" target="_blank">原文 ↗</a>{% endif %}
-                </p>
+              {% set dtitle = clean_titles.get(item.id, item.title) %}
+              <li class="wire-item" data-tier="{{ item.tier }}" data-tags="{{ item.tags|join(' ') }}" data-watch="{{ '1' if isw else '0' }}" data-search="{{ (dtitle ~ ' ' ~ (item.source or '') ~ ' ' ~ (item.tags|join(' ')))|lower }}">
+                <div class="wire-line">
+                  <h4 class="wire-h">{{ dtitle }}{% if item.badge or isw %}<span class="mark">★关注</span>{% endif %}</h4>
+                  <p class="wire-src">
+                    <span class="w-src-name">{{ item.source }}</span>
+                    <span class="w-time">{{ item.time }}</span>
+                    {% if item.url %}<a class="wire-url meta" href="{{ item.url }}" rel="noopener noreferrer" target="_blank">原文 ↗</a>{% endif %}
+                  </p>
+                </div>
+                {% if item.note %}<p class="wire-note">{{ clean_notes.get(item.id, item.note) }}</p>{% endif %}
               </li>
               {% endfor %}
             </ol>
@@ -425,8 +385,8 @@
     <!-- ============ 05 美日韩市场（辅） ============ -->
     <section class="section" id="global" aria-labelledby="gl-title">
       <div class="sec-head">
-        <div class="sec-head-main"><span class="sec-no" aria-hidden="true">05</span><div class="sec-title-box"><span class="sec-en kicker" aria-hidden="true">GLOBAL DESK</span><h2 id="gl-title">美日韩市场</h2></div></div>
-        <p class="sec-note">隔夜外盘、汇率与海外龙头 ｜ 全页统一 A 股口径：红涨绿跌</p>
+        <div class="sec-head-main"><span class="sec-no" aria-hidden="true">05</span><div class="sec-title-box"><h2 id="gl-title">美日韩市场</h2></div></div>
+        <p class="sec-note">隔夜外盘、汇率与海外龙头</p>
       </div>
 
       <div class="gl-top">
@@ -526,8 +486,8 @@
     <!-- ============ 06 365 天归档 ============ -->
     <section class="section" id="archive" aria-labelledby="arc-title">
       <div class="sec-head">
-        <div class="sec-head-main"><span class="sec-no" aria-hidden="true">06</span><div class="sec-title-box"><span class="sec-en kicker" aria-hidden="true">365-DAY ARCHIVE</span><h2 id="arc-title">365 天归档</h2></div></div>
-        <p class="sec-note">近一年早晚刊与合刊 ｜ <span id="arcCount">共 {{ archive_index.count }} 期</span> ｜ <a class="archive-link meta" href="{{ base_prefix }}archive/index.html">独立归档页 ↗</a></p>
+        <div class="sec-head-main"><span class="sec-no" aria-hidden="true">06</span><div class="sec-title-box"><h2 id="arc-title">365 天归档</h2></div></div>
+        <p class="sec-note"><span id="arcCount">共 {{ archive_index.count }} 期</span> · <a class="archive-link meta" href="{{ base_prefix }}archive/index.html">独立归档页 ↗</a></p>
       </div>
 
       <div class="arc-controls" id="arcFilters">
@@ -581,22 +541,8 @@
 
 <footer class="footer">
   <div class="wrap">
-    <p class="disc"><strong>免责声明</strong>{{ report.meta.disclaimer }}</p>
-    <div class="footer-grid">
-      <div>
-        <h3>数据来源</h3>
-        <p class="src-list">{% for k, v in data.meta.provenance.items() %}<span class="meta">{{ k }} · {{ v.status }}</span>{% endfor %}</p>
-      </div>
-      <div>
-        <h3>口径说明</h3>
-        <p>时间统一为北京时间；全页红涨绿跌，美日韩沿用同一口径。两市成交额为上证+深证合计；缺失值显示为 —，不补 0。</p>
-      </div>
-      <div>
-        <h3>版本</h3>
-        <p>期号 {{ data.meta.issue_id }} ｜ 纯静态构建（零外链依赖，可离线打开）。</p>
-      </div>
-    </div>
-    <p class="colophon">AI 财经日报 ｜ {{ data.meta.issue_id }} ｜ 完</p>
+    <p class="disc disclaimer"><strong>免责声明</strong>{{ report.meta.disclaimer }}</p>
+    <p class="foot-meta meta">来源与时间见各条标注；时间均为北京时间，全页红涨绿跌；缺失值以 “—” 表示，不补 0。</p>
   </div>
 </footer>
 

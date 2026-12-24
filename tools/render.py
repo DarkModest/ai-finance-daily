@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import argparse
+import html as _html
 import json
+import re
 import shutil
 import sys
 from datetime import date, datetime
@@ -29,6 +31,189 @@ from tools.lib.constants import (
 )
 from tools.lib.io_utils import atomic_write, atomic_write_json, compute_data_hash
 from tools.lib.validate_core import validate_data, validate_report
+
+
+_DT_PREFIX_RE = re.compile(r"^\s*\d{1,2}\s*[-/]\s*\d{1,2}\s+\d{1,2}:\d{2}(?::\d{2})?\s*")
+_ENTITY_RE = re.compile(r"&(?:[a-zA-Z]{2,8}|#\d{1,6}|#x[0-9a-fA-F]{1,4});")
+_ORG_SUFFIX_RE = re.compile(r"^(?:[^\s]{2,16}(?:基金|证券|银行|期货|保险|信托|资管|公司|集团|报社|传媒|资讯))$")
+
+
+def _unescape_text(s: str) -> str:
+    out = str(s or "")
+    for _ in range(2):
+        nxt = _html.unescape(out)
+        if nxt == out:
+            break
+        out = nxt
+    return out.replace("\xa0", " ")
+
+
+def _dedupe_phrases(s: str) -> tuple[str, str]:
+    tokens = s.split(" ")
+    res: list[str] = []
+    first_rep_block = ""
+    for tok in tokens:
+        if not tok:
+            continue
+        res.append(tok)
+        for k in range(1, 5):
+            if len(res) >= 2 * k and sum(len(x) for x in res[-k:]) >= 6 and res[-2 * k:-k] == res[-k:]:
+                if not first_rep_block:
+                    first_rep_block = " ".join(res[-k:])
+                del res[-k:]
+                break
+    out = " ".join(res)
+    for _ in range(3):
+        nxt = re.sub(r"([\u4e00-\u9fff]{4,20})\1+", r"\1", out)
+        if nxt == out:
+            break
+        out = nxt
+    return out, first_rep_block
+
+
+def _strip_noise_prefixes(s: str, source: str = "") -> tuple[str, bool]:
+    had = False
+    m = _DT_PREFIX_RE.match(s)
+    if m:
+        s = s[m.end():]
+        had = True
+    # Remove an org token glued to leading --> runs (e.g. '海富通基金 --> --> ...')
+    if re.match(r"^[^\s\-]{2,20}\s*(?:-{2,}>\s*)+", s):
+        s = re.sub(r"^[^\s\-]{2,20}(?=\s*(?:-{2,}>))", "", s, count=1)
+        had = True
+    # Strip leading institution label when datetime prefix was present and org separated by space
+    if had and " " in s:
+        first, rest = s.split(" ", 1)
+        src = (source or "").strip()
+        if rest and (_ORG_SUFFIX_RE.match(first) or (src and (first == src or src in first))):
+            s = rest
+            had = True
+    # Remove consecutive '-->' fragments and bare HTML comment closers
+    s = re.sub(r"(?:-{2,}>\s*)+", " ", s)
+    s = s.replace("<!--", " ").replace("-->", " ")
+    s = re.sub(r"\s+", " ", s).strip(" -—|·:：\t\n\r")
+    return s, had
+
+
+def _first_sentence(s: str) -> str:
+    s = s.strip()
+    parts = re.split(r"(?<=[。！？!?])", s)
+    sent = parts[0] if parts and parts[0] else s
+    return sent.rstrip("。．.").strip()
+
+
+def clean_news_title(title: Any, raw: Any = None, source: Any = None) -> str:
+    """Render-layer display cleanup for dirty news titles (does not mutate report/data contract).
+
+    Unescapes HTML entities, strips leading MM-DD HH:MM org prefixes and '-->' runs,
+    collapses adjacent repeated phrases; falls back to the first sentence of `raw`
+    when the cleaned title is still a truncated fragment of a longer sentence.
+    """
+    orig = str(title or "")
+    src = str(source or "")
+    had_struct = bool(
+        "-->" in orig or _ENTITY_RE.search(orig) or _DT_PREFIX_RE.match(orig)
+        or "<!--" in orig or "&nbsp" in orig
+    )
+    s = _unescape_text(orig)
+    s, had_prefix = _strip_noise_prefixes(s, src)
+    s_dedup, rep_block = _dedupe_phrases(s)
+    if s_dedup != s:
+        had_struct = True
+    cleaned = s_dedup.strip(" ，,、；;：:") or s.strip() or orig.strip()
+
+    # Fallback only for structurally noisy items that are still incomplete fragments of raw
+    raw_clean = ""
+    if raw and isinstance(raw, str) and raw.strip():
+        rc = _unescape_text(raw)
+        rc, _ = _strip_noise_prefixes(rc, src)
+        rc, _ = _dedupe_phrases(rc)
+        raw_clean = _first_sentence(rc)
+
+    is_truncated_fragment = bool(
+        raw_clean and len(raw_clean) > len(cleaned) and raw_clean.startswith(cleaned)
+        and len(cleaned) >= 20
+    )
+    if had_struct and raw_clean and (is_truncated_fragment or ("-->" in orig and len(cleaned) > 50)):
+        cand = raw_clean
+        # Strip the exact headline slogan block that was duplicated in the raw title prefix
+        if rep_block and len(rep_block) <= 40 and cand.startswith(rep_block + " "):
+            cand = cand[len(rep_block) + 1:]
+        cand = cand.strip(" ，,、；;：:").rstrip("。").strip()
+        if len(cand) >= 8:
+            cleaned = cand
+    return cleaned or orig.strip()
+
+
+def _build_overview_indices(data: dict[str, Any]) -> list[dict[str, Any]]:
+    """Overview table: A-share Big 3 + S&P500, Nasdaq, SOX, Nikkei225, KOSPI."""
+    a_list = (data.get("a_share") or {}).get("indices") or []
+    a_by_code = {i.get("code"): i for i in a_list if isinstance(i, dict)}
+    chosen: list[dict[str, Any]] = []
+    used_ids: set[int] = set()
+    for code in ("000001", "399001", "399006"):
+        row = a_by_code.get(code)
+        if row is not None and id(row) not in used_ids:
+            chosen.append({
+                "name": row.get("name") or code,
+                "code": row.get("code") or code,
+                "value": row.get("value"),
+                "chg_pct": row.get("chg_pct"),
+                "amount_yi": row.get("amount_yi"),
+            })
+            used_ids.add(id(row))
+    if not chosen:
+        for row in a_list[:3]:
+            if isinstance(row, dict):
+                chosen.append({
+                    "name": row.get("name"), "code": row.get("code"),
+                    "value": row.get("value"), "chg_pct": row.get("chg_pct"),
+                    "amount_yi": row.get("amount_yi"),
+                })
+
+    us_list = ((data.get("us") or {}).get("indices") or [])
+    us_by_code = {u.get("code"): u for u in us_list if isinstance(u, dict)}
+    for code, label in (("GSPC", "标普500"), ("IXIC", "纳斯达克"), ("SOX", "费城半导体")):
+        u = us_by_code.get(code) or {}
+        chosen.append({
+            "name": u.get("name") or label,
+            "code": code,
+            "value": u.get("value"),
+            "chg_pct": u.get("chg_pct"),
+            "amount_yi": None,
+        })
+    jp = data.get("jpkr") or {}
+    chosen.append({
+        "name": "日经225",
+        "code": "N225",
+        "value": jp.get("nikkei225"),
+        "chg_pct": jp.get("nikkei_chg_pct"),
+        "amount_yi": None,
+    })
+    chosen.append({
+        "name": "KOSPI",
+        "code": "KS11",
+        "value": jp.get("kospi"),
+        "chg_pct": jp.get("kospi_chg_pct"),
+        "amount_yi": None,
+    })
+    return chosen
+
+
+def _build_flow_summary(data: dict[str, Any]) -> dict[str, Any]:
+    """Aggregate real industry_flow net amounts; never fabricate 0."""
+    flows = ((data.get("market_extras") or {}).get("industry_flow") or [])
+    net_vals = [
+        f.get("net_yi") for f in flows
+        if isinstance(f, dict) and isinstance(f.get("net_yi"), (int, float)) and not isinstance(f.get("net_yi"), bool)
+    ]
+    agg_net = round(sum(net_vals), 2) if net_vals else None
+    main_direct = (data.get("a_share") or {}).get("capital", {}).get("main_net_yi")
+    main_yi = main_direct if isinstance(main_direct, (int, float)) and not isinstance(main_direct, bool) else agg_net
+    total_direct = ((data.get("overview") or {}).get("capital") or {}).get("total_net_yi")
+    total_yi = total_direct if isinstance(total_direct, (int, float)) and not isinstance(total_direct, bool) else agg_net
+    scope = f"{len(net_vals)} 个行业净额合计口径" if agg_net is not None else "暂无可聚合行业净额数据"
+    return {"total_yi": total_yi, "main_yi": main_yi, "count": len(net_vals), "scope_note": scope}
 
 
 def _safe_json_for_script(obj: Any) -> str:
@@ -372,6 +557,18 @@ def render_site(
             apply=apply_prune,
         )
 
+    clean_titles: dict[str, str] = {}
+    clean_notes: dict[str, str] = {}
+    for _cat in NEWS_CATEGORIES:
+        for _n in (data.get("news") or {}).get(_cat) or []:
+            if not isinstance(_n, dict) or not _n.get("id"):
+                continue
+            _nid = str(_n["id"])
+            _ct = clean_news_title(_n.get("title"), raw=_n.get("raw"), source=_n.get("source"))
+            clean_titles[_nid] = _ct or str(_n.get("title") or "")
+            if _n.get("note"):
+                clean_notes[_nid] = _unescape_text(str(_n["note"]))
+
     wl_sectors = list((config.get("watchlist") or {}).get("sectors") or [])
     alias_rev = {}
     for sec, als in ((config.get("watchlist") or {}).get("alias") or {}).items():
@@ -414,6 +611,10 @@ def render_site(
         "news_blocks": news_blocks,
         "watchlist_sectors": wl_sectors,
         "degraded_sources": degraded,
+        "clean_titles": clean_titles,
+        "clean_notes": clean_notes,
+        "overview_indices": _build_overview_indices(data),
+        "flow_summary": _build_flow_summary(data),
         "archive_index": archive_index,
         "filter_sectors": filter_sectors,
         "report_json": _safe_json_for_script(report),
