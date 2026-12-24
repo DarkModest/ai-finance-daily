@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-24T17:27:14+08:00",
+  "generated_at": "2026-12-24T17:53:29+08:00",
   "retention_days": 365,
   "cutoff_date": "2025-12-25",
   "count": 1,
@@ -55,7 +55,7 @@
         "通用设备",
         "创新药"
       ],
-      "news_count": 1534
+      "news_count": 1546
     }
   ]
 }

@@ -326,22 +326,6 @@ main{display:block}
 .hl-n{color:var(--ink-soft)}
 .hl-v{font-family:var(--num);font-weight:700;white-space:nowrap}
 
-/* ---- 速读 / 线索 ---- */
-.lede-grid{
-  display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);
-  margin-top:24px;padding-top:16px;border-top:2px solid var(--rule-strong);
-}
-.lede-main{padding-right:30px;border-right:1px solid var(--rule);min-width:0}
-.lede-main p{font-size:15px;line-height:1.95;color:var(--ink-soft);text-align:justify}
-.lede-main p::first-letter{
-  float:left;font-family:var(--serif);font-weight:700;font-size:48px;line-height:.8;
-  padding:8px 9px 0 0;color:var(--accent);
-}
-.lede-side{padding-left:30px;min-width:0}
-.clue-list li{display:grid;grid-template-columns:28px 1fr;gap:8px;padding:9px 0;border-bottom:1px solid var(--rule-2);font-size:14px;line-height:1.7;color:var(--ink-soft)}
-.clue-list li:last-child{border-bottom:0;padding-bottom:0}
-.clue-no{font:700 12.5px/1.8 var(--sans);color:var(--accent)}
-
 /* ============================================================
    02 我的关注 · 精密账簿带
    ============================================================ */
@@ -584,9 +568,6 @@ main{display:block}
    响应式：≤980 两栏收为单栏
    ============================================================ */
 @media (max-width:980px){
-  .lede-grid{grid-template-columns:1fr}
-  .lede-main{padding-right:0;border-right:0;padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--rule)}
-  .lede-side{padding-left:0}
   .gl-top{grid-template-columns:1fr}
   .gl-indices{padding-right:0;border-right:0;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid var(--rule)}
   .gl-cur{padding-left:0}
@@ -853,11 +834,6 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
 .heat-list li:last-child{border-bottom:0;}
 .hl-n{font-size:14.5px;font-weight:600;color:var(--ink);}
 .hl-v{font-family:var(--num);font-size:14.5px;font-weight:700;}
-
-.lede-grid{margin-top:22px;gap:28px;border-top:2px solid var(--rule-strong);padding-top:16px;}
-.lede-main p{font-size:15.5px;line-height:1.85;color:var(--ink);}
-.clue-list li{font-size:14.5px;line-height:1.65;padding:6px 0;}
-.clue-no{font-size:13px;}
 
 /* ---------- 02 我的关注：墨黑高对比置顶带（嫁接 B） ---------- */
 .watch{
@@ -1151,8 +1127,6 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
   .dist-card,.heat-card{padding:12px 12px;}
   .dist-row{grid-template-columns:68px minmax(0,1fr) 28px;gap:8px;}
   .dist-lbl{font-size:14px;}
-  .lede-grid{margin-top:18px;gap:16px;}
-  .lede-main p{font-size:15px;line-height:1.8;}
 
   /* 02 墨黑关注带：移动端独立卡片 */
   .watch{margin-top:30px;padding:18px 14px 20px;border-top:4px solid var(--accent);}
@@ -1348,10 +1322,6 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
 .hl-n{font-size:14px;min-width:0;overflow-wrap:anywhere;}
 .hl-v{font-size:14px;white-space:nowrap;}
 
-.lede-grid{margin-top:14px;padding-top:12px;gap:20px;}
-.lede-main p{font-size:14.5px;line-height:1.65;}
-.clue-list li{font-size:14px;line-height:1.55;padding:4px 0;}
-
 @media (max-width:760px){
   .wire-item{padding:10px 0;}
   .wire-line{align-items:flex-start;gap:2px 8px;}
@@ -1370,8 +1340,6 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
   .dist-card{padding:10px 12px;}
   .dist-row{grid-template-columns:66px minmax(0,1fr) 28px;}
 
-  .lede-grid{margin-top:14px;padding-top:12px;gap:10px;}
-  .lede-main p{font-size:14.5px;line-height:1.65;}
 }
 
 /* ============================================================
