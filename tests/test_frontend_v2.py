@@ -247,3 +247,62 @@ def test_owner_v2_revision_overview_and_wire(tmp_path):
     assert "-->" not in wire_clean
     assert "&amp;nbsp;" not in wire_sec and "&nbsp;" not in wire_sec
     assert 'class="wire-line"' in wire_sec
+
+
+def test_gemini_review_visual_and_mobile_fixes(tmp_path, sample_data, cfg):
+    data_file = tmp_path / "data.json"
+    data_file.write_text(json.dumps(sample_data, ensure_ascii=False), encoding="utf-8")
+    html = _render(tmp_path, data_file, cfg)
+    pub = tmp_path / "public"
+    arc_html = (pub / "archive" / "index.html").read_text(encoding="utf-8")
+    css = (ROOT / "assets/app.css").read_text(encoding="utf-8")
+    js = (ROOT / "assets/app.js").read_text(encoding="utf-8")
+
+    # 1.1 + 1.5: masthead identity (date + issue + edition) shown once in .mast-rail, no .ear-l duplicate,
+    # and CSS never hides .mast-rail on mobile
+    mast = html.split('class="masthead"', 1)[1].split('class="toc"', 1)[0]
+    assert 'class="mast-rail"' in mast and "第" in mast and "期" in mast and edition_label_present(mast)
+    assert 'class="ear ear-l"' not in mast
+    assert not re.search(r"\.mast-rail\s*\{[^{}]*display\s*:\s*none", css)
+    assert ".mast-rail-l{" in css and "white-space:normal" in css
+
+    # 2.1: .wire-pills never forced nowrap anywhere in CSS (mobile wrap rule present)
+    assert not re.search(r"\.wire-pills\s*\{[^{}]*flex-wrap\s*:\s*nowrap", css)
+    assert re.search(r"\.wire-pills\s*\{[^{}]*flex-wrap\s*:\s*wrap", css)
+
+    # 2.2: tape right fade mask + hint element wired with data-more
+    assert 'class="tape-wrap" data-more="1"' in html and 'class="tape-hint"' in html
+    assert '.tape-wrap[data-more="1"] .tape-hint' in css and "syncTapeMask" in js
+
+    # 2.3: idx-table keeps visible thead + turnover dash explanation; no mobile display:block card transform
+    assert ".idx-table{display:block}" not in css
+    assert ".idx-table thead{display:table-header-group" in css
+    assert "海外指数仅列点位与涨跌幅" in html
+
+    # 2.4: archive placeholder shortened so 390px never clips it
+    assert 'placeholder="日期或关键词，如 半导体、' in html
+    assert 'placeholder="日期或关键词，如 半导体、12-24"' in arc_html
+
+    # 5.1: wire clear restores initial accordion state and hides wireMatchCount
+    assert "setAccordion(g.btn, !!defaultOpenCats[g.cat])" in js
+    assert "wireMatchCount.hidden = !filtering;" in js
+
+    # 6.2: .arc-title not in centered button group and explicitly flex-start + left
+    btn_group = css.split("/* ---------- 通用按钮/输入触控基线 ---------- */", 1)[1].split("}", 1)[0]
+    assert ".arc-title" not in btn_group
+    assert re.search(r"\.arc-title\s*\{[^{}]*justify-content:flex-start[^{}]*text-align:left", css)
+
+    # 6.3: standalone archive page consistent Chinese masthead/footer and unified theme-color
+    assert '<meta name="theme-color" content="#f4f1ea">' in arc_html
+    for banned in ("ARCHIVE · 365 DAY LEDGER", "365-DAY ARCHIVE", "纯静态零外链", "滚动保留"):
+        assert banned not in arc_html
+    assert "追溯至" in arc_html
+
+    # 6.1 owner constraint: sentiment blocks stay absent, breadth still present below ov-top
+    ov = html.split('id="overview"', 1)[1].split('id="watch"', 1)[0]
+    assert ov.index('class="ov-top"') < ov.index('class="breadth"')
+    assert "赚钱效应" not in ov and "封板率" not in ov and "最高连板" not in ov
+
+
+def edition_label_present(mast: str) -> bool:
+    return "刊" in mast or "17:30" in mast or "08:15" in mast

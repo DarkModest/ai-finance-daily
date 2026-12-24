@@ -30,10 +30,13 @@
 <div class="quote-tape" aria-label="主要市场行情速览">
   <div class="wrap tape-in">
     <span class="tape-lbl ticker">行情速览</span>
-    <div class="tape-scroll">
-      {% for idx in overview_indices %}
-      <span class="ticker-item ticker"><span class="t-nm ticker">{{ idx.name }}</span><b class="t-v num">{{ '%.2f'|format(idx.value) if idx.value is not none else '—' }}</b><b class="t-p {{ chgcls(idx.chg_pct) }}">{{ pct(idx.chg_pct) }}</b></span>
-      {% endfor %}
+    <div class="tape-wrap" data-more="1">
+      <div class="tape-scroll">
+        {% for idx in overview_indices %}
+        <span class="ticker-item ticker"><span class="t-nm ticker">{{ idx.name }}</span><b class="t-v num">{{ '%.2f'|format(idx.value) if idx.value is not none else '—' }}</b><b class="t-p {{ chgcls(idx.chg_pct) }}">{{ pct(idx.chg_pct) }}</b></span>
+        {% endfor %}
+      </div>
+      <span class="tape-hint" aria-hidden="true">横滑 ›</span>
     </div>
   </div>
 </div>
@@ -47,10 +50,6 @@
       <span class="mast-rail-r kicker">数据窗口 {{ data.meta.window.from[11:16] }}–{{ data.meta.window.to[11:16] }}（北京时间）</span>
     </div>
     <div class="nameplate">
-      <div class="ear ear-l">
-        <strong>{{ data.meta.issue_date }} {{ data.meta.weekday }}</strong>
-        <span class="meta">{{ edition_label }} {{ data.meta.slot }}</span>
-      </div>
       <div class="brand">
         <div class="brand-title-row"><h1>AI 财经日报</h1></div>
         <div class="brand-sub">客观事实 · 来源可查</div>
@@ -108,31 +107,10 @@
               {% endfor %}
             </tbody>
           </table>
-
-          {% set br = data.a_share.breadth %}
-          <div class="breadth">
-            <div class="breadth-head">
-              <span class="b-up">涨 {{ br.up if br.up is not none else '—' }}</span>
-              <span class="b-flat">平 {{ br.flat if br.flat is not none else '—' }}</span>
-              <span class="b-down">跌 {{ br.down if br.down is not none else '—' }}</span>
-            </div>
-            {% if br.up is not none and br.down is not none and br.flat is not none and (br.up + br.down + br.flat) > 0 %}
-              {% set btot = br.up + br.down + br.flat %}
-              <div class="breadth-bar" role="img" aria-label="涨跌家数分布">
-                <span class="seg up" style="width:{{ '%.2f'|format(br.up / btot * 100) }}%"></span>
-                <span class="seg flat" style="width:{{ '%.2f'|format(br.flat / btot * 100) }}%"></span>
-                <span class="seg down" style="width:{{ '%.2f'|format(br.down / btot * 100) }}%"></span>
-              </div>
-              <div class="breadth-foot meta">
-                <span>涨停 {{ br.limit_up if br.limit_up is not none else '—' }} 家 ｜ 跌停 {{ br.limit_down if br.limit_down is not none else '—' }} 家（全市场涨跌口径）</span>
-                <span>上涨家数占比 {{ '%.1f%%'|format(br.up / btot * 100) }}</span>
-              </div>
-            {% else %}
-              <p class="fine">涨跌家数暂缺（显示为 —）。</p>
-            {% endif %}
-          </div>
+          <p class="idx-note meta">A股列示成交额（亿元）；海外指数仅列点位与涨跌幅，成交额以 “—” 表示。</p>
         </div>
 
+        <div class="ov-side">
         <aside class="ov-stats" aria-label="量能与净流入">
           <div class="stat">
             <div class="stat-k meta">量能 · 两市成交</div>
@@ -157,6 +135,30 @@
             <p class="stat-sub meta">{{ flow_summary.scope_note }} ｜ 北向：—（已停披露）</p>
           </div>
         </aside>
+
+        {% set br = data.a_share.breadth %}
+        <div class="breadth">
+        <div class="breadth-head">
+          <span class="b-up">涨 {{ br.up if br.up is not none else '—' }}</span>
+          <span class="b-flat">平 {{ br.flat if br.flat is not none else '—' }}</span>
+          <span class="b-down">跌 {{ br.down if br.down is not none else '—' }}</span>
+        </div>
+        {% if br.up is not none and br.down is not none and br.flat is not none and (br.up + br.down + br.flat) > 0 %}
+          {% set btot = br.up + br.down + br.flat %}
+          <div class="breadth-bar" role="img" aria-label="涨跌家数分布">
+            <span class="seg up" style="width:{{ '%.2f'|format(br.up / btot * 100) }}%"></span>
+            <span class="seg flat" style="width:{{ '%.2f'|format(br.flat / btot * 100) }}%"></span>
+            <span class="seg down" style="width:{{ '%.2f'|format(br.down / btot * 100) }}%"></span>
+          </div>
+          <div class="breadth-foot meta">
+            <span>涨停 {{ br.limit_up if br.limit_up is not none else '—' }} 家 ｜ 跌停 {{ br.limit_down if br.limit_down is not none else '—' }} 家（全市场涨跌口径）</span>
+            <span>上涨家数占比 {{ '%.1f%%'|format(br.up / btot * 100) }}</span>
+          </div>
+        {% else %}
+          <p class="fine">涨跌家数暂缺（显示为 —）。</p>
+        {% endif %}
+        </div>
+        </div>
       </div>
 
       <!-- ===== 行业涨跌分布 · 市场宽度（保留直方图与TOP5，已删除165热力带） ===== -->
@@ -485,7 +487,7 @@
         <div class="filter-line">
           <div class="search-field">
             <label for="arcSearch">搜索归档</label>
-            <input id="arcSearch" type="search" placeholder="输入日期或关键词，如 半导体、{{ data.meta.issue_date[:7] }}" autocomplete="off" spellcheck="false">
+            <input id="arcSearch" type="search" placeholder="日期或关键词，如 半导体、{{ data.meta.issue_date[5:] }}" autocomplete="off" spellcheck="false">
           </div>
           <div class="chip-row" role="group" aria-label="按刊次筛选">
             <span class="filter-label" aria-hidden="true">刊次</span>

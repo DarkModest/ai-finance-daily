@@ -195,9 +195,9 @@
     var wireMatchCount = document.getElementById('wireMatchCount');
     var state = { q: '', cat: 'all', watchOnly: false, source: 'all' };
     var wasFiltering = false;
-    var defaultOpenCat = groups.length ? groups[0].cat : 'policy';
+    var defaultOpenCats = {};
     groups.forEach(function (g) {
-      if (g.btn && g.btn.getAttribute('aria-expanded') === 'true') defaultOpenCat = g.cat;
+      if (g.btn && g.btn.getAttribute('aria-expanded') === 'true') defaultOpenCats[g.cat] = true;
     });
 
     function setPills() {
@@ -234,7 +234,7 @@
         if (!filtering) {
           g.items.forEach(function (rec) { rec.el.hidden = false; });
           g.visible = g.total;
-          if (prevWasFiltering && g.btn) setAccordion(g.btn, true);
+          if (prevWasFiltering && g.btn) setAccordion(g.btn, !!defaultOpenCats[g.cat]);
           hits = g.total;
         } else {
           g.items.forEach(function (rec) {
@@ -253,11 +253,11 @@
       setPills();
       var countText = filtering
         ? '筛选出 ' + totalHits.toLocaleString('zh-CN') + ' / ' + total.toLocaleString('zh-CN') + ' 条'
-        : '共 ' + total.toLocaleString('zh-CN') + ' 条（全部在册）';
+        : '共 ' + total.toLocaleString('zh-CN') + ' 条';
       if (wireCount) wireCount.textContent = countText;
       if (wireMatchCount) {
         wireMatchCount.textContent = '命中 ' + totalHits.toLocaleString('zh-CN') + ' / ' + total.toLocaleString('zh-CN') + ' 条';
-        if (filtering && wireMatchCount.hidden) wireMatchCount.hidden = false;
+        wireMatchCount.hidden = !filtering;
       }
     }
 
@@ -712,4 +712,21 @@
       .then(hydrate)
       .catch(function () {});
   }
+
+  /* ---------- 顶部行情速览带：右侧渐隐遮罩与横滑提示（无溢出或滑到底时收起） ---------- */
+  (function () {
+    var scroller = document.querySelector('.tape-scroll');
+    if (!scroller) return;
+    var tapeWrap = scroller.parentElement;
+    function syncTapeMask() {
+      var more = scroller.scrollWidth > scroller.clientWidth + 2 &&
+        (scroller.scrollLeft + scroller.clientWidth) < (scroller.scrollWidth - 6);
+      var target = (tapeWrap && tapeWrap.classList.contains('tape-wrap')) ? tapeWrap : scroller;
+      if (more) target.setAttribute('data-more', '1');
+      else target.removeAttribute('data-more');
+    }
+    scroller.addEventListener('scroll', syncTapeMask, { passive: true });
+    window.addEventListener('resize', syncTapeMask);
+    syncTapeMask();
+  })();
 })();

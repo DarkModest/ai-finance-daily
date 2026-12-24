@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#f7f2e7">
+<meta name="theme-color" content="#f4f1ea">
 <title>AI 财经日报｜365 天归档索引</title>
 <script>
 (function () {
@@ -22,13 +22,13 @@
 <div class="wrap">
   <div class="masthead arc-masthead">
     <div class="mast-top">
-      <p class="mast-kicker"><a class="arc-back meta" href="../index.html">← 返回最新一期</a><span class="dot" aria-hidden="true">◆</span><span class="meta">ARCHIVE · 365 DAY LEDGER</span></p>
+      <p class="mast-kicker"><a class="arc-back meta" href="../index.html">← 返回最新一期</a><span class="dot" aria-hidden="true">◆</span><span class="meta">全年归档 · 逐期可查</span></p>
       <button class="theme-btn" id="themeToggle" type="button" aria-label="切换为深色主题">
         <span class="th-ico" aria-hidden="true">◐</span><span id="themeLabel">切换深色</span>
       </button>
     </div>
     <div class="mast-nameplate">
-      <div class="ear ear-l"><strong>全年卷宗</strong><span class="meta">滚动保留 {{ archive_index.retention_days }} 天</span><span class="meta">截止 {{ archive_index.cutoff_date }}</span></div>
+      <div class="ear ear-l"><strong>全年卷宗</strong><span class="meta">追溯至 {{ archive_index.cutoff_date }}</span></div>
       <div class="nameplate-center">
         <h1>AI 财经日报</h1>
         <p class="nameplate-sub">365 天归档索引</p>
@@ -43,7 +43,7 @@
       <div class="sec-head">
         <div class="sec-head-main">
           <span class="sec-no" aria-hidden="true">06</span>
-          <div class="sec-title-box"><span class="sec-en kicker" aria-hidden="true">365-DAY ARCHIVE</span><h2 id="arc-title">365 天归档</h2></div>
+          <div class="sec-title-box"><h2 id="arc-title">365 天归档</h2></div>
         </div>
         <p class="sec-note">近一年早刊 08:15 / 晚刊 17:30 / 节假日合刊 18:00 ｜ <span id="arcCount">共 {{ archive_index.count }} 期</span></p>
       </div>
@@ -51,7 +51,7 @@
         <div class="filter-line">
           <div class="search-field">
             <label for="arcSearch">搜索归档</label>
-            <input id="arcSearch" type="search" placeholder="输入日期或关键词（如 半导体、12-24）" autocomplete="off" spellcheck="false">
+            <input id="arcSearch" type="search" placeholder="日期或关键词，如 半导体、12-24" autocomplete="off" spellcheck="false">
           </div>
           <div class="chip-row" role="group" aria-label="按刊次筛选">
             <span class="filter-label" aria-hidden="true">刊次</span>
@@ -98,7 +98,8 @@
 <footer class="footer">
   <div class="wrap">
     <p class="disc disclaimer"><strong>免责声明</strong>{{ disclaimer }}</p>
-    <p class="colophon">AI 财经日报 ｜ 归档索引 ｜ 纯静态零外链 ｜ 完</p>
+    <p class="colophon">AI 财经日报 ｜ 归档索引</p>
+    <p class="foot-meta meta">全年期次按刊发日期倒序排列，可追溯至 {{ archive_index.cutoff_date }}。</p>
   </div>
 </footer>
 <script type="application/json" id="archive-data">{{ archive_json | safe }}</script>
