@@ -1,0 +1,749 @@
+"""Multi-source overseas (US/JP/KR) quote adapter with an ordered fallback chain.
+
+Public API::
+
+    fetch_overseas_multi(symbols_cfg=None) -> (us_obj, jpkr_obj, extras, provenance)
+
+Chain (first success per symbol wins):
+    1. Yahoo chart API   query1.finance.yahoo.com/v8/finance/chart/<SYM>
+    2. Stooq CSV         stooq.com/q/l/?s=<sym>&f=sd2t2ohlcv&h&e=csv
+    3. sina hq           hq.sinajs.cn (Referer finance.sina.com.cn)
+    4. Tencent           qt.gtimg.cn
+    5. akshare / eastmoney push2 (direct HTTP first, then akshare libs)
+    6. yfinance          last resort
+
+Every source is best effort: a blocked / rate-limited / empty source is skipped
+and recorded honestly in ``provenance`` (status ``ok`` / ``fallback`` /
+``unavailable``). The function never fabricates values and never zero-fills.
+It raises only when *every* source yields nothing at all.
+
+The design keeps every network access behind a module-level ``_fetch_*``
+function taking a list of :class:`Spec` and returning ``{key: quote}`` so tests
+can monkeypatch the chain fully offline.
+"""
+from __future__ import annotations
+
+import json
+import time
+from datetime import datetime
+from typing import Any, Callable
+
+import requests
+
+from tools.lib.constants import TZ_SHANGHAI
+
+USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/122.0 Safari/537.36"
+)
+SINA_REFERER = "https://finance.sina.com.cn"
+HTTP_TIMEOUT = 8
+
+
+class BlockedSource(Exception):
+    """Source is unreachable / blocked / rate-limited: stop trying it this run."""
+
+
+# ---------------------------------------------------------------------------
+# Symbol specification: one entry per quote we try to cover.
+# ---------------------------------------------------------------------------
+
+
+class Spec:
+    __slots__ = ("key", "kind", "region", "name", "symbols", "unit")
+
+    def __init__(
+        self,
+        key: str,
+        kind: str,
+        region: str | None,
+        name: str,
+        *,
+        yahoo: str | None = None,
+        stooq: str | None = None,
+        sina: str | None = None,
+        tencent: str | None = None,
+        push2: str | None = None,
+        unit: str | None = None,
+    ) -> None:
+        self.key = key
+        self.kind = kind  # index|bond|dxy|fx|commodity|leader
+        self.region = region  # US|JP|KR|None
+        self.name = name
+        self.unit = unit
+        self.symbols = {
+            "yahoo": yahoo,
+            "stooq": stooq,
+            "sina": sina,
+            "tencent": tencent,
+            "push2": push2,
+        }
+
+    def sym(self, source: str) -> str | None:
+        return self.symbols.get(source)
+
+
+US_INDEX = [
+    Spec("GSPC", "index", "US", "标普500", yahoo="^GSPC", stooq="^spx", sina="gb_$inx", tencent="usINX", push2="100.SPX"),
+    Spec("IXIC", "index", "US", "纳斯达克", yahoo="^IXIC", stooq="^ndq", sina="gb_$ixic", tencent="usIXIC", push2="100.NDX"),
+    Spec("DJI", "index", "US", "道琼斯", yahoo="^DJI", stooq="^dji", sina="gb_$dji", tencent="usDJI", push2="100.DJIA"),
+    Spec("SOX", "index", "US", "费城半导体", yahoo="^SOX", stooq="^sox", sina="gb_$sox", tencent="usSOX"),
+    Spec("VIX", "index", "US", "VIX", yahoo="^VIX", stooq="^vix", sina="gb_$vix", tencent="usVIX"),
+]
+US_BOND = [
+    Spec("TNX", "bond", "US", "美国10年期国债收益率", yahoo="^TNX", stooq="^tnx", sina="gb_$tnx", tencent="usTNX"),
+    Spec("TYX", "bond", "US", "美国30年期国债收益率", yahoo="^TYX", stooq="^tyx", sina="gb_$tyx"),
+    Spec("IRX", "bond", "US", "美国13周国债收益率", yahoo="^IRX", stooq="^irx", sina="gb_$irx"),
+]
+US_DXY = [
+    Spec("DXY", "dxy", "US", "美元指数", yahoo="DX-Y.NYB", stooq="dx.f", sina="gb_$dxy", tencent="usDXY", push2="100.UDI"),
+]
+JPKR_INDEX = [
+    Spec("N225", "index", "JP", "日经225", yahoo="^N225", stooq="^nkx", sina="int_nikkei", tencent="jpN225", push2="100.N225"),
+    Spec("KS11", "index", "KR", "韩国KOSPI", yahoo="^KS11", stooq="^kospi", sina="int_kospi", tencent="krKOSPI", push2="100.KS11"),
+    Spec("KQ11", "index", "KR", "韩国KOSDAQ", yahoo="^KQ11", stooq="^kq11", sina="int_kosdaq", tencent="krKOSDAQ"),
+]
+FX = [
+    Spec("USDJPY", "fx", None, "美元/日元", yahoo="JPY=X", stooq="usdjpy", sina="fx_susdjpy"),
+    Spec("USDKRW", "fx", None, "美元/韩元", yahoo="KRW=X", stooq="usdkrw", sina="fx_susdkrw"),
+    Spec("USDCNY", "fx", None, "美元/人民币", yahoo="CNY=X", stooq="usdcny", sina="fx_susdcny", push2="133.USDCNH"),
+]
+COMMODITY = [
+    Spec("GOLD", "commodity", None, "黄金", unit="USD/oz", yahoo="GC=F", stooq="xauusd", sina="hf_GC", push2="101.GC00Y"),
+    Spec("OIL", "commodity", None, "原油", unit="USD/bbl", yahoo="CL=F", stooq="cl.f", sina="hf_CL"),
+]
+US_LEADERS = [
+    Spec("NVDA", "leader", "US", "英伟达", yahoo="NVDA", sina="gb_nvda", tencent="usNVDA"),
+    Spec("AAPL", "leader", "US", "苹果", yahoo="AAPL", sina="gb_aapl", tencent="usAAPL"),
+    Spec("MSFT", "leader", "US", "微软", yahoo="MSFT", sina="gb_msft", tencent="usMSFT"),
+    Spec("GOOGL", "leader", "US", "谷歌", yahoo="GOOGL", sina="gb_googl", tencent="usGOOGL"),
+    Spec("AMZN", "leader", "US", "亚马逊", yahoo="AMZN", sina="gb_amzn", tencent="usAMZN"),
+    Spec("META", "leader", "US", "Meta", yahoo="META", sina="gb_meta", tencent="usMETA"),
+    Spec("TSLA", "leader", "US", "特斯拉", yahoo="TSLA", sina="gb_tsla", tencent="usTSLA"),
+    Spec("AMD", "leader", "US", "AMD", yahoo="AMD", sina="gb_amd", tencent="usAMD"),
+    Spec("AVGO", "leader", "US", "博通", yahoo="AVGO", sina="gb_avgo", tencent="usAVGO"),
+    Spec("TSM", "leader", "US", "台积电", yahoo="TSM", sina="gb_tsm", tencent="usTSM"),
+]
+JP_LEADERS = [
+    Spec("7203", "leader", "JP", "丰田汽车", yahoo="7203.T"),
+    Spec("6758", "leader", "JP", "索尼", yahoo="6758.T"),
+    Spec("9984", "leader", "JP", "软银", yahoo="9984.T"),
+    Spec("8035", "leader", "JP", "东京电子", yahoo="8035.T"),
+    Spec("6857", "leader", "JP", "爱德万测试", yahoo="6857.T"),
+]
+KR_LEADERS = [
+    Spec("005930", "leader", "KR", "三星电子", yahoo="005930.KS"),
+    Spec("000660", "leader", "KR", "SK海力士", yahoo="000660.KS"),
+]
+
+ALL_SPECS: list[Spec] = (
+    US_INDEX + US_BOND + US_DXY + JPKR_INDEX + FX + COMMODITY + US_LEADERS + JP_LEADERS + KR_LEADERS
+)
+SPEC_BY_KEY = {s.key: s for s in ALL_SPECS}
+
+
+# ---------------------------------------------------------------------------
+# Small helpers
+# ---------------------------------------------------------------------------
+
+
+def _now_iso() -> str:
+    return datetime.now(TZ_SHANGHAI).isoformat(timespec="seconds")
+
+
+def _f(val: Any) -> float | None:
+    if val is None or isinstance(val, bool):
+        return None
+    if isinstance(val, (int, float)):
+        f = float(val)
+    else:
+        text = str(val).strip().replace(",", "").replace("%", "")
+        if not text or text in ("-", "--", "nan", "NaN", "None", "null", "N/A"):
+            return None
+        try:
+            f = float(text)
+        except ValueError:
+            return None
+    if f != f or f in (float("inf"), float("-inf")):
+        return None
+    return f
+
+
+def _r(val: float | None, digits: int = 2) -> float | None:
+    return round(val, digits) if val is not None else None
+
+
+def _mk_quote(value: float | None, prev: float | None = None, chg_pct: float | None = None,
+              session_date: str | None = None) -> dict[str, Any] | None:
+    value = _f(value)
+    if value is None:
+        return None
+    prev = _f(prev)
+    chg = None
+    pct = _f(chg_pct)
+    if prev is not None and prev > 0:
+        chg = value - prev
+        if pct is None:
+            pct = (value / prev - 1.0) * 100.0
+    return {
+        "value": _r(value),
+        "prev_close": _r(prev),
+        "chg": _r(chg),
+        "chg_pct": _r(pct),
+        "session_date": (session_date or "")[:10] or None,
+    }
+
+
+def _session_from(text: str) -> str | None:
+    """Extract a YYYY-MM-DD date embedded in a free-form string."""
+    import re
+
+    m = re.search(r"(\d{4}-\d{2}-\d{2})", text or "")
+    if m:
+        return m.group(1)
+    m = re.search(r"(\d{4}/\d{2}/\d{2})", text or "")
+    if m:
+        return m.group(1).replace("/", "-")
+    return None
+
+
+def _get(url: str, *, headers: dict[str, str] | None = None) -> requests.Response:
+    hdrs = {"User-Agent": USER_AGENT, "Accept": "*/*"}
+    if headers:
+        hdrs.update(headers)
+    return requests.get(url, headers=hdrs, timeout=HTTP_TIMEOUT)
+
+
+# ---------------------------------------------------------------------------
+# Source 1: Yahoo chart API
+# ---------------------------------------------------------------------------
+
+
+def _fetch_yahoo(specs: list[Spec]) -> dict[str, dict[str, Any]]:
+    out: dict[str, dict[str, Any]] = {}
+    for spec in specs:
+        sym = spec.sym("yahoo")
+        if not sym:
+            continue
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(sym)}?range=5d&interval=1d"
+        try:
+            resp = _get(url)
+        except requests.RequestException as exc:
+            raise BlockedSource(f"yahoo connection: {exc}") from exc
+        if resp.status_code in (401, 403, 429):
+            raise BlockedSource(f"yahoo HTTP {resp.status_code} (blocked/rate-limited)")
+        if resp.status_code != 200:
+            continue
+        try:
+            payload = json.loads(resp.text)
+            result = payload["chart"]["result"][0]
+            closes = result["indicators"]["quote"][0]["close"]
+            ts = result.get("timestamp") or []
+        except (KeyError, IndexError, TypeError, ValueError):
+            continue
+        clean = [c for c in closes if c is not None]
+        if len(clean) < 2:
+            continue
+        val, prev = clean[-1], clean[-2]
+        sdate = None
+        if ts:
+            try:
+                sdate = datetime.fromtimestamp(int(ts[-1]), TZ_SHANGHAI).strftime("%Y-%m-%d")
+            except (ValueError, OSError, OverflowError):
+                sdate = None
+        q = _mk_quote(val, prev, session_date=sdate)
+        if q:
+            out[spec.key] = q
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Source 2: Stooq CSV
+# ---------------------------------------------------------------------------
+
+
+def _fetch_stooq(specs: list[Spec]) -> dict[str, dict[str, Any]]:
+    out: dict[str, dict[str, Any]] = {}
+    targets = [s for s in specs if s.sym("stooq")]
+    for i, spec in enumerate(targets):
+        sym = spec.sym("stooq")
+        url = f"https://stooq.com/q/l/?s={requests.utils.quote(sym)}&f=sd2t2ohlcv&h&e=csv"
+        try:
+            resp = _get(url)
+        except requests.RequestException as exc:
+            # A connection-level failure means the host is unreachable; stop the whole source.
+            raise BlockedSource(f"stooq connection: {exc}") from exc
+        text = (resp.text or "").strip()
+        if resp.status_code != 200 or "Date," not in text:
+            # Stooq answers every symbol with a generic 404 HTML page when the host is
+            # blocked/moved; don't burn a timeout on each remaining symbol.
+            raise BlockedSource(f"stooq: HTTP {resp.status_code}, non-CSV response (blocked)")
+        lines = text.splitlines()
+        if len(lines) < 2:
+            continue
+        header = [h.strip() for h in lines[0].split(",")]
+        row = [c.strip() for c in lines[1].split(",")]
+        rec = dict(zip(header, row))
+        q = _mk_quote(_f(rec.get("Close")), None, session_date=rec.get("Date"))
+        if q:
+            out[spec.key] = q
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Source 3: sina hq.sinajs.cn
+# ---------------------------------------------------------------------------
+
+
+def _parse_sina_line(code: str, raw: str) -> dict[str, Any] | None:
+    parts = raw.split(",")
+    if code.startswith("gb_"):
+        # name, value, chg_pct, datetime, chg, prev, open, high, low, ...
+        if len(parts) < 5 or parts[1] == "":
+            return None
+        value = _f(parts[1])
+        chg = _f(parts[4])
+        pct = _f(parts[2])
+        prev = (value - chg) if (value is not None and chg is not None) else None
+        return _mk_quote(value, prev, chg_pct=pct, session_date=_session_from(parts[3]) if len(parts) > 3 else None)
+    if code.startswith("int_"):
+        # name, value, chg, chg_pct
+        if len(parts) < 4 or parts[1] == "":
+            return None
+        return _mk_quote(_f(parts[1]), None, chg_pct=_f(parts[3]))
+    if code.startswith("fx_"):
+        # time, ..., value(idx 8), name(9), chg(10), chg_pct(11)...
+        if len(parts) < 10 or parts[8] == "":
+            return None
+        return {
+            "value": _r(_f(parts[8]), 4),
+            "prev_close": None,
+            "chg": _r(_f(parts[10]), 4),
+            "chg_pct": _r(_f(parts[11]), 2),
+            "session_date": _session_from(parts[-1]) or _now_iso()[:10],
+        }
+    if code.startswith("hf_"):
+        # value(0),,bid,ask,high,low,time,open,prev_settle(8),...,date(12),name(13)
+        if not parts or parts[0] == "":
+            return None
+        value = _f(parts[0])
+        prev = _f(parts[8]) if len(parts) > 8 else None
+        sdate = _session_from(parts[12]) if len(parts) > 12 else None
+        return _mk_quote(value, prev, session_date=sdate)
+    return None
+
+
+def _fetch_sina(specs: list[Spec]) -> dict[str, dict[str, Any]]:
+    out: dict[str, dict[str, Any]] = {}
+    wanted = [(s.sym("sina"), s.key) for s in specs if s.sym("sina")]
+    if not wanted:
+        return out
+    codes = ",".join(code for code, _ in wanted)
+    url = f"https://hq.sinajs.cn/list={codes}"
+    try:
+        resp = _get(url, headers={"Referer": SINA_REFERER})
+    except requests.RequestException as exc:
+        raise BlockedSource(f"sina connection: {exc}") from exc
+    if resp.status_code in (401, 403, 429):
+        raise BlockedSource(f"sina HTTP {resp.status_code} (needs Referer / blocked)")
+    if resp.status_code != 200:
+        return out
+    resp.encoding = "gbk"
+    content = resp.text or ""
+    key_by_code = {code: key for code, key in wanted}
+    for line in content.splitlines():
+        line = line.strip()
+        if not line.startswith("var hq_str_"):
+            continue
+        try:
+            head, body = line.split("=", 1)
+            code = head.replace("var hq_str_", "").strip()
+            raw = body.strip().strip(";").strip('"')
+        except ValueError:
+            continue
+        if not raw:
+            continue
+        key = key_by_code.get(code)
+        if not key:
+            continue
+        q = _parse_sina_line(code, raw)
+        if q:
+            out[key] = q
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Source 4: Tencent qt.gtimg.cn
+# ---------------------------------------------------------------------------
+
+
+def _parse_tencent_line(raw: str) -> dict[str, Any] | None:
+    parts = raw.split("~")
+    if len(parts) < 6:
+        return None
+    # ..., name(1), code(2), value(3), prev_close(4), open(5), ...
+    value = _f(parts[3])
+    prev = _f(parts[4])
+    sdate = None
+    for p in parts:
+        d = _session_from(p)
+        if d:
+            sdate = d
+            break
+    return _mk_quote(value, prev, session_date=sdate)
+
+
+def _fetch_tencent(specs: list[Spec]) -> dict[str, dict[str, Any]]:
+    out: dict[str, dict[str, Any]] = {}
+    wanted = [(s.sym("tencent"), s.key) for s in specs if s.sym("tencent")]
+    if not wanted:
+        return out
+    codes = ",".join(code for code, _ in wanted)
+    url = f"https://qt.gtimg.cn/q={codes}"
+    try:
+        resp = _get(url)
+    except requests.RequestException as exc:
+        raise BlockedSource(f"tencent connection: {exc}") from exc
+    if resp.status_code in (401, 403, 429):
+        raise BlockedSource(f"tencent HTTP {resp.status_code}")
+    if resp.status_code != 200:
+        return out
+    resp.encoding = "gbk"
+    key_by_code = {code: key for code, key in wanted}
+    for line in (resp.text or "").splitlines():
+        line = line.strip()
+        if not line.startswith("v_") or "=" not in line:
+            continue
+        head, body = line.split("=", 1)
+        code = head[2:].strip()
+        raw = body.strip().strip(";").strip('"')
+        if not raw:
+            continue
+        key = key_by_code.get(code)
+        if not key:
+            continue
+        q = _parse_tencent_line(raw)
+        if q:
+            out[key] = q
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Source 5: akshare / eastmoney push2
+# ---------------------------------------------------------------------------
+
+
+def _fetch_akshare(specs: list[Spec]) -> dict[str, dict[str, Any]]:
+    out: dict[str, dict[str, Any]] = {}
+    # 5a. Direct eastmoney push2 (works even when the akshare wrapper is rate limited).
+    push_specs = [(s.sym("push2"), s.key) for s in specs if s.sym("push2")]
+    if push_specs:
+        secids = ",".join(sec for sec, _ in push_specs)
+        url = f"https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&secids={secids}"
+        try:
+            resp = _get(url)
+            if resp.status_code == 200:
+                diff = ((json.loads(resp.text).get("data") or {}).get("diff")) or []
+                key_by_code = {sec.split(".")[-1]: key for sec, key in push_specs}
+                for row in diff:
+                    code = str(row.get("f12") or "")
+                    key = key_by_code.get(code)
+                    if not key:
+                        continue
+                    value = _f(row.get("f2"))
+                    chg = _f(row.get("f4"))
+                    prev = (value - chg) if (value is not None and chg is not None) else None
+                    q = _mk_quote(value, prev, chg_pct=_f(row.get("f3")))
+                    if q:
+                        out[key] = q
+        except (requests.RequestException, ValueError, TypeError):
+            pass
+
+    # 5b. akshare library fallback for anything still missing (best effort).
+    missing = [s for s in specs if s.key not in out]
+    if missing:
+        _fetch_akshare_lib(missing, out)
+    return out
+
+
+def _fetch_akshare_lib(specs: list[Spec], out: dict[str, dict[str, Any]]) -> None:
+    try:
+        import akshare as ak
+    except Exception:
+        return
+
+    have = set(out)
+
+    def setq(key: str, value: Any, prev: Any = None, pct: Any = None, sdate: str | None = None) -> None:
+        if key in have:
+            return
+        q = _mk_quote(_f(value), _f(prev), chg_pct=_f(pct), session_date=sdate)
+        if q:
+            out[key] = q
+            have.add(key)
+
+    # Global spot (US indices, Nikkei, KOSPI, DXY).
+    if any(s.kind in ("index", "dxy") for s in specs):
+        try:
+            df = ak.index_global_spot_em()
+            by_name = {str(r.get("名称", "")).strip(): r for _, r in df.iterrows()}
+            for name_key, key in (
+                ("标普500", "GSPC"), ("纳斯达克", "IXIC"), ("道琼斯", "DJI"),
+                ("日经225", "N225"), ("韩国KOSPI", "KS11"), ("美元指数", "DXY"),
+            ):
+                r = by_name.get(name_key)
+                if r is not None:
+                    setq(key, r.get("最新价"), r.get("昨收价"), r.get("涨跌幅"))
+        except Exception:
+            pass
+
+    # US daily via sina (close-to-close) for US indices still missing.
+    us_keys = {"GSPC": ".INX", "IXIC": ".IXIC", "DJI": ".DJI"}
+    fn_us = getattr(ak, "index_us_daily_sina", None)
+    if fn_us:
+        for key, sym in us_keys.items():
+            if key in have:
+                continue
+            try:
+                df = fn_us(symbol=sym)
+                if df is not None and len(df) >= 2:
+                    cur = float(df.iloc[-1]["close"])
+                    prev = float(df.iloc[-2]["close"])
+                    setq(key, cur, prev, None, str(df.iloc[-1]["date"])[:10])
+            except Exception:
+                continue
+
+
+# ---------------------------------------------------------------------------
+# Source 6: yfinance (last resort)
+# ---------------------------------------------------------------------------
+
+
+def _fetch_yfinance(specs: list[Spec]) -> dict[str, dict[str, Any]]:
+    try:
+        import yfinance as yf
+    except Exception:
+        return {}
+    symbols = [s.sym("yahoo") for s in specs if s.sym("yahoo")]
+    if not symbols:
+        return {}
+    try:
+        df = yf.download(symbols, period="5d", interval="1d", auto_adjust=False,
+                         progress=False, threads=False, timeout=8)
+    except Exception as exc:
+        raise BlockedSource(f"yfinance: {exc}") from exc
+    out: dict[str, dict[str, Any]] = {}
+    if df is None or getattr(df, "empty", True) or "Close" not in df:
+        return out
+    close = df["Close"]
+    for spec in specs:
+        sym = spec.sym("yahoo")
+        if not sym:
+            continue
+        try:
+            series = close[sym].dropna() if hasattr(close, "columns") and sym in close.columns else None
+            if series is None or len(series) < 2:
+                continue
+            q = _mk_quote(float(series.iloc[-1]), float(series.iloc[-2]), session_date=str(series.index[-1])[:10])
+            if q:
+                out[spec.key] = q
+        except Exception:
+            continue
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Orchestration
+# ---------------------------------------------------------------------------
+
+# Ordered chain. Each step is resolved by name at call time (globals()[f"_fetch_{name}"])
+# so a test can monkeypatch ``overseas_multi._fetch_yahoo`` etc. and the runner picks it up.
+SOURCE_ORDER: list[str] = ["yahoo", "stooq", "sina", "tencent", "akshare", "yfinance"]
+
+# Hard wall-clock budget (seconds) per provider. A provider exceeding it is abandoned so the
+# whole overseas step stays bounded even when several upstreams hang or rate-limit.
+PROVIDER_BUDGET: dict[str, int] = {"sina": 10, "tencent": 10, "akshare": 12, "yahoo": 6, "stooq": 5, "yfinance": 6}
+
+
+def _select_specs(symbols_cfg: dict[str, Any] | None) -> list[Spec]:
+    """Return the spec list to fetch.
+
+    ``symbols_cfg`` mirrors config.yaml's overseas.symbols mapping
+    ``{"US": [...], "JP": [...], "KR": [...]}``. When provided we keep only the
+    default specs whose Yahoo symbol is in the configured set (plus always keep
+    fx / commodities defaults); when absent we use the full default set.
+    """
+    if not symbols_cfg:
+        return list(ALL_SPECS)
+    wanted: set[str] = set()
+    for grp in symbols_cfg.values():
+        for sym in grp or []:
+            wanted.add(str(sym))
+    if not wanted:
+        return list(ALL_SPECS)
+    chosen = [s for s in ALL_SPECS if s.sym("yahoo") in wanted or s.kind in ("fx", "commodity", "leader")]
+    return chosen or list(ALL_SPECS)
+
+
+def fetch_overseas_multi(
+    symbols_cfg: dict[str, Any] | None = None,
+) -> tuple[dict[str, Any] | None, dict[str, Any] | None, dict[str, Any], dict[str, dict[str, Any]]]:
+    asof = _now_iso()
+    specs = _select_specs(symbols_cfg)
+    filled: dict[str, dict[str, Any]] = {}
+
+    provenance: dict[str, dict[str, Any]] = {
+        name: {"status": "unavailable", "count": 0, "reason": None, "latency_ms": 0,
+               "_primary": 0, "_fallback": 0}
+        for name in SOURCE_ORDER
+    }
+
+    from concurrent.futures import ThreadPoolExecutor, TimeoutError as _FutTimeout
+
+    for idx, name in enumerate(SOURCE_ORDER):
+        fn: Callable[[list[Spec]], dict[str, dict[str, Any]]] = globals()[f"_fetch_{name}"]
+        remaining = [s for s in specs if s.key not in filled]
+        if not remaining:
+            break
+        entry = provenance[name]
+        t0 = time.monotonic()
+        budget = PROVIDER_BUDGET.get(name, 8)
+        _ex = ThreadPoolExecutor(max_workers=1)
+        try:
+            got = _ex.submit(fn, remaining).result(timeout=budget) or {}
+        except _FutTimeout:
+            entry["latency_ms"] = int((time.monotonic() - t0) * 1000)
+            entry["reason"] = f"timeout>{budget}s"
+            _ex.shutdown(wait=False, cancel_futures=True)
+            continue
+        except BlockedSource as exc:
+            _ex.shutdown(wait=False, cancel_futures=True)
+            entry["latency_ms"] = int((time.monotonic() - t0) * 1000)
+            entry["reason"] = str(exc)[:240]
+            continue
+        except Exception as exc:  # noqa: BLE001 - any source failure must not abort the others
+            _ex.shutdown(wait=False, cancel_futures=True)
+            entry["latency_ms"] = int((time.monotonic() - t0) * 1000)
+            entry["reason"] = f"{type(exc).__name__}: {exc}"[:240]
+            continue
+        _ex.shutdown(wait=False)
+        entry["latency_ms"] = int((time.monotonic() - t0) * 1000)
+        won = 0
+        for key, quote in got.items():
+            if key in filled or key not in SPEC_BY_KEY or not quote or quote.get("value") is None:
+                continue
+            filled[key] = {**quote, "asof": asof}
+            won += 1
+            if idx == 0:
+                entry["_primary"] += 1
+            else:
+                entry["_fallback"] += 1
+        if won:
+            entry["count"] = won
+
+    # Finalise provenance status semantics.
+    for entry in provenance.values():
+        if entry["_primary"] > 0:
+            entry["status"] = "ok"
+        elif entry["_fallback"] > 0:
+            entry["status"] = "fallback"
+        else:
+            entry["status"] = "unavailable"
+        entry.pop("_primary", None)
+        entry.pop("_fallback", None)
+
+    us_obj = _build_us_obj(filled, asof)
+    jpkr_obj = _build_jpkr_obj(filled, asof)
+    extras = _build_extras(filled)
+
+    if us_obj is None and jpkr_obj is None and not (extras["leaders"] or extras["commodities"] or extras["fx"]):
+        raise RuntimeError("all overseas sources failed (no quotes from any provider)")
+
+    return us_obj, jpkr_obj, extras, provenance
+
+
+def _build_us_obj(filled: dict[str, dict[str, Any]], asof: str) -> dict[str, Any] | None:
+    indices: list[dict[str, Any]] = []
+    for spec in US_INDEX:
+        q = filled.get(spec.key)
+        if not q:
+            continue
+        indices.append(
+            {
+                "code": spec.key,
+                "name": spec.name,
+                "value": q["value"],
+                "prev_close": q["prev_close"],
+                "chg": q["chg"],
+                "chg_pct": q["chg_pct"],
+                "session_date": q["session_date"],
+                "asof": asof,
+            }
+        )
+
+    bond_fx: dict[str, Any] = {"us10y_pct": None, "us10y_bp": None, "dxy": None, "dxy_chg_pct": None, "asof": asof}
+    tnx = filled.get("TNX")
+    if tnx and tnx.get("value") is not None:
+        # ^TNX quotes yield in percent*1 (e.g. 42.0 -> 4.2%); normalise if it looks scaled.
+        raw = tnx["value"]
+        bond_fx["us10y_pct"] = _r(raw / 10.0 if raw and raw > 20 else raw, 2)
+        chg = tnx.get("chg")
+        if chg is not None:
+            bond_fx["us10y_bp"] = int(round((chg / 10.0 if chg and abs(chg) > 5 else chg) * 100))
+    dxy = filled.get("DXY")
+    if dxy:
+        bond_fx["dxy"] = dxy.get("value")
+        bond_fx["dxy_chg_pct"] = dxy.get("chg_pct")
+
+    if not indices and bond_fx["us10y_pct"] is None and bond_fx["dxy"] is None:
+        return None
+    return {"indices": indices, "bond_fx": bond_fx}
+
+
+def _build_jpkr_obj(filled: dict[str, dict[str, Any]], asof: str) -> dict[str, Any] | None:
+    n225 = filled.get("N225")
+    ks = filled.get("KS11")
+    jpy = filled.get("USDJPY")
+    krw = filled.get("USDKRW")
+    obj = {
+        "nikkei225": n225["value"] if n225 else None,
+        "nikkei_chg_pct": n225["chg_pct"] if n225 else None,
+        "nikkei_session_date": n225["session_date"] if n225 else None,
+        "usdjpy": jpy["value"] if jpy else None,
+        "usdjpy_chg_pct": jpy["chg_pct"] if jpy else None,
+        "kospi": ks["value"] if ks else None,
+        "kospi_chg_pct": ks["chg_pct"] if ks else None,
+        "kospi_session_date": ks["session_date"] if ks else None,
+        "usdkrw": krw["value"] if krw else None,
+        "asof": asof,
+    }
+    if all(obj[k] is None for k in ("nikkei225", "kospi", "usdjpy", "usdkrw")):
+        return None
+    return obj
+
+
+def _build_extras(filled: dict[str, dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    leaders: list[dict[str, Any]] = []
+    for spec in US_LEADERS + JP_LEADERS + KR_LEADERS:
+        q = filled.get(spec.key)
+        if not q:
+            continue
+        leaders.append(
+            {"code": spec.key, "name": spec.name, "value": q["value"], "chg_pct": q["chg_pct"], "region": spec.region}
+        )
+    commodities: list[dict[str, Any]] = []
+    for spec in COMMODITY:
+        q = filled.get(spec.key)
+        if not q:
+            continue
+        commodities.append({"name": spec.name, "value": q["value"], "chg_pct": q["chg_pct"], "unit": spec.unit})
+    fx: list[dict[str, Any]] = []
+    for spec in FX:
+        q = filled.get(spec.key)
+        if not q:
+            continue
+        fx.append({"pair": spec.name, "value": q["value"], "chg_pct": q["chg_pct"]})
+    return {"leaders": leaders, "commodities": commodities, "fx": fx}
+
+
+__all__ = ["fetch_overseas_multi", "Spec", "BlockedSource"]

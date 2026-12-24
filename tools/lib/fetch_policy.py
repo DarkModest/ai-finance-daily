@@ -192,7 +192,10 @@ def dedupe_and_clean_news(items: list[dict[str, Any]], max_items: int = 300) -> 
             continue
         published_at = str(item.get("published_at", ""))
         minute_key = published_at[:16]
-        dedupe_key = hashlib.sha1(f"{title}|{minute_key}".encode("utf-8")).hexdigest()
+        # Announcements share a date-only minute (00:00) and often a generic title, so include
+        # code + url in the key to keep distinct company filings instead of collapsing them.
+        disc = f"{item.get('code') or ''}|{item.get('url') or ''}"
+        dedupe_key = hashlib.sha1(f"{title}|{minute_key}|{disc}".encode("utf-8")).hexdigest()
         if dedupe_key in seen:
             dropped += 1
             continue

@@ -43,12 +43,21 @@ sources:
     timeout_sec: 15
     retries: 1
     on_block: "degrade"                       # degrade=降级为 0 条并记 data_status；raise=中止
+  news:                                       # 多源 A 股快讯/政策（tools/sources/news_cn.py）
+    enabled: true
+    max_total: 300                            # 去重后总量上限
+    per_source_timeout_sec: 12
+  market_cn:                                  # 公告 / 全行业 / 资金情绪（tools/sources/market_cn_extra.py）
+    announcements_enabled: true
+    industry_full: true                       # 全行业（THS/东财/申万），不截断前 20
+    fund_extras: true                         # 行业资金流/龙虎榜/跌停池/两融
   overseas:
     provider: "yfinance"
+    multi_source: true                        # 优先多源兜底（Yahoo/Stooq/新浪/腾讯/akshare）
     markets: ["US", "JP", "KR"]
     symbols:
-      US: ["^GSPC", "^IXIC", "^DJI", "^SOX", "^VIX", "^TNX", "DX-Y.NYB"]
-      JP: ["^N225", "JPY=X"]
+      US: ["^GSPC", "^IXIC", "^DJI", "^SOX", "^VIX", "^TNX", "^TYX", "^IRX", "DX-Y.NYB"]
+      JP: ["^N225", "^KQ11", "JPY=X"]
       KR: ["^KS11", "KRW=X"]
     timeout_sec: 25
     http_timeout_sec: 8

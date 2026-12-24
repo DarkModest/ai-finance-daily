@@ -6,6 +6,20 @@
   var themeBtn = document.getElementById('themeToggle');
   var themeLabel = document.getElementById('themeLabel');
 
+  /* ---------- 吸顶目录高度 → CSS 变量（锚点不被遮挡） ---------- */
+  function syncTocHeight() {
+    var toc = document.querySelector('.toc');
+    var h = toc ? Math.round(toc.getBoundingClientRect().height) : 0;
+    root.style.setProperty('--toc-h', h + 'px');
+  }
+  syncTocHeight();
+  window.addEventListener('resize', syncTocHeight);
+  window.addEventListener('load', syncTocHeight);
+  if (window.ResizeObserver) {
+    var tocEl = document.querySelector('.toc');
+    if (tocEl) { try { new ResizeObserver(syncTocHeight).observe(tocEl); } catch (e) {} }
+  }
+
   function readStoredTheme() {
     try { return localStorage.getItem('afd-theme'); } catch (e) { return null; }
   }

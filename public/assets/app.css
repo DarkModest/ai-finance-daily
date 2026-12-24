@@ -192,7 +192,7 @@ img,svg{display:block; max-width:100%}
 .fine{margin-top:10px; font:400 11.5px/1.75 var(--sans); color:var(--muted)}
 .mark{
   display:inline-block; vertical-align:.12em; margin-left:6px; white-space:nowrap;
-  font:700 10.5px/1.35 var(--sans); letter-spacing:.02em;
+  font:700 11px/1.35 var(--sans); letter-spacing:.02em;
   color:var(--accent); border:1px solid currentColor; padding:0 4px;
 }
 
@@ -212,7 +212,7 @@ img,svg{display:block; max-width:100%}
 .idx-table tbody tr:last-child th,.idx-table tbody tr:last-child td{border-bottom:0}
 .idx-table tbody th{text-align:left; font-weight:600}
 .idx-name{display:block; font-family:var(--serif); font-size:14.5px; line-height:1.35; letter-spacing:.02em}
-.idx-code{display:block; font:500 9.5px/1.4 var(--sans); color:var(--muted); letter-spacing:.08em}
+.idx-code{display:block; font:500 11px/1.4 var(--sans); color:var(--muted); letter-spacing:.08em}
 .idx-val{font-family:var(--serif); font-weight:600; font-size:17px; padding-left:10px !important; white-space:nowrap}
 .idx-chg{font-family:var(--sans); font-weight:600; font-size:13px; padding-left:10px !important; white-space:nowrap}
 .tri{font-size:8px; margin-right:3px; vertical-align:1px}
@@ -286,11 +286,11 @@ img,svg{display:block; max-width:100%}
 .w-col:last-child{padding-right:0}
 .w-top{display:flex; justify-content:space-between; align-items:baseline; gap:8px; padding-bottom:6px; border-bottom:1px solid var(--band-rule)}
 .w-top h3{font-family:var(--serif); font-weight:700; font-size:22px; line-height:1.25; letter-spacing:.03em}
-.watch .mark{color:var(--band-mark); font-size:10px; margin-left:0}
+.watch .mark{color:var(--band-mark); font-size:11px; margin-left:0}
 .w-signal{display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; margin-top:10px; font:500 12px/1.5 var(--sans); color:var(--band-muted)}
 .w-signal b{font-family:var(--serif); font-weight:700; font-size:19px; line-height:1.2; color:var(--band-mark)}
 .w-body{margin-top:7px; font-size:13.5px; line-height:1.75; color:var(--band-fg)}
-.w-src{margin-top:auto; padding-top:12px; font:500 10.5px/1.6 var(--sans); color:var(--band-muted); letter-spacing:.01em}
+.w-src{margin-top:auto; padding-top:12px; font:500 11px/1.6 var(--sans); color:var(--band-muted); letter-spacing:.01em}
 
 /* ---------- 03 动态主线 ---------- */
 .ml-grid{display:grid; grid-template-columns:repeat(5,minmax(0,1fr))}
@@ -300,14 +300,14 @@ img,svg{display:block; max-width:100%}
 .ml-top{display:flex; align-items:baseline; gap:8px; border-top:1px solid var(--rule-strong); padding-top:8px}
 .ml-rank{font:700 11px/1.4 var(--sans); color:var(--muted); letter-spacing:.05em}
 .ml-top h3{font-family:var(--serif); font-weight:700; font-size:19px; line-height:1.35; letter-spacing:.02em}
-.ml-top .mark{vertical-align:0; font-size:9.5px; padding:0 3px; margin-left:4px}
-.ml-alias{font:500 10.5px/1.3 var(--sans); color:var(--muted); letter-spacing:.02em; margin-left:2px; white-space:nowrap}
+.ml-top .mark{vertical-align:0; font-size:11px; padding:0 3px; margin-left:4px}
+.ml-alias{font:500 11px/1.3 var(--sans); color:var(--muted); letter-spacing:.02em; margin-left:2px; white-space:nowrap}
 .ml-chg{margin-top:8px; font-family:var(--serif); font-weight:700; font-size:clamp(28px,2.8vw,36px); line-height:1.1; letter-spacing:-.01em}
 .ml-bar{display:block; height:4px; margin-top:7px; background:var(--rule)}
 .ml-bar > span{display:block; height:100%; background:var(--up)}
 .ml-dl{margin-top:13px}
 .ml-dl > div{padding:6px 0; border-top:1px solid var(--rule)}
-.ml-dl dt{font:600 10px/1.5 var(--sans); color:var(--muted); letter-spacing:.1em}
+.ml-dl dt{font:600 11px/1.5 var(--sans); color:var(--muted); letter-spacing:.1em}
 .ml-dl dd{font-size:13.5px; line-height:1.55; font-weight:500}
 
 /* ---------- 04 美日韩 ---------- */
@@ -366,7 +366,7 @@ img,svg{display:block; max-width:100%}
 .wire-item{padding:10px 0; border-bottom:1px solid var(--rule)}
 .wire-item:last-child{border-bottom:0}
 .wire-h{font-family:var(--serif); font-weight:700; font-size:15.5px; line-height:1.5; letter-spacing:.01em}
-.wire-h .mark{font-size:9.5px; padding:0 3px; margin-left:4px; vertical-align:1px}
+.wire-h .mark{font-size:11px; padding:0 3px; margin-left:4px; vertical-align:1px}
 .wire-note{margin-top:2px; font-size:13px; line-height:1.65; color:var(--ink-soft)}
 .wire-src{display:flex; align-items:center; gap:8px; margin-top:5px; font:500 11px/1.5 var(--sans); color:var(--muted); letter-spacing:.01em}
 .wire-src .w-time{padding-left:8px; border-left:1px solid var(--rule)}
@@ -410,7 +410,7 @@ img,svg{display:block; max-width:100%}
 .arc-row{display:grid; grid-template-columns:76px minmax(0,1fr) auto; gap:16px; align-items:center; padding:13px 2px}
 .arc-list > li:hover .arc-row{background:var(--paper-2)}
 .arc-day{display:block; font-family:var(--serif); font-weight:700; font-size:36px; line-height:1; letter-spacing:-.02em}
-.arc-meta{display:block; margin-top:3px; font:500 10.5px/1.5 var(--sans); color:var(--muted); letter-spacing:.02em}
+.arc-meta{display:block; margin-top:3px; font:500 11px/1.5 var(--sans); color:var(--muted); letter-spacing:.02em}
 .arc-main{min-width:0}
 .arc-title{
   display:block; padding:0; border:0; background:none; text-align:left; overflow-wrap:anywhere;
@@ -419,7 +419,7 @@ img,svg{display:block; max-width:100%}
 .arc-title:hover{color:var(--accent); text-decoration:underline; text-underline-offset:3px; text-decoration-thickness:1px}
 .arc-tags{display:flex; flex-wrap:wrap; gap:5px; margin-top:6px}
 .tag{
-  font:500 10.5px/1.5 var(--sans); padding:1px 6px; color:var(--muted);
+  font:500 11px/1.5 var(--sans); padding:1px 6px; color:var(--muted);
   border:1px solid var(--rule); white-space:nowrap; letter-spacing:.02em;
 }
 .tag.is-watch{color:var(--accent); border-color:currentColor}
@@ -429,7 +429,7 @@ img,svg{display:block; max-width:100%}
   font:600 11.5px/1.4 var(--sans); padding:5px 8px; white-space:nowrap;
   background:transparent; color:var(--ink-soft); border:1px solid var(--rule);
 }
-.ed .ed-t{font-weight:400; font-size:10.5px; opacity:.75; margin-left:2px}
+.ed .ed-t{font-weight:400; font-size:11px; opacity:.75; margin-left:2px}
 .ed:hover{border-color:var(--ink); color:var(--ink)}
 .ed[aria-pressed="true"]{background:var(--accent); color:var(--on-accent); border-color:var(--accent)}
 .ed[aria-pressed="true"] .ed-t{opacity:.88}
@@ -522,7 +522,7 @@ img,svg{display:block; max-width:100%}
   .ml,.ml:nth-child(odd),.ml:nth-child(even){padding:0; border-left:0; border-top:0; margin-top:0}
   .ml + .ml{border-top:1px solid var(--rule); padding-top:16px; margin-top:16px}
   .ml-top{padding-top:7px}
-  .ticker-label{padding:0 10px; font-size:10.5px; gap:5px}
+  .ticker-label{padding:0 10px; font-size:11px; gap:5px}
   .sec-note,.watch-note{margin-left:0; flex-basis:100%}
   .stat-big{font-size:32px}
   .gl-table{font-size:13px}
@@ -589,6 +589,145 @@ main section{scroll-margin-top:54px}
 .muted-note{font:400 12px/1.6 var(--sans);color:var(--muted)}
 .ticker-label::after{content:none}
 @media (max-width:400px){.ticker-label span{display:none}.ticker-label::after{content:"行情"}}
-.wire-url{margin-left:auto;color:var(--accent);text-decoration:none;font-size:10.5px}
+.wire-url{margin-left:auto;color:var(--accent);text-decoration:none;font-size:11px}
 .wire-url:hover{text-decoration:underline}
+
+/* ============================================================
+   SLICE D — 手机竖屏（portrait）阅读优化
+   只在窄屏生效，桌面大报版式零改动。
+   ============================================================ */
+/* 粘性目录/锚点偏移：JS 写入 --toc-h，保证锚点标题不被吸顶导航遮挡 */
+html{scroll-padding-top:calc(var(--toc-h, 56px) + 14px)}
+main section,.watch{scroll-margin-top:calc(var(--toc-h, 56px) + 14px)}
+
+@media (max-width:640px){
+  /* —— 安全区 + 基础字号 —— */
+  .wrap{padding-left:max(16px, env(safe-area-inset-left)); padding-right:max(16px, env(safe-area-inset-right))}
+  .footer{padding-bottom:calc(34px + env(safe-area-inset-bottom))}
+  .ticker-label{padding-left:max(10px, env(safe-area-inset-left))}
+
+  /* —— 吸顶快捷目录：单行横向滚动，触控 >=44 —— */
+  .toc{flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch;
+       gap:0; padding:0; margin:0 0 12px; scrollbar-width:none; background:var(--paper)}
+  .toc::-webkit-scrollbar{display:none}
+  .toc a{flex:0 0 auto; display:inline-flex; align-items:center; min-height:44px;
+         padding:8px 13px; border:0; border-right:1px solid var(--rule); border-radius:0;
+         white-space:nowrap; font-size:13px}
+  .toc a:last-child{border-right:0}
+
+  /* —— 交互控件统一 44px 触控高度 —— */
+  .skip-link{min-height:44px; display:inline-flex; align-items:center}
+  .theme-btn{min-height:44px; padding:8px 12px; gap:6px}
+  .chip{min-height:44px; padding:10px 14px; display:inline-flex; align-items:center}
+  .clear-btn{min-height:44px; padding:10px 14px; display:inline-flex; align-items:center}
+  .tool-btn{min-height:44px; padding:10px 16px; display:inline-flex; align-items:center; justify-content:center}
+  .acc-btn{min-height:52px; padding:14px 2px}
+  .rs-step{min-height:44px; padding:10px 14px; display:inline-flex; align-items:center}
+  .rs-open{min-height:44px; padding:10px 14px; display:inline-flex; align-items:center}
+  .ed{min-height:44px; padding:9px 12px; display:inline-flex; align-items:center; gap:4px}
+  .arc-title{min-height:44px; display:flex; align-items:center; width:100%}
+  .arc-back{min-height:44px; display:inline-flex; align-items:center}
+  .pg-btn,.pg-num{min-height:44px; min-width:44px; padding:10px 12px; display:inline-flex; align-items:center; justify-content:center}
+  .arc-empty button{min-height:44px; padding:10px 16px}
+  .anchor-link{display:inline-flex; align-items:center; min-height:44px; padding:0 6px; vertical-align:middle}
+  .wire-url{margin-left:auto; display:inline-flex; align-items:center; min-height:44px; padding-left:10px; font-size:11.5px}
+  .search-field input{min-height:44px; font-size:16px}
+
+  /* —— 正文字号下限：正文 >=14，次级/元信息 >=11 —— */
+  .wire-note{font-size:14px}
+  .w-body{font-size:14px}
+  .ml-dl dd{font-size:14px}
+  .idx-code{font-size:11px}
+  .arc-meta{font-size:11px}
+  .tag{font-size:11px}
+  .ed .ed-t{font-size:11px}
+  .w-src{font-size:11px}
+  .ml-dl dt{font-size:11px}
+  .mark{font-size:11px}
+  .wire-h .mark,.ml-top .mark,.watch .mark{font-size:11px; padding:0 3px}
+  .tri{font-size:11px}
+  .gl-sub{font-size:11px}
+  .wire-src{font-size:11.5px}
+  .sec-note,.watch-note{font-size:12px}
+  .lede-main p{font-size:15px}
+
+  /* —— 01 A股指数表 → 卡片堆叠 —— */
+  .idx-table{display:block; font-size:14px}
+  .idx-table thead{position:absolute; width:1px; height:1px; margin:-1px; padding:0;
+                   overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0}
+  .idx-table tbody{display:block}
+  .idx-table tbody tr{
+    display:grid; grid-template-columns:minmax(0,1fr) auto;
+    grid-template-areas:"name chg" "val amt"; gap:6px 12px;
+    padding:13px 15px; margin:0 0 10px;
+    border:1px solid var(--rule); border-left:3px solid var(--rule-strong); border-radius:8px;
+    background:var(--paper-2)
+  }
+  .idx-table tbody tr:last-child{margin-bottom:0}
+  .idx-table tbody th{grid-area:name; border:0; padding:0; text-align:left; font-weight:600}
+  .idx-table .idx-name{font-size:16px}
+  .idx-table .idx-code{letter-spacing:.06em}
+  .idx-table tbody td{border:0; padding:0}
+  .idx-table .idx-val{grid-area:val; display:flex; flex-direction:column; gap:1px;
+                      font-size:18px; padding:0 !important; padding-left:0 !important}
+  .idx-table .idx-val::before{content:"点位"; font:600 11px/1.3 var(--sans); color:var(--muted); letter-spacing:.06em}
+  .idx-table .idx-amt{grid-area:amt; display:flex; flex-direction:column; align-items:flex-end; gap:1px;
+                      text-align:right; font-size:14px; padding:0 !important; padding-left:0 !important}
+  .idx-table .idx-amt::before{content:"成交额"; font:600 11px/1.3 var(--sans); color:var(--muted); letter-spacing:.06em}
+  .idx-table .idx-chg{grid-area:chg; justify-self:end; align-self:start; white-space:nowrap;
+                      font-size:14px; padding:3px 11px !important; padding-left:11px !important;
+                      border:1px solid currentColor; border-radius:999px}
+  .idx-table .idx-chg.flat{border-color:var(--rule); color:var(--muted)}
+
+  /* —— 02 量能/资金/情绪 → 卡片 —— */
+  .ov-stats{display:grid; grid-template-columns:1fr; gap:12px; padding-left:0}
+  .stat{padding:14px 15px; border:1px solid var(--rule); border-radius:8px; background:var(--paper-2)}
+  .stat + .stat{border-top:1px solid var(--rule); padding-top:14px}
+  .stat + .stat:last-child{padding-bottom:14px}
+  .breadth{margin-top:14px}
+  .breadth-bar{height:14px; border-radius:4px; overflow:hidden}
+  .breadth-foot{font-size:12px}
+
+  /* —— 04 美日韩表 → 卡片堆叠 —— */
+  .gl-table{display:block; font-size:14px}
+  .gl-table thead{position:absolute; width:1px; height:1px; margin:-1px; padding:0;
+                  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0}
+  .gl-table tbody{display:block}
+  .gl-table tr.gl-grp{display:block; margin:16px 0 8px}
+  .gl-table tr.gl-grp:first-child{margin-top:0}
+  .gl-table tr.gl-grp th{display:block; padding:0 !important; border:0 !important; text-align:left}
+  .gl-table tbody tr:not(.gl-grp){
+    display:grid; grid-template-columns:minmax(0,1fr) auto auto;
+    grid-template-areas:"name val chg"; align-items:center; gap:8px;
+    padding:11px 13px; margin:0 0 8px;
+    border:1px solid var(--rule); border-radius:8px; background:var(--paper-2)
+  }
+  .gl-table tbody tr:not(.gl-grp) th{grid-area:name; border:0; padding:0; text-align:left; font-size:14.5px}
+  .gl-table tbody tr:not(.gl-grp) td{border:0; padding:0}
+  .gl-table .g-val{grid-area:val; text-align:right; font-size:15px; white-space:nowrap; padding:0 !important; padding-left:0 !important}
+  .gl-table .g-val::before{content:"最新 "; font:600 11px/1.4 var(--sans); color:var(--muted); letter-spacing:.04em}
+  .gl-table .g-chg{grid-area:chg; justify-self:end; min-width:66px; text-align:center; white-space:nowrap;
+                   font-size:14px; padding:3px 10px !important; padding-left:10px !important;
+                   border:1px solid currentColor; border-radius:999px}
+  .gl-table .g-chg.flat{border-color:var(--rule); color:var(--muted)}
+
+  /* —— 05 归档列表 → 卡片 —— */
+  .arc-list{border-top:0}
+  .arc-list > li{border:0; margin-bottom:10px}
+  .arc-list > li:last-child{margin-bottom:0}
+  .arc-row{grid-template-columns:62px minmax(0,1fr); gap:8px 12px; align-items:start;
+           padding:13px 14px; border:1px solid var(--rule); border-radius:8px; background:var(--paper-2)}
+  .arc-list > li:hover .arc-row{background:var(--paper-2)}
+  .arc-day{font-size:30px}
+  .arc-eds{grid-column:1 / -1; justify-content:flex-start; margin-top:6px; gap:8px;
+           padding-top:9px; border-top:1px solid var(--rule)}
+}
+
+@media (max-width:400px){
+  .idx-table .idx-name{font-size:15px}
+  .idx-table .idx-val{font-size:17px}
+  .gl-table tbody tr:not(.gl-grp){grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"name chg" "val val"}
+  .gl-table .g-val{text-align:left; padding-top:2px !important}
+  .gl-table .g-chg{min-width:0}
+}
 

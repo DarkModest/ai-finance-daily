@@ -383,6 +383,7 @@ def render_site(
         retention_days=int(config["archive"]["retention_days"]),
         aliases=alias_rev,
         watchlist_sectors=wl_sectors,
+        generated_at=(data.get("meta") or {}).get("generated_at"),
     )
 
     # Enrich mainlines for template watch badge
@@ -441,6 +442,11 @@ def render_site(
 
 
 def main(argv: list[str] | None = None) -> int:
+    for _s in (sys.stdout, sys.stderr):
+        try:
+            _s.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
     parser = argparse.ArgumentParser(description="Render AI Finance Daily static site")
     parser.add_argument("--data", required=True, help="Path to data.json")
     parser.add_argument("--report", default=None, help="Optional pre-written report.json")

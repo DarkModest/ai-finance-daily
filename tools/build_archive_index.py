@@ -94,6 +94,7 @@ def build_archive_index(
     retention_days: int = 365,
     aliases: dict[str, str] | None = None,
     watchlist_sectors: list[str] | None = None,
+    generated_at: str | None = None,
 ) -> dict[str, Any]:
     pub = Path(public_dir)
     ref_day = today or datetime.now(TZ_SHANGHAI).date()
@@ -102,7 +103,7 @@ def build_archive_index(
     sectors = sorted({s for e in entries for s in e.get("sectors") or []})
     payload = {
         "schema_version": "1.0",
-        "generated_at": datetime.now(TZ_SHANGHAI).isoformat(timespec="seconds"),
+        "generated_at": generated_at or datetime.now(TZ_SHANGHAI).isoformat(timespec="seconds"),
         "retention_days": retention_days,
         "cutoff_date": cutoff,
         "count": len(entries),

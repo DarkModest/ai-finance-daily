@@ -19,3 +19,8 @@ cache/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local verification artifacts (screenshots / probes)
+_verify_shots/
+_verify_notes/
+_probe_*.py

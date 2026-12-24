@@ -1,0 +1,164 @@
+"""Fully offline tests for tools/sources/market_cn_extra.py.
+
+No network: every akshare call the module makes is monkeypatched with fake
+DataFrames (or a fake failure). Covers:
+  1. full industry coverage is NOT truncated to 20 (40-row fake -> >=40),
+  2. announcement item shape + ``time`` HH:MM format,
+  3. ``build_news_sector_links`` matches a watchlist keyword,
+  4. ``fetch_fund_extras`` tolerates one sub-source failing.
+"""
+from __future__ import annotations
+
+import re
+from datetime import date
+
+import pandas as pd
+import pytest
+
+from tools.sources import market_cn_extra as mce
+
+
+def _industry_summary_df(n: int = 40) -> pd.DataFrame:
+    rows = []
+    for i in range(n):
+        rows.append(
+            {
+                "序号": i + 1,
+                "板块": f"行业{i:02d}",
+                "涨跌幅": round(1.5 - i * 0.1, 2),
+                "总成交量": 100.0 + i,
+                "总成交额": 50.0 + i,
+                "净流入": 3.0,
+                "上涨家数": 10 + i,
+                "下跌家数": 5,
+                "均价": 12.3,
+                "领涨股": f"龙头{i}",
+                "领涨股-最新价": 9.9,
+                "领涨股-涨跌幅": 5.5,
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def _industry_name_ths_df() -> pd.DataFrame:
+    return pd.DataFrame([{"name": f"行业{i:02d}", "code": f"88{i:04d}"} for i in range(40)])
+
+
+def _concept_em_df() -> pd.DataFrame:
+    return pd.DataFrame(
+        [
+            {"板块名称": "CPO", "板块代码": "BK0999", "涨跌幅": 3.2, "上涨家数": 30, "下跌家数": 4, "领涨股票": "某股", "领涨股票-涨跌幅": 10.0},
+            {"板块名称": "存储芯片", "板块代码": "BK0888", "涨跌幅": 2.1, "上涨家数": 20, "下跌家数": 6, "领涨股票": "另一股", "领涨股票-涨跌幅": 8.0},
+        ]
+    )
+
+
+# --------------------------------------------------------------------------- #
+# 1. full industry coverage not truncated
+# --------------------------------------------------------------------------- #
+def test_full_industry_not_truncated(monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("push2 rate limited 限流")
+
+    monkeypatch.setattr("akshare.stock_board_industry_name_ths", lambda *a, **k: _industry_name_ths_df())
+    monkeypatch.setattr("akshare.stock_board_industry_summary_ths", lambda *a, **k: _industry_summary_df(40))
+    monkeypatch.setattr("akshare.stock_board_industry_name_em", boom)   # secondary blocked
+    monkeypatch.setattr("akshare.index_spot_sw", boom)                  # supplementary blocked
+    monkeypatch.setattr("akshare.stock_board_concept_name_em", lambda *a, **k: _concept_em_df())
+
+    boards, prov = mce.fetch_industry_boards_full()
+    industry = [b for b in boards if b["board_type"] == "industry"]
+    concept = [b for b in boards if b["board_type"] == "concept"]
+
+    assert len(industry) >= 40, f"industry truncated: {len(industry)}"
+    assert prov["industry_ths"]["status"] == "ok"
+    assert prov["industry_em"]["status"] == "blocked"
+    # fields present per public item shape
+    assert set(industry[0].keys()) == {
+        "code", "name", "chg_pct", "up_count", "down_count",
+        "turnover_yi", "leader_name", "leader_chg_pct", "board_type",
+    }
+    assert len(concept) >= 2 and all(b["board_type"] == "concept" for b in concept)
+
+
+# --------------------------------------------------------------------------- #
+# 2. announcement shape + time format
+# --------------------------------------------------------------------------- #
+def test_announcement_shape_and_time(monkeypatch):
+    em_df = pd.DataFrame(
+        [
+            {"代码": "603213", "名称": "镇洋发展", "公告标题": "关于可转债变动的公告", "公告类型": "其他", "公告日期": date(2024, 12, 20), "网址": "https://data.eastmoney.com/x.html"},
+            {"代码": "688757", "名称": "胜科纳米", "公告标题": "注册结果通知", "公告类型": "发行", "公告日期": date(2024, 12, 20), "网址": "https://data.eastmoney.com/y.html"},
+        ]
+    )
+    cn_df = pd.DataFrame(
+        [
+            {"代码": "000001", "简称": "平安银行", "公告标题": "董事会决议公告", "公告时间": "2024-12-19", "公告链接": "http://www.cninfo.com.cn/z.html"},
+        ]
+    )
+    monkeypatch.setattr("akshare.stock_notice_report", lambda *a, **k: em_df)
+    monkeypatch.setattr("akshare.stock_zh_a_disclosure_report_cninfo", lambda *a, **k: cn_df)
+
+    items, prov = mce.fetch_announcements("2024-12-20")
+    assert items, "expected announcement items"
+    for it in items:
+        assert set(it.keys()) == {"title", "source", "published_at", "time", "url", "code", "name", "raw"}
+        assert re.fullmatch(r"\d{2}:\d{2}", it["time"]), it["time"]
+        assert re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+08:00", it["published_at"]), it["published_at"]
+        assert it["title"] and it["source"]
+    sources = {it["source"] for it in items}
+    assert "东方财富" in sources and "巨潮资讯" in sources
+    assert prov["em_notice"]["status"] == "ok" and prov["em_notice"]["count"] >= 2
+    assert prov["cninfo"]["count"] >= 1
+
+
+# --------------------------------------------------------------------------- #
+# 3. news -> sector linkage matches a watchlist keyword
+# --------------------------------------------------------------------------- #
+def test_news_sector_links_match_watchlist_keyword():
+    watchlist = {
+        "sectors": ["半导体", "券商"],
+        "alias": {"半导体": ["芯片", "存储"], "券商": ["两融", "证券"]},
+    }
+    boards = [{"name": "半导体"}, {"name": "CPO"}, {"name": "券商"}]
+    news = [{"title": "国产芯片出货大增，两融余额回升", "raw": ""}]
+
+    links = mce.build_news_sector_links(news, boards, watchlist=watchlist)
+    assert len(links) == 1
+    assert links[0]["news_title"].startswith("国产芯片")
+    assert "半导体" in links[0]["sectors"]      # via alias 芯片
+    assert "券商" in links[0]["sectors"]        # via alias 两融
+    assert "半导体" in links[0]["boards"]        # literal board name in text
+
+
+# --------------------------------------------------------------------------- #
+# 4. fund extras tolerates one sub-source failing
+# --------------------------------------------------------------------------- #
+def test_fund_extras_tolerates_one_failure(monkeypatch):
+    flow_df = pd.DataFrame(
+        [{"序号": 1, "行业": "自动化设备", "行业-涨跌幅": 2.8, "流入资金": 145.5, "流出资金": 109.5, "净额": 36.0, "领涨股": "绿的谐波", "领涨股-涨跌幅": 13.5}]
+    )
+    lhb_df = pd.DataFrame(
+        [{"代码": "000063", "名称": "中兴通讯", "上榜日": date(2024, 12, 19), "涨跌幅": 9.4, "龙虎榜净买额": 1096694477.8, "上榜原因": "涨幅偏离"}]
+    )
+    margin_sse_df = pd.DataFrame(
+        [{"信用交易日期": "20241220", "融资余额": 959699763814, "融资买入额": 69469003386, "融资融券余额": 966773683858}]
+    )
+
+    def boom(*a, **k):
+        raise RuntimeError("sub-source unavailable")
+
+    monkeypatch.setattr("akshare.stock_fund_flow_industry_ths", lambda *a, **k: flow_df)
+    monkeypatch.setattr("akshare.stock_lhb_detail_em", lambda *a, **k: lhb_df)
+    monkeypatch.setattr("akshare.stock_zt_pool_dtgc_em", boom)          # this one fails
+    monkeypatch.setattr("akshare.stock_margin_sse", lambda *a, **k: margin_sse_df)
+    monkeypatch.setattr("akshare.stock_margin_szse", lambda *a, **k: pd.DataFrame())
+
+    data, prov = mce.fetch_fund_extras()  # must NOT raise
+
+    assert len(data["industry_flow"]) == 1
+    assert len(data["lhb"]) == 1
+    assert data["dt_pool"] == []                       # failed source -> empty, not fabricated
+    assert data["margin"].get("sse")
+    assert prov["lhb"]["status"] == "ok"
+    assert prov["dt_pool"]["status"] != "ok"

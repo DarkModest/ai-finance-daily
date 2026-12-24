@@ -47,6 +47,16 @@ def _iso_now() -> str:
     return datetime.now(TZ_SHANGHAI).isoformat(timespec="seconds")
 
 
+def _ensure_utf8_stdio() -> None:
+    """Force UTF-8 on stdout/stderr so Chinese output never crashes/mojibakes on
+    Windows consoles that default to GBK (cp936). Idempotent and safe on 3.7+."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[attr-defined]
+        except Exception:
+            pass
+
+
 def _prov(source: str, status: str, attempts: int = 1, latency_ms: int = 0, reason: str | None = None) -> dict[str, Any]:
     entry: dict[str, Any] = {
         "source": source,
@@ -308,10 +318,11 @@ def run_fetch(
         # 2. A-share sectors
         sectors: list[dict[str, Any]] = []
         try:
+            _sector_fn = getattr(adapters, "fetch_sectors_full", None) or adapters.fetch_sectors_akshare
             sectors, attempts, lat = call_with_retry(
-                "akshare", lambda: adapters.fetch_sectors_akshare(), retries=1, backoff=backoff, breaker=breaker, sleep_fn=sleep
+                "akshare", lambda: _sector_fn(), retries=1, backoff=backoff, breaker=breaker, sleep_fn=sleep
             )
-            provenance["a_share.sectors"] = _prov("akshare.stock_board_industry_summary_ths", "ok", attempts, lat)
+            provenance["a_share.sectors"] = _prov("adapters.fetch_sectors_full", "ok", attempts, lat)
             logger.emit(stage="fetch", event="sectors", provider="akshare", attempt=attempts, duration_ms=lat, counts={"sectors": len(sectors)})
         except Exception as exc:
             provenance["a_share.sectors"] = _prov("akshare.stock_board_industry_summary_ths", "unavailable", 1, 0, reason=str(exc))
@@ -368,16 +379,23 @@ def run_fetch(
         # 6. News (CLS primary -> Eastmoney fallback; failure degrades without blocking)
         raw_news: list[dict[str, Any]] = []
         news_status = "unavailable"
-        for prov_name, fn in (
-            ("cls", lambda: adapters.fetch_news_cls()),
-            ("em_news", lambda: adapters.fetch_news_em()),
-        ):
+        news_chain: list[tuple[str, Any]] = []
+        if hasattr(adapters, "fetch_news_multi"):
+            news_chain.append(("news_multi", lambda: adapters.fetch_news_multi(300)))
+        news_chain.append(("cls", lambda: adapters.fetch_news_cls()))
+        news_chain.append(("em_news", lambda: adapters.fetch_news_em()))
+        for prov_name, fn in news_chain:
             try:
                 raw_news, attempts, lat = call_with_retry(
                     prov_name, fn, retries=1, backoff=backoff, breaker=breaker, sleep_fn=sleep
                 )
-                news_status = "ok" if prov_name == "cls" else "fallback"
-                provenance["news.flash"] = _prov(f"akshare.stock_news_global_{'cls' if prov_name == 'cls' else 'em'}", news_status, attempts, lat)
+                news_status = "fallback" if prov_name == "em_news" else "ok"
+                _label = {
+                    "news_multi": "news_cn.collect_news",
+                    "cls": "akshare.stock_news_global_cls",
+                    "em_news": "akshare.stock_news_global_em",
+                }[prov_name]
+                provenance["news.flash"] = _prov(_label, news_status, attempts, lat)
                 logger.emit(stage="fetch", event="news", provider=prov_name, attempt=attempts, duration_ms=lat, counts={"raw": len(raw_news)})
                 break
             except Exception as exc:
@@ -385,11 +403,23 @@ def run_fetch(
         if not raw_news:
             provenance["news.flash"] = _prov("none", "unavailable", 0, 0, reason="news providers failed")
 
-        cleaned_news, dropped_dups = dedupe_and_clean_news(raw_news)
+        # 6b. Company announcements (CNINFO + EM notices) merged as company news rows
+        if hasattr(adapters, "fetch_announcements_multi"):
+            try:
+                ann_rows = adapters.fetch_announcements_multi(date_str)
+                if ann_rows:
+                    raw_news.extend(ann_rows)
+                    provenance["news.company"] = _prov("cninfo+em_notice", "ok", 1, 0)
+                    logger.emit(stage="fetch", event="announcements", provider="cninfo+em", counts={"announcements": len(ann_rows)})
+            except Exception as exc:
+                provenance["news.company"] = _prov("cninfo+em_notice", "unavailable", 1, 0, reason=str(exc))
+                logger.emit(level="WARN", stage="fetch", event="announcements_fail", provider="cninfo+em", outcome="error", message=str(exc))
+
+        cleaned_news, dropped_dups = dedupe_and_clean_news(raw_news, max_items=max(len(raw_news), 300))
         news_by_cat: dict[str, list[dict[str, Any]]] = {c: [] for c in NEWS_CATEGORIES}
         wl_cfg = cfg.get("watchlist") or {}
         for item in cleaned_news:
-            cat = classify_news(item["title"], item.get("raw") or "")
+            cat = item.pop("_force_cat", None) or classify_news(item["title"], item.get("raw") or "")
             item["date_offset"] = _compute_date_offset(item.get("published_at", ""), date_str)
             item["tags"] = match_watchlist_tags(f"{item['title']} {item.get('raw') or ''}", wl_cfg)
             item["note"] = None
@@ -404,17 +434,18 @@ def run_fetch(
         us_obj: dict[str, Any] | None = None
         jpkr_obj: dict[str, Any] | None = None
         ov_cfg = ((cfg.get("sources") or {}).get("overseas") or {}).get("symbols")
-        ov_chain = [
-            ("yfinance", lambda: adapters.fetch_overseas_yfinance(ov_cfg)),
-        ]
+        ov_chain: list[tuple[str, Any]] = []
+        if hasattr(adapters, "fetch_overseas_multi_chain"):
+            ov_chain.append(("multi_source", lambda: adapters.fetch_overseas_multi_chain(ov_cfg)))
+        ov_chain.append(("yfinance", lambda: adapters.fetch_overseas_yfinance(ov_cfg)))
         if hasattr(adapters, "fetch_overseas_akshare"):
             ov_chain.append(("akshare.global", lambda: adapters.fetch_overseas_akshare()))
         for prov_name, fn in ov_chain:
             try:
                 (us_obj, jpkr_obj), attempts, lat = call_with_retry(
-                    prov_name.split(".")[0], fn, retries=0 if prov_name == "yfinance" else 1, backoff=backoff, breaker=breaker, sleep_fn=sleep
+                    prov_name.split(".")[0], fn, retries=0 if prov_name in ("yfinance", "multi_source") else 1, backoff=backoff, breaker=breaker, sleep_fn=sleep
                 )
-                status = "ok" if prov_name == "yfinance" else "fallback"
+                status = "ok" if prov_name in ("multi_source", "yfinance") else "fallback"
                 provenance["us"] = _prov(prov_name, status if us_obj else "unavailable", attempts, lat)
                 provenance["jpkr"] = _prov(prov_name, status if jpkr_obj else "unavailable", attempts, lat)
                 logger.emit(stage="fetch", event="overseas", provider=prov_name, attempt=attempts, duration_ms=lat, outcome=status, counts={"us": len((us_obj or {}).get("indices") or []), "has_jpkr": bool(jpkr_obj)})
@@ -481,6 +512,13 @@ def run_fetch(
         watchlist_sectors = build_watchlist_summary(cfg, sectors, mainlines, news_by_cat)
         mapping = build_mapping(us_obj, jpkr_obj)
 
+        # Best-effort extras (concept boards, fund flow, 龙虎榜, 跌停池, 两融). Never blocks.
+        try:
+            market_extras = adapters.fetch_market_extras() if hasattr(adapters, "fetch_market_extras") else {}
+        except Exception as exc:
+            market_extras = {}
+            logger.emit(level="WARN", stage="fetch", event="market_extras_fail", outcome="error", message=str(exc))
+
         # Determine overall data_status
         prov_statuses = {v.get("status") for v in provenance.values()}
         if "unavailable" in prov_statuses or "stale" in prov_statuses or not has_indices or news_obj_status != "ok":
@@ -532,6 +570,8 @@ def run_fetch(
             "us": us_obj,
             "jpkr": jpkr_obj,
             "mapping": mapping,
+            "market_extras": market_extras,
+            "overseas_extras": getattr(adapters, "LAST_OVERSEAS_EXTRAS", {}) or {},
             "news": {
                 **news_by_cat,
                 "counts": news_counts,
@@ -577,6 +617,7 @@ def run_fetch(
 
 
 def main(argv: list[str] | None = None) -> int:
+    _ensure_utf8_stdio()
     parser = argparse.ArgumentParser(description="Fetch AI Finance Daily data")
     parser.add_argument("--date", dest="issue_date", default=datetime.now(TZ_SHANGHAI).strftime("%Y-%m-%d"))
     parser.add_argument("--slot", choices=["morning", "evening", "single"], default="evening")

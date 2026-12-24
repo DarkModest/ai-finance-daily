@@ -322,7 +322,8 @@ def fetch_sectors_akshare() -> list[dict[str, Any]]:
             }
         )
     out.sort(key=lambda x: (x["chg_pct"] is not None, x["chg_pct"] or -999), reverse=True)
-    return out[:20]
+    # FULL industry coverage: do NOT truncate to 20 (root cause of "only top 20 sectors").
+    return out
 
 
 def fetch_breadth_akshare() -> dict[str, Any]:
@@ -726,3 +727,99 @@ def fetch_overseas_akshare() -> tuple[dict[str, Any] | None, dict[str, Any] | No
     if us_obj is None and not has_jpkr:
         raise EmptyDataError("akshare overseas fallback yielded no quotes")
     return us_obj, (jpkr_obj if has_jpkr else None)
+
+
+# ---------------------------------------------------------------------------
+# Optional multi-source adapters (swarm slices A/B/C). These are lazy-imported
+# so the pipeline keeps working even if an optional module is missing, and any
+# failure degrades gracefully instead of blocking the whole issue.
+# ---------------------------------------------------------------------------
+
+LAST_OVERSEAS_EXTRAS: dict[str, Any] = {}
+
+
+def fetch_sectors_full() -> list[dict[str, Any]]:
+    """Full A-share INDUSTRY board coverage (uncapped). Prefers market_cn_extra;
+    falls back to the native akshare summary (already uncapped). Concept boards
+    are collected separately via fetch_market_extras() so the sector table stays
+    industry-only."""
+    boards: list[dict[str, Any]] = []
+    try:
+        from tools.sources import market_cn_extra  # lazy optional module
+    except Exception:
+        market_cn_extra = None  # type: ignore[assignment]
+    if market_cn_extra is not None:
+        try:
+            raw, _prov = market_cn_extra.fetch_industry_boards_full()
+            boards = [b for b in (raw or []) if str(b.get("board_type", "industry")) != "concept"]
+        except Exception:
+            boards = []
+    if len(boards) < 25:
+        boards = fetch_sectors_akshare()
+    boards.sort(key=lambda x: (x.get("chg_pct") is not None, x.get("chg_pct") or -999), reverse=True)
+    return boards
+
+
+def fetch_news_multi(max_total: int = 300) -> list[dict[str, Any]]:
+    """Aggregated A-share news/flash/快讯 via optional news_cn module."""
+    from tools.sources import news_cn  # lazy; ImportError bubbles to caller fallback
+
+    items, _prov = news_cn.collect_news(max_total=max_total)
+    return list(items or [])
+
+
+def fetch_announcements_multi(issue_date: str) -> list[dict[str, Any]]:
+    """Company announcements (CNINFO + EM notices) normalized as company news rows."""
+    from tools.sources import market_cn_extra  # lazy
+
+    items, _prov = market_cn_extra.fetch_announcements(issue_date)
+    out: list[dict[str, Any]] = []
+    for it in items or []:
+        title = str(it.get("title") or "").strip()
+        if not title:
+            continue
+        pub = str(it.get("published_at") or "")
+        row = {
+            "title": title,
+            "source": str(it.get("source") or "公司公告"),
+            "published_at": pub,
+            "time": str(it.get("time") or (pub[11:16] if len(pub) >= 16 else "00:00")),
+            "url": it.get("url"),
+            "raw": str(it.get("raw") or "")[:400] or None,
+            "_force_cat": "company",
+        }
+        out.append(row)
+    return out
+
+
+def fetch_market_extras() -> dict[str, Any]:
+    """Concept boards + fund-flow / 龙虎榜 / 跌停池 / 两融 / news-sector links (best effort)."""
+    try:
+        from tools.sources import market_cn_extra  # lazy
+    except Exception:
+        return {}
+    extras: dict[str, Any] = {}
+    try:
+        concepts, _p = market_cn_extra.fetch_industry_boards_full()
+        extras["concept_boards"] = [b for b in (concepts or []) if str(b.get("board_type")) == "concept"]
+    except Exception:
+        extras["concept_boards"] = []
+    try:
+        fund, _p = market_cn_extra.fetch_fund_extras()
+        extras.update(fund or {})
+    except Exception:
+        pass
+    return extras
+
+
+def fetch_overseas_multi_chain(symbols_cfg: dict[str, Any] | None = None) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """Multi-source US/JP/KR quotes (Yahoo chart -> Stooq -> sina -> tencent -> akshare -> yfinance)."""
+    global LAST_OVERSEAS_EXTRAS
+    from tools.sources import overseas_multi  # lazy; ImportError -> caller fallback
+
+    us_obj, jpkr_obj, extras, _prov = overseas_multi.fetch_overseas_multi(symbols_cfg)
+    LAST_OVERSEAS_EXTRAS = extras or {}
+    if us_obj is None and jpkr_obj is None:
+        raise EmptyDataError("multi-source overseas returned no quotes")
+    return us_obj, jpkr_obj
+
