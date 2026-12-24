@@ -31,16 +31,9 @@
   <div class="wrap tape-in">
     <span class="tape-lbl ticker">行情速览</span>
     <div class="tape-scroll">
-      {% for idx in data.a_share.indices[:5] %}
+      {% for idx in overview_indices %}
       <span class="ticker-item ticker"><span class="t-nm ticker">{{ idx.name }}</span><b class="t-v num">{{ '%.2f'|format(idx.value) if idx.value is not none else '—' }}</b><b class="t-p {{ chgcls(idx.chg_pct) }}">{{ pct(idx.chg_pct) }}</b></span>
       {% endfor %}
-      {% if data.us and data.us.indices %}
-        {% for u in data.us.indices[:3] %}
-        <span class="ticker-item ticker"><span class="t-nm ticker">{{ u.name }}</span><b class="t-v num">{{ '%.2f'|format(u.value) if u.value is not none else '—' }}</b><b class="t-p {{ chgcls(u.chg_pct) }}">{{ pct(u.chg_pct) }}</b></span>
-        {% endfor %}
-      {% endif %}
-      <span class="ticker-item ticker"><span class="t-nm ticker">日经225</span><b class="t-v num">{{ '%.2f'|format(data.jpkr.nikkei225) if (data.jpkr and data.jpkr.nikkei225 is not none) else '—' }}</b><b class="t-p {{ chgcls(data.jpkr.nikkei_chg_pct) if data.jpkr else 'flat' }}">{{ pct(data.jpkr.nikkei_chg_pct) if data.jpkr else '—' }}</b></span>
-      <span class="ticker-item ticker"><span class="t-nm ticker">KOSPI</span><b class="t-v num">{{ '%.2f'|format(data.jpkr.kospi) if (data.jpkr and data.jpkr.kospi is not none) else '—' }}</b><b class="t-p {{ chgcls(data.jpkr.kospi_chg_pct) if data.jpkr else 'flat' }}">{{ pct(data.jpkr.kospi_chg_pct) if data.jpkr else '—' }}</b></span>
     </div>
   </div>
 </div>

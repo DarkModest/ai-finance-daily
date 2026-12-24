@@ -220,6 +220,10 @@ def test_owner_v2_revision_overview_and_wire(tmp_path):
     assert "000688" not in ov and "899050" not in ov  # 科创50 / 北证50 removed
     for name in ("上证指数", "深证成指", "创业板指", "标普500", "纳斯达克", "费城半导体", "日经225", "KOSPI"):
         assert name in ov, f"missing index {name}"
+    tape = html.split('class="quote-tape"', 1)[1].split('class="masthead"', 1)[0]
+    assert "科创50" not in tape and "北证50" not in tape and "道琼斯" not in tape
+    tape_names = re.findall(r'class="t-nm ticker">([^<]+)<', tape)
+    assert tape_names == ["上证指数", "深证成指", "创业板指", "标普500", "纳斯达克", "费城半导体", "日经225", "KOSPI"]
     assert "赚钱效应" not in ov and "封板率" not in ov and "最高连板" not in ov
     assert "北向净流入</dt>" not in ov and "南向净流入</dt>" not in ov
     assert "总净流入" in ov and "主力净流入" in ov
