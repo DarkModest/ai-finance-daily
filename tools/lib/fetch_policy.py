@@ -68,6 +68,9 @@ _OFFICIAL_TITLE_PREFIXES = (
 FINANCE_VERTICAL_SOURCES = frozenset({
     "财联社", "金十数据", "中国证券网", "中国证券报", "第一财经",
     "央行", "证监会", "财政部", "发改委", "统计局", "巨潮资讯",
+    # item 128 finance verticals: dedicated financial-press feeds whose rows are
+    # finance by default (still subject to HARD_NON_FINANCE / SOFT_AD filtering).
+    "华尔街见闻", "每日经济新闻", "人民网财经",
 })
 
 # Broad general-purpose feeds (portals + TV news + WeChat-style push feeds).
@@ -372,8 +375,19 @@ def dedupe_and_clean_news(items: list[dict[str, Any]], max_items: int = 300) -> 
         # different times by different feeds (澎湃 00:00 vs 财联社 16:18) collapses.
         is_announcement = bool(item.get("code") or item.get("_force_cat"))
         if is_announcement:
-            disc = f"{item.get('code') or ''}|{item.get('url') or ''}"
-            dedupe_key = hashlib.sha1(f"{title}|{minute_key}|{disc}".encode("utf-8")).hexdigest()
+            # Dedupe filings across exchanges/feeds.  The same announcement shows up
+            # from 巨潮/东财/北交所/深交所 with different file URLs but the same stock
+            # code and title, so key on (code + title with exchange/company prefixes
+            # stripped) — i.e. by announcement identity rather than raw URL.  Rows with
+            # no code fall back to url/ann_id + date-only minute.
+            code = str(item.get("code") or "").strip()
+            if code:
+                t = re.sub(r"^\[[^\]]{1,8}\]\s*", "", title)
+                t = re.sub(r"^[\u4e00-\u9fa5A-Za-z0-9*]{2,14}[：:]\s*", "", t) or t
+                dedupe_key = hashlib.sha1(f"ann|{code}|{t}".encode("utf-8")).hexdigest()
+            else:
+                disc = f"{item.get('url') or ''}|{item.get('ann_id') or ''}"
+                dedupe_key = hashlib.sha1(f"{title}|{minute_key}|{disc}".encode("utf-8")).hexdigest()
         else:
             dedupe_key = hashlib.sha1(title.encode("utf-8")).hexdigest()
         if dedupe_key in seen:
