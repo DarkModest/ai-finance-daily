@@ -115,6 +115,16 @@ def _build_flow_summary(data: dict[str, Any]) -> dict[str, Any]:
     return {"total_yi": total_yi, "main_yi": main_yi, "count": len(net_vals), "scope_note": note}
 
 
+def _north_turnover_yi(data: dict[str, Any]) -> float | None:
+    """北向成交额（非净买入）：优先 overview.capital，回退 a_share.capital 同名字段；缺失不补 0。"""
+    ov_cap = ((data.get("overview") or {}).get("capital") or {})
+    as_cap = ((data.get("a_share") or {}).get("capital") or {})
+    for raw in (ov_cap.get("north_turnover_yi"), as_cap.get("north_turnover_yi")):
+        if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+            return float(raw)
+    return None
+
+
 def _safe_json_for_script(obj: Any) -> str:
     """Serialize JSON safely for inline <script type='application/json'> embedding."""
     return json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")
@@ -250,8 +260,7 @@ def build_report_from_data(data: dict[str, Any], cfg: dict[str, Any]) -> dict[st
         {"label": lead.get("name", "上证指数"), "display": _fmt_num(lead.get("value")), "delta_display": _fmt_pct(lead.get("chg_pct")), "tone": _tone(lead.get("chg_pct")), "ref": "overview.lead_index.value"},
         {"label": "两市成交", "display": _fmt_turnover(ov.get("turnover_total_yi")), "delta_display": _fmt_pct(ov.get("turnover_chg_pct")) if ov.get("turnover_chg_pct") is not None else None, "tone": _tone(ov.get("turnover_chg_pct")), "ref": "overview.turnover_total_yi"},
         {"label": "涨跌家数", "display": f"{br['up']} / {br['down']}" if (br.get("up") is not None and br.get("down") is not None) else "—", "delta_display": f"涨停{br['limit_up']}" if br.get("limit_up") is not None else None, "tone": "neutral", "ref": "overview.breadth.up"},
-        {"label": "主力净流入", "display": f"{cap['main_net_yi']:+.1f}亿" if cap.get("main_net_yi") is not None else "—", "delta_display": None, "tone": _tone(cap.get("main_net_yi")), "ref": "overview.capital.main_net_yi"},
-        {"label": "北向净流入", "display": f"{cap['north_net_yi']:+.1f}亿" if cap.get("north_net_yi") is not None else "—", "delta_display": None, "tone": _tone(cap.get("north_net_yi")), "ref": "overview.capital.north_net_yi"},
+        {"label": "北向成交额", "display": f"{_north_turnover_yi(data):.1f}亿" if _north_turnover_yi(data) is not None else "—", "delta_display": "成交额（非净买入）", "tone": "neutral", "ref": None},
         {"label": "赚钱效应", "display": f"{sm['money_effect_pct']:.1f}%" if sm.get("money_effect_pct") is not None else "—", "delta_display": f"最高{sm['max_streak']}板" if sm.get("max_streak") is not None else None, "tone": "neutral", "ref": "overview.sentiment.money_effect_pct"},
     ]
 
@@ -605,6 +614,7 @@ def render_site(
         "clean_notes": clean_notes,
         "overview_indices": _build_overview_indices(data),
         "flow_summary": _build_flow_summary(data),
+        "north_turnover_yi": _north_turnover_yi(data),
         "archive_index": archive_index,
         "filter_sectors": filter_sectors,
         "report_json": _safe_json_for_script(report),

@@ -139,7 +139,7 @@
         </div>
 
         <div class="ov-side">
-        <aside class="ov-stats" aria-label="量能与净流入">
+        <aside class="ov-stats" aria-label="量能与北向成交">
           <div class="stat stat-turnover">
             <div class="stat-k meta">成交量</div>
             {% set tyi = data.a_share.turnover.total_yi %}
@@ -155,11 +155,11 @@
             {% endif %}
           </div>
           <div class="stat">
-            <div class="stat-k meta">资金 · 净流入</div>
+            <div class="stat-k meta">资金</div>
             <dl class="kv">
-              <div><dt>总净流入</dt><dd class="{{ chgcls(flow_summary.total_yi) }}">{{ '%+.2f 亿'|format(flow_summary.total_yi) if flow_summary.total_yi is not none else '—' }}</dd></div>
-              <div><dt>主力净流入</dt><dd class="{{ chgcls(flow_summary.main_yi) }}">{{ '%+.2f 亿'|format(flow_summary.main_yi) if flow_summary.main_yi is not none else '—' }}</dd></div>
+              <div><dt>北向成交额</dt><dd>{{ '%.1f 亿'|format(north_turnover_yi) if north_turnover_yi is not none else '—' }}</dd></div>
             </dl>
+            <p class="stat-sub meta">成交额（非净买入）</p>
           </div>
         </aside>
 

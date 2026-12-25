@@ -249,17 +249,13 @@ def test_owner_v2_revision_overview_and_wire(tmp_path):
     tape_names = re.findall(r'class="t-nm ticker">([^<]+)<', tape)
     assert tape_names == ["上证指数", "科创综指", "创业板指", "标普500", "纳斯达克", "费城半导体", "日经225", "KOSPI"]
     assert "赚钱效应" not in ov and "封板率" not in ov and "最高连板" not in ov
-    assert "北向净流入</dt>" not in ov and "南向净流入</dt>" not in ov
-    assert "总净流入" in ov and "主力净流入" in ov
+    assert "北向净流入" not in ov and "南向净流入" not in ov and "主力净流入" not in ov
+    assert "北向成交额" in ov and "成交额（非净买入）" in ov and "总净流入" not in ov
     assert "165 板块热力带" not in html and 'class="heat-grid"' not in html
     assert "dist-rows" in ov  # 直方图保留
 
-    # Real flow aggregate: sum of industry_flow.net_yi, derived from the dataset
-    import json
-    _d = json.loads(fetched.read_text(encoding="utf-8"))
-    _flow = _d.get("market_extras", {}).get("industry_flow") or []
-    _flow_sum = sum(float(it.get("net_yi") or 0) for it in _flow)
-    assert f"{_flow_sum:.2f} 亿" in ov
+    # 资金区只保留北向成交额（成交额（非净买入）），净流入子块已删除
+    assert "资金 · 净流入" not in ov and "总净流入" not in ov
 
     # Dirty real-data items cleaned in rendered HTML
     assert "-->" not in ov_clean
