@@ -83,6 +83,7 @@ def test_shapes_are_stable(patch_chain):
         "USDKRW": _q(1335.82, 1359.0, -1.73),
         "NVDA": _q(140.81, 134.93, 4.36),
         "GOLD": _q(3670.11, 3641.6, 0.78),
+        "OIL": _q(87.91, 88.18, -0.31),
     }
     patch_chain(yahoo=yahoo_payload)
 
@@ -101,7 +102,31 @@ def test_shapes_are_stable(patch_chain):
     }
     assert set(extras.keys()) == {"leaders", "commodities", "fx"}
     assert extras["commodities"][0]["unit"] == "USD/oz"
+    oil_item = next(c for c in extras["commodities"] if c["name"] == "布油")
+    assert oil_item == {"name": "布油", "value": 87.91, "chg_pct": -0.31, "unit": "USD/bbl"}
+    assert all(c["name"] != "原油" for c in extras["commodities"])
     assert all({"code", "name", "value", "chg_pct", "region"} <= set(l) for l in extras["leaders"])
+
+
+def test_brent_spec_and_sina_fallback(patch_chain):
+    """Brent (布油) replaces WTI: BZ=F / hf_OIL, sina fallback yields real quote."""
+    brent = om.SPEC_BY_KEY["OIL"]
+    assert brent.name == "布油"
+    assert brent.sym("yahoo") == "BZ=F"
+    assert brent.sym("sina") == "hf_OIL"
+    assert brent.sym("stooq") is None
+
+    # Sina hq_str_hf_OIL real-world field layout: 0=last, 8=prev_settle, 12=date.
+    raw = "87.908,,87.970,88.000,88.530,87.410,03:00:00,88.450,88.180,0,1,1,2026-12-25,布伦特原油,146817"
+    patch_chain(yahoo=om.BlockedSource("yahoo HTTP 429"),
+                sina={"OIL": om._parse_sina_line("hf_OIL", raw)})
+
+    _, _, extras, prov = om.fetch_overseas_multi()
+
+    assert prov["sina"]["status"] == "fallback"
+    assert extras["commodities"] == [
+        {"name": "布油", "value": 87.91, "chg_pct": -0.31, "unit": "USD/bbl"}
+    ]
 
 
 def test_partial_symbol_failure_does_not_raise(patch_chain):

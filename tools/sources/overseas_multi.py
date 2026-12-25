@@ -119,7 +119,7 @@ FX = [
 ]
 COMMODITY = [
     Spec("GOLD", "commodity", None, "黄金", unit="USD/oz", yahoo="GC=F", stooq="xauusd", sina="hf_GC", push2="101.GC00Y"),
-    Spec("OIL", "commodity", None, "原油", unit="USD/bbl", yahoo="CL=F", stooq="cl.f", sina="hf_CL"),
+    Spec("OIL", "commodity", None, "布油", unit="USD/bbl", yahoo="BZ=F", sina="hf_OIL", push2="112.B00Y", push2his="112.B00Y"),
 ]
 US_LEADERS = [
     Spec("NVDA", "leader", "US", "英伟达", yahoo="NVDA", sina="gb_nvda", tencent="usNVDA"),
