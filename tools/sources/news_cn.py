@@ -28,6 +28,7 @@ Design notes
 """
 from __future__ import annotations
 
+import json
 import re
 import time
 from datetime import date, datetime, timedelta, timezone
@@ -135,6 +136,54 @@ def _http_get_text(url: str) -> str:
     resp.raise_for_status()
     resp.encoding = resp.apparent_encoding or "utf-8"
     return resp.text
+
+
+def _json_bytes(resp: Any) -> Any:
+    """Decode a JSON body as UTF-8 regardless of the server charset header."""
+    return json.loads(resp.content.decode("utf-8", "replace"))
+
+
+def _http_get_json_u8(url: str, params: dict | None = None,
+                      headers: dict | None = None) -> Any:
+    import requests
+
+    resp = requests.get(url, params=params, headers=headers or _HEADERS,
+                        timeout=_TIMEOUT)
+    resp.raise_for_status()
+    return _json_bytes(resp)
+
+
+def _http_post_form_json(url: str, data: Any, headers: dict | None = None) -> Any:
+    import requests
+
+    resp = requests.post(url, data=data, headers=headers or _HEADERS,
+                         timeout=_TIMEOUT)
+    resp.raise_for_status()
+    return _json_bytes(resp)
+
+
+def _http_post_json_body(url: str, obj: Any, headers: dict | None = None) -> Any:
+    import requests
+
+    hdrs = dict(_HEADERS)
+    hdrs["Content-Type"] = "application/json;charset=UTF-8"
+    if headers:
+        hdrs.update(headers)
+    resp = requests.post(url, data=json.dumps(obj), headers=hdrs,
+                         timeout=_TIMEOUT)
+    resp.raise_for_status()
+    return _json_bytes(resp)
+
+
+def _parse_jsonp(text: str) -> Any:
+    """Parse a BSE-style ``null([...])`` / ``cb([...])`` JSONP envelope."""
+    body = str(text or "").strip()
+    body = _WS_RE.sub("", body)
+    start = body.find("(")
+    end = body.rfind(")")
+    if start != -1 and end > start:
+        body = body[start + 1:end]
+    return json.loads(body)
 
 
 def _date_from_href(href: str) -> datetime | None:
@@ -453,6 +502,285 @@ def fetch_cctv() -> list[dict]:
 
 
 # --------------------------------------------------------------------------- #
+# source: 华尔街见闻 — direct live feed (api-one-wscn.awtmt.com mirror)
+# --------------------------------------------------------------------------- #
+def fetch_wallstreetcn(limit: int = 40) -> list[dict]:
+    data = _http_get_json_u8(
+        "https://api-one-wscn.awtmt.com/apiv1/content/lives",
+        params={"channel": "global-channel", "client": "pc", "limit": str(limit)},
+        headers={"User-Agent": _UA, "Referer": "https://wallstreetcn.com/"},
+    )
+    rows = (data.get("data") or {}).get("items") or []
+    items: list[dict] = []
+    for row in rows[:limit]:
+        ctime = int(row.get("display_time") or 0)
+        dt = datetime.fromtimestamp(ctime, TZ) if ctime else _now()
+        body = row.get("content_text") or row.get("content") or ""
+        title = _derive_title(row.get("title"), body)
+        item = _mk_item(title, "华尔街见闻", dt, row.get("uri"), body)
+        if item:
+            items.append(item)
+    return items
+
+
+# --------------------------------------------------------------------------- #
+# source: 中国政府网·要闻 — static JSON list (YAOWENLIEBIAO.json, date only)
+# --------------------------------------------------------------------------- #
+def fetch_gov_yaowen(limit: int = 40) -> list[dict]:
+    rows = _http_get_json_u8(
+        "https://www.gov.cn/yaowen/liebiao/YAOWENLIEBIAO.json",
+        headers={"User-Agent": _UA, "Referer": "https://www.gov.cn/yaowen/"},
+    )
+    if not isinstance(rows, list):
+        return []
+    parsed: list[tuple[datetime, str, str]] = []
+    for r in rows:
+        dt = _date_from_text(str(r.get("DOCRELPUBTIME") or ""))
+        title = _clean_title(str(r.get("TITLE") or ""))
+        url = str(r.get("URL") or "").strip()
+        if dt is None or not title or not url:
+            continue
+        parsed.append((dt, title, url))
+    if not parsed:
+        return []
+    parsed.sort(key=lambda x: x[0], reverse=True)
+    newest = parsed[0][0].date()
+    cutoff = newest - timedelta(days=1)
+    items: list[dict] = []
+    seen: set[str] = set()
+    for dt, title, url in parsed:
+        if dt.date() < cutoff:
+            break
+        if url in seen:
+            continue
+        seen.add(url)
+        item = _mk_item(title, "中国政府网", dt, url, title)
+        if item:
+            items.append(item)
+        if len(items) >= limit:
+            break
+    return items
+
+
+# --------------------------------------------------------------------------- #
+# source: 每日经济新闻 — server-rendered homepage/columns anchors (/articles/date/id.html)
+# --------------------------------------------------------------------------- #
+_NBD_ARTICLE_RE = re.compile(
+    r'<a[^>]+href="([^"]*/articles/(20\d{2})-(\d{2})-(\d{2})/[^"]+\.html)"[^>]*>(.*?)</a>',
+    re.S,
+)
+
+
+def fetch_nbd(limit: int = 40) -> list[dict]:
+    items: list[dict] = []
+    seen: set[str] = set()
+    for page in ("https://www.nbd.com.cn/columns/3", "https://www.nbd.com.cn/"):
+        try:
+            html = _http_get_text(page)
+        except Exception:
+            continue
+        for m in _NBD_ARTICLE_RE.finditer(html):
+            href, y, mo, dd, inner = m.groups()
+            title = _clean_title(re.sub(r"<[^>]+>", "", inner))
+            key = re.sub(r"[?#].*$", "", href)
+            if len(title) < 6 or key in seen:
+                continue
+            try:
+                dt = datetime(int(y), int(mo), int(dd), 0, 0, 0, tzinfo=TZ)
+            except ValueError:
+                continue
+            seen.add(key)
+            item = _mk_item(title, "每日经济新闻", dt, href, title)
+            if item:
+                items.append(item)
+            if len(items) >= limit:
+                return items
+    return items
+
+
+# --------------------------------------------------------------------------- #
+# source: 人民网财经 — server-rendered homepage anchors (/n1/YYYY/MMDD/...)
+# --------------------------------------------------------------------------- #
+_PEOPLE_ARTICLE_RE = re.compile(
+    r'<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', re.S)
+_PEOPLE_DATE_RE = re.compile(r"/(20\d{2})/(\d{2})(\d{2})/")
+
+
+def fetch_people_finance(limit: int = 40) -> list[dict]:
+    html = _http_get_text("http://finance.people.com.cn/")
+    items: list[dict] = []
+    seen: set[str] = set()
+    for m in _PEOPLE_ARTICLE_RE.finditer(html):
+        href, inner = m.group(1), m.group(2)
+        dm = _PEOPLE_DATE_RE.search(href)
+        if not dm or "people.com.cn" not in href:
+            continue
+        title = _clean_title(re.sub(r"<[^>]+>", "", inner))
+        if len(title) < 6 or href in seen:
+            continue
+        try:
+            dt = datetime(int(dm.group(1)), int(dm.group(2)), int(dm.group(3)),
+                          0, 0, 0, tzinfo=TZ)
+        except ValueError:
+            continue
+        seen.add(href)
+        item = _mk_item(title, "人民网财经", dt, href, title)
+        if item:
+            items.append(item)
+        if len(items) >= limit:
+            break
+    return items
+
+
+# --------------------------------------------------------------------------- #
+# source: 北交所公告 — initDisclosureList.do JSON, latest trading day only
+# --------------------------------------------------------------------------- #
+def _latest_day_rows(rows: list[dict], day_of: Callable[[dict], str]) -> str:
+    days = [day_of(r) for r in rows if day_of(r)]
+    return max(days) if days else ""
+
+
+def fetch_bse(limit: int = 40) -> list[dict]:
+    payload = _http_post_form_json(
+        "https://www.bse.cn/disclosureInfoController/initDisclosureList.do",
+        data={"siteId": "6", "flag": "0", "page": "0", "size": "100",
+              "isNewThree": "1", "xxfcbj[]": "2"},
+        headers={"User-Agent": _UA,
+                 "Referer": "https://www.bse.cn/disclosure/announcement.html",
+                 "X-Requested-With": "XMLHttpRequest"},
+    )
+    disclosures: list[dict] = []
+    for grp in (payload.get("data") or {}).get("content") or []:
+        disclosures.extend(grp.get("disclosures") or [])
+    if not disclosures:
+        return []
+    day_of = lambda r: str(r.get("publishDate") or "")[:10]
+    newest = _latest_day_rows(disclosures, day_of)
+    items: list[dict] = []
+    seen: set[str] = set()
+    for r in disclosures:
+        if day_of(r) != newest:
+            continue
+        title = _clean_title(str(r.get("disclosureTitle") or ""))
+        ann_id = str(r.get("disclosureCode") or "")
+        if len(title) < 6 or (ann_id and ann_id in seen):
+            continue
+        dt = _date_from_text(newest)
+        path = str(r.get("destFilePath") or "")
+        url = ("https://www.bse.cn" + path) if path.startswith("/") else (path or None)
+        item = _mk_item(title, "北交所公告", dt, url, title)
+        if not item:
+            continue
+        item["code"] = str(r.get("companyCd") or "")
+        item["name"] = str(r.get("companyName") or "")
+        item["ann_id"] = ann_id
+        item["_force_cat"] = "company"
+        if ann_id:
+            seen.add(ann_id)
+        items.append(item)
+        if len(items) >= limit:
+            break
+    return items
+
+
+# --------------------------------------------------------------------------- #
+# source: 深交所公告 — api/disc/announcement/annList JSON, latest trading day only
+# --------------------------------------------------------------------------- #
+def fetch_szse(limit: int = 40) -> list[dict]:
+    now = _now()
+    body = {
+        "seDate": [(now - timedelta(days=4)).strftime("%Y-%m-%d"), now.strftime("%Y-%m-%d")],
+        "channelCode": ["listedNotice_disc"],
+        "pageSize": 100,
+        "pageNum": 1,
+    }
+    payload = _http_post_json_body(
+        "https://www.szse.cn/api/disc/announcement/annList", body,
+        headers={"User-Agent": _UA,
+                 "Referer": "https://www.szse.cn/disclosure/listed/notice/index.html",
+                 "X-Request-Type": "ajax"},
+    )
+    rows = payload.get("data") or []
+    if not rows:
+        return []
+    day_of = lambda r: str(r.get("publishTime") or "")[:10]
+    newest = _latest_day_rows(rows, day_of)
+    items: list[dict] = []
+    seen: set[str] = set()
+    for r in rows:
+        if day_of(r) != newest:
+            continue
+        title = _clean_title(str(r.get("title") or ""))
+        ann_id = str(r.get("annId") or "")
+        if len(title) < 6 or (ann_id and ann_id in seen):
+            continue
+        dt = _parse_dt(r.get("publishTime"))
+        path = str(r.get("attachPath") or "")
+        url = ("https://disc.static.szse.cn/download" + path) if path.startswith("/") else (path or None)
+        item = _mk_item(title, "深交所公告", dt, url, title)
+        if not item:
+            continue
+        codes = r.get("secCode") or []
+        names = r.get("secName") or []
+        item["code"] = str(codes[0]) if codes else ""
+        item["name"] = str(names[0]) if names else ""
+        item["ann_id"] = ann_id
+        item["_force_cat"] = "company"
+        if ann_id:
+            seen.add(ann_id)
+        items.append(item)
+        if len(items) >= limit:
+            break
+    return items
+
+
+# --------------------------------------------------------------------------- #
+# source: 互动易 (深交所投资者互动) — newircs search JSON (Q&A pairs)
+# --------------------------------------------------------------------------- #
+def fetch_irm(limit: int = 40) -> list[dict]:
+    payload = _http_post_json_body(
+        "https://irm.cninfo.com.cn/newircs/index/search",
+        {"pageNo": 1, "pageSize": min(limit * 2, 60), "highLight": False},
+        headers={"User-Agent": _UA, "Referer": "https://irm.cninfo.com.cn/",
+                 "X-Requested-With": "XMLHttpRequest"},
+    )
+    rows = payload.get("results") or []
+    items: list[dict] = []
+    seen: set[str] = set()
+    for r in rows:
+        qid = str(r.get("indexId") or "")
+        if qid and qid in seen:
+            continue
+        question = _WS_RE.sub(" ", str(r.get("mainContent") or "")).strip()
+        company = str(r.get("companyShortName") or "").strip()
+        if len(question) < 6:
+            continue
+        lead = _SENT_SPLIT_RE.split(question, 1)[0].strip()
+        title = _clean_title(f"{company}：{lead}" if company else lead)
+        if len(title) < 6:
+            continue
+        ts = r.get("updateDate") or r.get("attachedPubDate") or r.get("pubDate")
+        try:
+            dt = datetime.fromtimestamp(int(ts) / 1000, TZ) if ts else _now()
+        except (TypeError, ValueError, OSError):
+            dt = _now()
+        url = f"https://irm.cninfo.com.cn/ircs/question/questionDetail?questionId={qid}" if qid else None
+        answer = str(r.get("attachedContent") or "").strip()
+        raw = (f"问：{question} 答：{answer}" if answer else question)
+        item = _mk_item(title, "互动易", dt, url, raw)
+        if not item:
+            continue
+        item["code"] = str(r.get("stockCode") or "")
+        item["_force_cat"] = "company"
+        if qid:
+            seen.add(qid)
+        items.append(item)
+        if len(items) >= limit:
+            break
+    return items
+
+
+# --------------------------------------------------------------------------- #
 # registry
 # --------------------------------------------------------------------------- #
 NEWS_SOURCES: list[tuple[str, Callable[[], list[dict]]]] = [
@@ -471,6 +799,14 @@ NEWS_SOURCES: list[tuple[str, Callable[[], list[dict]]]] = [
     ("统计局", fetch_stats),
     ("发改委", fetch_ndrc),
     ("央视新闻联播", fetch_cctv),
+    # 7 new sources (item 128): finance news + exchange/policy/Q&A feeds
+    ("华尔街见闻", fetch_wallstreetcn),
+    ("中国政府网", fetch_gov_yaowen),
+    ("每日经济新闻", fetch_nbd),
+    ("人民网财经", fetch_people_finance),
+    ("北交所公告", fetch_bse),
+    ("深交所公告", fetch_szse),
+    ("互动易", fetch_irm),
 ]
 
 _BLOCK_KW = ("captcha", "验证码", "403", "401", "forbidden", "login", "登录",
@@ -551,7 +887,10 @@ def collect_news(max_total: int = 300) -> tuple[list[dict], dict[str, dict]]:
                 added += 1
 
     if active:
-        quota = max(20, max_total // len(active))
+        # Balanced per-source quota.  With many sources (item 128 added 7), a fixed
+        # floor of 20 overflows max_total and starves the sources registered last, so
+        # scale the floor down to fit every active source in the first pass.
+        quota = max(6, min(20, max_total // max(1, len(active))))
         _take(active, quota)          # pass 1: balanced
         if len(items) < max_total:
             _take(active, None)       # pass 2: fill remaining
