@@ -140,19 +140,19 @@
 
         <div class="ov-side">
         <aside class="ov-stats" aria-label="量能与北向成交">
-          <div class="stat stat-turnover">
+          <div class="stat stat-turnover" data-quote-turnover-card>
             <div class="stat-k meta">成交量</div>
-            {% set tyi = data.a_share.turnover.total_yi %}
-            {% if tyi is not none %}
-              <div class="stat-big">{{ '%.1f'|format(tyi) }}<span class="unit">亿</span></div>
-            {% else %}
-              <div class="stat-big">—</div>
-            {% endif %}
-            {% set pyi = data.a_share.turnover.prev_yi %}
-            {% set tchg = data.a_share.turnover.chg_pct %}
-            {% if pyi is not none or tchg is not none %}
-            <p class="stat-sub meta">{% if pyi is not none %}<span class="turnover-prev">昨日 {{ '%.1f'|format(pyi) }} 亿</span>{% endif %}{% if pyi is not none and tchg is not none %} · {% endif %}{% if tchg is not none %}<span class="turnover-chg {{ chgcls(tchg) }}">较昨日 {{ '%+.1f%%'|format(tchg) }}</span>{% endif %}</p>
-            {% endif %}
+            {% set tv = data.a_share.turnover or {} %}
+            {% set t_today = tv.get('today_yi') if tv.get('today_yi') is not none else tv.get('total_yi') %}
+            {% set t_yest_same = tv.get('yest_same_yi') %}
+            {% set t_yest_full = tv.get('yest_full_yi') if tv.get('yest_full_yi') is not none else tv.get('prev_yi') %}
+            {% set t_chg = tv.get('chg_pct') if t_yest_same is not none else none %}
+            <div class="turnover-main">
+              <span class="turnover-lbl meta">今日累计</span>
+              <span class="stat-big"><span data-quote-turnover-today>{{ '%.1f'|format(t_today) if t_today is not none else '—' }}</span><span class="unit"{% if t_today is none %} hidden{% endif %}>亿</span></span>
+            </div>
+            <p class="stat-sub meta" data-quote-turnover-sub><span class="turnover-empty"{% if t_yest_same is not none %} hidden{% endif %}>—</span><span class="turnover-same"{% if t_yest_same is none %} hidden{% endif %}>昨日同期 <span data-quote-turnover-yest-same>{% if t_yest_same is not none %}{{ '%.1f'|format(t_yest_same) }} 亿{% else %}—{% endif %}</span></span><span class="turnover-sep"{% if t_yest_same is none %} hidden{% endif %}> · </span><span class="turnover-chg {{ chgcls(t_chg) }}"{% if t_yest_same is none %} hidden{% endif %}>较昨日同期 <span data-quote-turnover-chg>{% if t_chg is not none %}{{ '%+.2f%%'|format(t_chg) }}{% else %}—{% endif %}</span></span></p>
+            <p class="turnover-full meta">昨日全天 <span data-quote-turnover-yest-full>{% if t_yest_full is not none %}{{ '%.1f'|format(t_yest_full) }} 亿{% else %}—{% endif %}</span></p>
           </div>
           <div class="stat">
             <div class="stat-k meta">资金</div>

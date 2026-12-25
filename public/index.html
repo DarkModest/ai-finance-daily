@@ -187,17 +187,19 @@
 
         <div class="ov-side">
         <aside class="ov-stats" aria-label="量能与北向成交">
-          <div class="stat stat-turnover">
+          <div class="stat stat-turnover" data-quote-turnover-card>
             <div class="stat-k meta">成交量</div>
             
             
-              <div class="stat-big">9142.2<span class="unit">亿</span></div>
             
             
             
-            
-            <p class="stat-sub meta"><span class="turnover-prev">昨日 12002.5 亿</span> · <span class="turnover-chg down">较昨日 -23.8%</span></p>
-            
+            <div class="turnover-main">
+              <span class="turnover-lbl meta">今日累计</span>
+              <span class="stat-big"><span data-quote-turnover-today>9142.2</span><span class="unit">亿</span></span>
+            </div>
+            <p class="stat-sub meta" data-quote-turnover-sub><span class="turnover-empty">—</span><span class="turnover-same" hidden>昨日同期 <span data-quote-turnover-yest-same>—</span></span><span class="turnover-sep" hidden> · </span><span class="turnover-chg flat" hidden>较昨日同期 <span data-quote-turnover-chg>—</span></span></p>
+            <p class="turnover-full meta">昨日全天 <span data-quote-turnover-yest-full>12002.5 亿</span></p>
           </div>
           <div class="stat">
             <div class="stat-k meta">资金</div>

@@ -818,7 +818,9 @@
   var inFlight = false;
   var warned = false;
   var lastItems = null;
+  var lastTurnover = null;
   var nodes = [];
+  var turnoverCard = null;
   var statusEl = null;
 
   function warnOnce(msg, err) {
@@ -932,14 +934,69 @@
     }
   }
 
-  function applyVisible() {
-    if (!lastItems) return;
-    for (var i = 0; i < nodes.length; i++) {
-      var el = nodes[i];
-      if (!inViewport(el)) continue;
-      var code = el.getAttribute('data-quote-code');
-      if (code && lastItems[code]) updateNode(el, lastItems[code]);
+  function isFiniteNum(v) {
+    return typeof v === 'number' && isFinite(v);
+  }
+
+  function updateTurnover(t) {
+    if (!turnoverCard || !t || typeof t !== 'object') return;
+    if (!inViewport(turnoverCard)) return;
+
+    var todayEl = turnoverCard.querySelector('[data-quote-turnover-today]');
+    if (todayEl && isFiniteNum(t.today_yi)) {
+      todayEl.textContent = t.today_yi.toFixed(1);
+      var unitEl = todayEl.parentElement ? todayEl.parentElement.querySelector('.unit') : null;
+      if (unitEl) unitEl.hidden = false;
     }
+
+    var hasSame = isFiniteNum(t.yest_same_yi);
+    var hasChg = isFiniteNum(t.chg_pct);
+    var emptyEl = turnoverCard.querySelector('.turnover-empty');
+    var sameWrap = turnoverCard.querySelector('.turnover-same');
+    var sepEl = turnoverCard.querySelector('.turnover-sep');
+    var chgWrap = turnoverCard.querySelector('.turnover-chg');
+    var sameEl = turnoverCard.querySelector('[data-quote-turnover-yest-same]');
+    var chgEl = turnoverCard.querySelector('[data-quote-turnover-chg]');
+
+    if (hasSame) {
+      if (emptyEl) emptyEl.hidden = true;
+      if (sameWrap) sameWrap.hidden = false;
+      if (sepEl) sepEl.hidden = false;
+      if (chgWrap) chgWrap.hidden = false;
+      if (sameEl) sameEl.textContent = t.yest_same_yi.toFixed(1) + ' 亿';
+      if (chgEl && chgWrap) {
+        chgWrap.classList.remove('up', 'down', 'flat');
+        if (hasChg) {
+          chgWrap.classList.add(chgClass(t.chg_pct));
+          chgEl.textContent = formatPct(t.chg_pct);
+        } else {
+          chgWrap.classList.add('flat');
+          chgEl.textContent = '—';
+        }
+      }
+    } else {
+      if (emptyEl) emptyEl.hidden = false;
+      if (sameWrap) sameWrap.hidden = true;
+      if (sepEl) sepEl.hidden = true;
+      if (chgWrap) chgWrap.hidden = true;
+    }
+
+    var fullEl = turnoverCard.querySelector('[data-quote-turnover-yest-full]');
+    if (fullEl && isFiniteNum(t.yest_full_yi)) {
+      fullEl.textContent = t.yest_full_yi.toFixed(1) + ' 亿';
+    }
+  }
+
+  function applyVisible() {
+    if (lastItems) {
+      for (var i = 0; i < nodes.length; i++) {
+        var el = nodes[i];
+        if (!inViewport(el)) continue;
+        var code = el.getAttribute('data-quote-code');
+        if (code && lastItems[code]) updateNode(el, lastItems[code]);
+      }
+    }
+    if (lastTurnover) updateTurnover(lastTurnover);
   }
 
   function setStatus(payload) {
@@ -986,6 +1043,9 @@
             }
           }
           lastItems = map;
+          if (data.turnover && typeof data.turnover === 'object') {
+            lastTurnover = data.turnover;
+          }
           applyVisible();
           setStatus(data);
         })
@@ -1022,23 +1082,29 @@
 
   try {
     nodes = Array.prototype.slice.call(document.querySelectorAll('[data-quote-code]'));
-    if (!nodes.length) return;
+    turnoverCard = document.querySelector('[data-quote-turnover-card]');
+    if (!nodes.length && !turnoverCard) return;
     statusEl = document.getElementById('quoteLiveStatus');
     ENDPOINT = statusEl ? (statusEl.getAttribute('data-quote-endpoint') || '').trim() : '';
     if (!ENDPOINT) return;
 
     if (typeof IntersectionObserver === 'function') {
       var io = new IntersectionObserver(function (entries) {
-        if (!lastItems) return;
         for (var i = 0; i < entries.length; i++) {
           var entry = entries[i];
           if (!entry.isIntersecting) continue;
           var el = entry.target;
+          if (el === turnoverCard) {
+            if (lastTurnover) updateTurnover(lastTurnover);
+            continue;
+          }
+          if (!lastItems) continue;
           var code = el.getAttribute('data-quote-code');
           if (code && lastItems[code]) updateNode(el, lastItems[code]);
         }
       });
       for (var i = 0; i < nodes.length; i++) io.observe(nodes[i]);
+      if (turnoverCard) io.observe(turnoverCard);
     }
 
     document.addEventListener('visibilitychange', function () {
