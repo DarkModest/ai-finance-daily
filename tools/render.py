@@ -120,6 +120,49 @@ def _safe_json_for_script(obj: Any) -> str:
     return json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")
 
 
+def _is_http_url(val: Any) -> bool:
+    return isinstance(val, str) and val.strip().startswith(("http://", "https://"))
+
+
+def build_news_rank_items(data: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return news_rank items enriched with a representative original-article ``url`` (or None).
+
+    Resolves ``item.ids`` against fetched news items (first id carrying a real http(s) URL,
+    preferring the item's primary source when multiple candidates exist). Never fabricates
+    URLs and never mutates the input data (so persisted content_hash stays intact).
+    """
+    nr = data.get("news_rank")
+    if not isinstance(nr, dict) or not isinstance(nr.get("items"), list):
+        return []
+    by_id: dict[str, dict[str, Any]] = {}
+    for _cat in NEWS_CATEGORIES:
+        for _n in (data.get("news") or {}).get(_cat) or []:
+            if isinstance(_n, dict) and _n.get("id"):
+                by_id[str(_n["id"])] = _n
+
+    out: list[dict[str, Any]] = []
+    for raw in nr["items"]:
+        if not isinstance(raw, dict):
+            continue
+        it = dict(raw)
+        sources = it.get("sources") or []
+        primary_src = sources[0] if sources and isinstance(sources[0], str) else None
+        cands = [
+            by_id[str(nid)]
+            for nid in (it.get("ids") or [])
+            if str(nid) in by_id and _is_http_url(by_id[str(nid)].get("url"))
+        ]
+        chosen_url = None
+        if cands:
+            match = next((n for n in cands if primary_src and n.get("source") == primary_src), None)
+            chosen_url = (match or cands[0])["url"].strip()
+        elif _is_http_url(it.get("url")):
+            chosen_url = it["url"].strip()
+        it["url"] = chosen_url
+        out.append(it)
+    return out
+
+
 def _fmt_turnover(val: float | None) -> str:
     if val is None:
         return "—"
@@ -544,8 +587,12 @@ def render_site(
         autoescape=select_autoescape(["html", "xml", "j2"]),
     )
     issue_tmpl = env.get_template("issue.html.j2")
+    template_data = data
+    nr_raw = data.get("news_rank")
+    if isinstance(nr_raw, dict):
+        template_data = dict(data, news_rank=dict(nr_raw, items=build_news_rank_items(data)))
     common_ctx = {
-        "data": data,
+        "data": template_data,
         "report": report,
         "edition_label": EDITION_LABELS[ed],
         "ov_block": ov_block,

@@ -1508,7 +1508,9 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
 [data-theme="dark"] .nr-cat-fund{color:#ff9a8f;background:#2c1b1e;}
 [data-theme="dark"] .nr-cat-mkt{color:#8cc8ff;background:#152434;}
 [data-theme="dark"] .nr-cat-os{color:#d3bcff;background:#241c33;}
-.nr-src{margin-left:auto;font-size:11.5px;line-height:1.4;overflow-wrap:anywhere;}
+.nr-src{margin-left:auto;font-size:11.5px;line-height:1.4;overflow-wrap:anywhere;min-width:0;}
+.nr-meta .wire-url.meta{flex:0 0 auto;align-self:center;margin:0;}
+.nr-meta .wire-url.meta.nr-url-solo{margin-left:auto;}
 .nr-headline{margin-top:10px;font-family:var(--serif);font-weight:800;font-size:19px;line-height:1.45;letter-spacing:.01em;color:var(--ink);overflow-wrap:anywhere;}
 .nr-summary{margin-top:8px;font-size:14.5px;line-height:1.7;color:var(--ink-soft);overflow-wrap:anywhere;}
 .nr-reason{margin-top:auto;padding-top:10px;font:400 12px/1.6 var(--sans);color:var(--muted);overflow-wrap:anywhere;}

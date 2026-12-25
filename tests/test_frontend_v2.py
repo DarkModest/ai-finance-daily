@@ -359,3 +359,90 @@ def test_three_state_theme_marquee_and_global_scope(tmp_path, sample_data, cfg):
     assert "id=\"gl-title\">美日韩<" in html
     assert "美日韩市场" not in html
     assert "日经225" in html and "KOSPI" in html
+
+
+def test_news_rank_original_link_button_and_render_url(tmp_path, sample_data, cfg):
+    import copy
+    from tools.lib.io_utils import compute_data_hash
+
+    d = copy.deepcopy(sample_data)
+    f0, f1 = d["news"]["flash"][0], d["news"]["flash"][1]
+    c0 = d["news"]["company"][0]
+    f0["source"] = "来源甲"
+    f0["url"] = "https://example.com/a1"
+    f1["source"] = "来源乙"
+    f1["url"] = "https://example.com/b2"
+    c0["url"] = None
+
+    d["news_rank"] = {
+        "mode": "rule_fallback",
+        "count": 4,
+        "items": [
+            # Multiple ids: prefer primary source (来源乙 -> b2) over first id.
+            {"rank": 1, "category": "基本面", "headline": "要闻一", "summary": "摘要一", "reason": "理由一",
+             "ids": [f0["id"], f1["id"]], "sources": ["来源乙", "来源甲"]},
+            # First id has no url; second id has url and no source match -> first url candidate (b2).
+            {"rank": 2, "category": "盘面", "headline": "要闻二", "summary": "摘要二", "reason": "理由二",
+             "ids": [c0["id"], f1["id"]], "sources": ["来源丙"]},
+            # Referenced event has no url -> hidden button (no dead link).
+            {"rank": 3, "category": "海外", "headline": "要闻三", "summary": "摘要三", "reason": "理由三",
+             "ids": [c0["id"]], "sources": ["来源丁"]},
+            # Unknown ids and empty sources -> hidden button.
+            {"rank": 4, "category": "其他", "headline": "要闻四", "summary": "摘要四", "reason": "理由四",
+             "ids": ["n_missing"], "sources": []},
+        ],
+    }
+    # Item without sources but with resolvable url exercises right-aligned solo link.
+    d["news_rank"]["items"].append(
+        {"rank": 5, "category": "基本面", "headline": "要闻五", "summary": "摘要五", "reason": "理由五",
+         "ids": [f0["id"]], "sources": []}
+    )
+    d["meta"]["content_hash"] = compute_data_hash(d)
+    df = tmp_path / "data.json"
+    df.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+
+    # Unit-level: render helper outputs url field on every item.
+    enriched = render_mod.build_news_rank_items(d)
+    assert [it["url"] for it in enriched] == [
+        "https://example.com/b2",
+        "https://example.com/b2",
+        None,
+        None,
+        "https://example.com/a1",
+    ]
+
+    html = _render(tmp_path, df, cfg)
+
+    # Persisted data.json keeps original content_hash and is not mutated with view-only url.
+    issue_data = json.loads(
+        (tmp_path / "public" / "issues" / d["meta"]["issue_date"][:4] / d["meta"]["issue_date"][5:7]
+         / d["meta"]["issue_date"][8:10] / d["meta"]["edition"] / "data.json").read_text(encoding="utf-8")
+    )
+    assert compute_data_hash(issue_data) == d["meta"]["content_hash"]
+    assert all("url" not in it for it in issue_data["news_rank"]["items"])
+
+    nr_sec = html.split('id="news-rank"', 1)[1].split('id="watch"', 1)[0]
+    cards = nr_sec.split('<article class="nr-card"')[1:]
+    assert len(cards) == 5
+
+    # Card 1: primary source url, same class/target/rel pattern as wire cards, inside .nr-meta.
+    c1 = cards[0]
+    assert '<div class="nr-meta">' in c1
+    assert 'class="wire-url meta nr-url"' in c1
+    assert 'href="https://example.com/b2"' in c1
+    assert 'rel="noopener noreferrer" target="_blank">原文 ↗</a>' in c1
+    assert c1.index('class="nr-src meta"') < c1.index('class="wire-url meta nr-url"')
+
+    # Card 2: fallback to second id url.
+    assert 'href="https://example.com/b2"' in cards[1]
+    # Cards 3 & 4: no url -> button completely absent (not even an empty href).
+    assert "wire-url" not in cards[2] and "原文" not in cards[2] and "href=" not in cards[2].split("nr-headline")[0]
+    assert "wire-url" not in cards[3] and "原文" not in cards[3]
+    # Card 5: url present with no sources -> solo right-aligned modifier.
+    assert 'class="wire-url meta nr-url nr-url-solo"' in cards[4]
+    assert 'href="https://example.com/a1"' in cards[4]
+
+    # CSS reuses wire-url.meta (hover/light/dark/mobile inherited) plus flex placement rules.
+    css = (ROOT / "assets/app.css").read_text(encoding="utf-8")
+    assert ".nr-meta .wire-url.meta" in css
+    assert ".wire-url.meta:hover" in css

@@ -271,6 +271,7 @@
             <span class="nr-rank">{{ '%02d'|format(item.rank if item.rank is number else loop.index) }}</span>
             {% if item.category %}<span class="nr-badge nr-cat-{{ cat_cls }}">{{ item.category }}</span>{% endif %}
             {% if item.sources %}<span class="nr-src meta">{{ item.sources|join('、') }}</span>{% endif %}
+            {% if item.url %}<a class="wire-url meta nr-url{{ '' if item.sources else ' nr-url-solo' }}" href="{{ item.url }}" rel="noopener noreferrer" target="_blank">原文 ↗</a>{% endif %}
           </div>
           {% if item.headline %}<h3 class="nr-headline">{{ item.headline }}</h3>{% endif %}
           {% if item.summary %}<p class="nr-summary">{{ item.summary }}</p>{% endif %}
