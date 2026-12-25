@@ -2,10 +2,14 @@
 from __future__ import annotations
 
 import json
+import urllib.error
 
 import pytest
 
 from tools.rank_news import (
+    _build_prompt,
+    _fallback_item,
+    _strip_leading_title,
     build_candidates,
     gate_item,
     rank_news_data,
@@ -103,6 +107,115 @@ def test_fallback_when_llm_returns_invalid_json(monkeypatch):
     data = make_data(STRONG_ITEMS)
     nr, _ = rank_news_data(data, make_cfg(), llm_caller=lambda p, c: "这不是JSON", history=[], write_log=False)
     assert nr["mode"] == "rule_fallback"
+    assert nr["fallback_reason"] == "bad_json"
+
+
+def test_fallback_reason_missing_api_key():
+    # autouse fixture removes TEST_KEY_ENV; config is complete except the key.
+    data = make_data(STRONG_ITEMS)
+    nr, _ = rank_news_data(data, make_cfg(), history=[], write_log=False)
+    assert nr["mode"] == "rule_fallback"
+    assert nr["llm_available"] is False
+    assert nr["fallback_reason"] == "missing_api_key"
+
+
+def test_fallback_reason_timeout(monkeypatch):
+    monkeypatch.setenv(TEST_KEY_ENV, "dummy")
+    data = make_data(STRONG_ITEMS)
+
+    def boom(prompt, cfg):
+        raise TimeoutError("The read operation timed out")
+
+    nr, _ = rank_news_data(data, make_cfg(), llm_caller=boom, history=[], write_log=False)
+    assert nr["mode"] == "rule_fallback"
+    assert nr["fallback_reason"] == "timeout"
+
+
+def test_fallback_reason_http_code(monkeypatch):
+    monkeypatch.setenv(TEST_KEY_ENV, "dummy")
+    data = make_data(STRONG_ITEMS)
+
+    def boom(prompt, cfg):
+        raise urllib.error.HTTPError("http://gw", 503, "Service Unavailable", {}, None)
+
+    nr, _ = rank_news_data(data, make_cfg(), llm_caller=boom, history=[], write_log=False)
+    assert nr["mode"] == "rule_fallback"
+    assert nr["fallback_reason"] == "http_503"
+
+
+def test_fallback_reason_prompt_too_large(monkeypatch):
+    monkeypatch.setenv(TEST_KEY_ENV, "dummy")
+    data = make_data(STRONG_ITEMS)
+    calls = {"n": 0}
+
+    def spy(prompt, cfg):
+        calls["n"] += 1
+        return "{}"
+
+    nr, _ = rank_news_data(
+        data, make_cfg(news_rank={"llm_max_prompt_chars": 200}),
+        llm_caller=spy, history=[], write_log=False,
+    )
+    assert nr["mode"] == "rule_fallback"
+    assert nr["fallback_reason"] == "prompt_too_large"
+    assert calls["n"] == 0  # never sent an oversized prompt
+
+
+def test_llm_success_has_no_fallback_reason(monkeypatch):
+    monkeypatch.setenv(TEST_KEY_ENV, "dummy")
+    data = make_data(STRONG_ITEMS)
+    cands, _ = build_candidates(data, history=[])
+    payload = {"items": [{
+        "cluster_id": c["cluster_id"], "score": 92, "category": c["category"],
+        "scope": "市场", "direction": "中性", "affected_sectors": [],
+        "headline": c["title"][:18], "summary": c["title"][:26],
+        "key_numbers": [], "importance_reason": "测试",
+    } for c in cands[:2]]}
+    nr, _ = rank_news_data(
+        data, make_cfg(), llm_caller=lambda p, c: json.dumps(payload, ensure_ascii=False),
+        history=[], write_log=False,
+    )
+    assert nr["mode"] == "llm"
+    assert "fallback_reason" not in nr
+
+
+def test_build_prompt_clips_candidate_text():
+    data = make_data([item("某公司：拟收购标的70%股权并扩展产能", code="000001", name="某公司",
+                           _id="c1", raw="某公司" + "扩展" * 400)])
+    cands, _ = build_candidates(data, history=[])
+    short = _build_prompt(cands, text_chars=40)
+    long = _build_prompt(cands, text_chars=600)
+    assert len(short) < len(long)
+
+
+def test_fallback_summary_strips_title_and_digest():
+    cluster = {
+        "title": "财联社12月25日早间新闻精选",
+        "body": (
+            "财联社12月25日早间新闻精选。\n"
+            "1、央行行长潘功胜与证监会主席吴清举行会谈，双方就优化稳市机制进行了讨论。\n"
+            "2、摩根士丹利上调沪深300指数目标，预计约有15%上行空间。\n"
+            "3、其他无关要点。"
+        ),
+    }
+    fb = _fallback_item(cluster, "基本面", 68)
+    summary = fb["summary"]
+    assert "财联社12月25日早间新闻精选" not in summary  # repeated title removed
+    assert not summary.startswith("1、")
+    assert "2、" not in summary and "摩根士丹利" not in summary  # only first point kept
+    assert summary.startswith("央行行长潘功胜")
+    assert summary.endswith("。")
+    assert len(summary) <= 90
+
+
+def test_fallback_headline_strips_brackets():
+    fb = _fallback_item({"title": "【重磅】央行宣布降准0.5个百分点", "body": "正文内容。"}, "基本面", 70)
+    assert fb["headline"] == "央行宣布降准0.5个百分点"
+
+
+def test_strip_leading_title_handles_wire_prefix():
+    text = _strip_leading_title("财联社12月25日电，央行开展2000亿元MLF操作。", "央行开展MLF")
+    assert text.startswith("央行开展2000亿元MLF操作")
 
 
 def test_llm_success_path(monkeypatch):

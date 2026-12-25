@@ -88,7 +88,7 @@ llm:                      # 全站唯一 LLM 配置，所有需要大模型的�
   api_key_env: LLM_API_KEY
   model: deepseek-v4.1-flash-1017
   temperature: 0.2
-  timeout_sec: 120
+  timeout_sec: 150
 
 news_rank:                # 今日要闻筛选（引用上面的全局 llm，不单独配模型）
   enabled: true
@@ -98,4 +98,7 @@ news_rank:                # 今日要闻筛选（引用上面的全局 llm，不
   max_items: 10
   weights: { llm: 0.75, rule: 0.25, a_share_bonus: 3 }
   quota: { per_industry: 2, per_category: 3, per_company: 1 }
+  llm_max_candidates: 16      # 送 LLM 的候选上限（输入越大网关越慢，实测 40→208s / 16→34s）
+  llm_max_text_chars: 400     # 每个候选正文裁剪长度
+  llm_max_prompt_chars: 20000 # prompt 硬上限，超出则继续收缩候选池
   decision_log_keep: 30
