@@ -23,6 +23,8 @@ EM_KLINE_URL = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122 Safari/537.36"
 TIMEOUT = 8
 SECIDS = {"sh": "1.000001", "sz": "0.399001"}
+SINA_HQ_URL = "https://hq.sinajs.cn/list=sh000001,sz399001"
+SINA_HQ_HEADERS = {"Referer": "https://finance.sina.com.cn", "User-Agent": UA}
 
 
 def _em_text(params: dict[str, str]) -> str | None:
@@ -109,6 +111,43 @@ def _fetch_exchange(prev_date: date) -> dict[str, Any] | None:
     if sh is None or sz is None or sh <= 0 or sz <= 0:
         return None
     return {"prev_yi": round(sh + sz, 1), "sh_yi": round(sh, 1), "sz_yi": round(sz, 1), "source": "sse_szse"}
+
+
+def fetch_live_sh_sz_amounts() -> dict[str, float | None]:
+    """Current-session SH (000001) + SZ (399001) turnover in 亿元 from sina hq quotes.
+
+    Keeps the 两市成交额 figure available even though 深证成指 left the displayed
+    index set. Sina index line fields: [8]=成交量(股), [9]=成交额(元). Never fabricates:
+    each side is None on any failure.
+    """
+    out: dict[str, float | None] = {"sh_yi": None, "sz_yi": None}
+    try:
+        r = requests.get(SINA_HQ_URL, headers=SINA_HQ_HEADERS, timeout=TIMEOUT)
+        if r.status_code != 200:
+            log.warning("sina hq HTTP %s", r.status_code)
+            return out
+        text = r.content.decode("gb18030", errors="replace")
+    except requests.RequestException as exc:
+        log.warning("sina hq requests failed: %s", exc)
+        return out
+    for raw in text.splitlines():
+        head, sep, body = raw.partition("=")
+        if not sep:
+            continue
+        parts = body.strip().strip(";").strip('"').split(",")
+        if len(parts) < 10:
+            continue
+        try:
+            amt = float(parts[9])
+        except (TypeError, ValueError):
+            continue
+        if amt <= 0:
+            continue
+        if "sh000001" in head:
+            out["sh_yi"] = round(amt / 1e8, 1)
+        elif "sz399001" in head:
+            out["sz_yi"] = round(amt / 1e8, 1)
+    return out
 
 
 def fetch_prev_turnover(prev_date: date) -> dict[str, Any] | None:

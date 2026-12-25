@@ -37,12 +37,12 @@ from tools.lib.title_clean import _unescape_text, clean_news_title
 
 
 def _build_overview_indices(data: dict[str, Any]) -> list[dict[str, Any]]:
-    """Overview table: A-share Big 3 + S&P500, Nasdaq, SOX, Nikkei225, KOSPI."""
+    """Overview table: A-share overview (上证/科创综指/创业板) + S&P500, Nasdaq, SOX, Nikkei225, KOSPI."""
     a_list = (data.get("a_share") or {}).get("indices") or []
     a_by_code = {i.get("code"): i for i in a_list if isinstance(i, dict)}
     chosen: list[dict[str, Any]] = []
     used_ids: set[int] = set()
-    for code in ("000001", "399001", "399006"):
+    for code in ("000001", "000680", "399006"):
         row = a_by_code.get(code)
         if row is not None and id(row) not in used_ids:
             chosen.append({

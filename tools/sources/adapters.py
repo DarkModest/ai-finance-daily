@@ -274,6 +274,17 @@ def fetch_indices_efinance(issue_date: str) -> list[dict[str, Any]]:
     return rows
 
 
+def fetch_turnover_amounts() -> dict[str, Any]:
+    """SH+SZ current turnover amounts (亿元) powering the 两市成交额 figure.
+
+    Decoupled from A_SHARE_INDICES so 深证成指 can leave the displayed index set
+    without losing the turnover total. Returns {"sh_yi", "sz_yi"}; None per side.
+    """
+    from tools.sources.turnover import fetch_live_sh_sz_amounts
+
+    return fetch_live_sh_sz_amounts()
+
+
 def fetch_sectors_akshare() -> list[dict[str, Any]]:
     """Primary THS industry board summary (avoids Eastmoney push2 throttling), fallback EM."""
     import akshare as ak

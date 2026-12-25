@@ -31,7 +31,7 @@ def _indices():
     return [
         {"code": c, "name": n, "value": 3000.0, "chg": 10.0, "chg_pct": 0.3, "prev_close": 2990.0,
          "amount_yi": 5000.0, "session_date": "2025-06-13", "asof": "2025-06-13T17:00:00+08:00"}
-        for c, n in [("000001", "上证指数"), ("399001", "深证成指"), ("399006", "创业板指"), ("000688", "科创50"), ("899050", "北证50")]
+        for c, n in [("000001", "上证指数"), ("000680", "科创综指"), ("399006", "创业板指"), ("000688", "科创50"), ("899050", "北证50")]
     ]
 
 
@@ -48,6 +48,7 @@ def _run_news(tmp_path, cfg, edition, rows):
 
     fake = SimpleNamespace(
         fetch_indices_akshare=lambda d: _indices(),
+        fetch_turnover_amounts=lambda: {"sh_yi": 5000.0, "sz_yi": 6000.0},
         fetch_sectors_full=lambda: [
             {"code": f"BK{i:03d}", "name": f"行业{i:02d}", "chg_pct": 1.0, "up_count": 20, "down_count": 10,
              "turnover_yi": 100.0, "leader_name": "龙头", "leader_chg_pct": 5.0, "board_type": "industry"}

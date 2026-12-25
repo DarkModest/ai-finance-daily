@@ -113,6 +113,26 @@ def _wire_groups(d: dict):
     ]
 
 
+def test_overview_a_share_selection_follows_new_order():
+    """01 A股表只取 上证/科创综指/创业板，按常数顺序；旧 399001 深证成指不再展示。"""
+    from tools.render import _build_overview_indices
+
+    def row(code, name):
+        return {"code": code, "name": name, "value": 1.0, "chg_pct": 0.1, "amount_yi": 1.0}
+
+    data = {"a_share": {"indices": [
+        row("399001", "深证成指"),
+        row("899050", "北证50"),
+        row("000688", "科创50"),
+        row("399006", "创业板指"),
+        row("000680", "科创综指"),
+        row("000001", "上证指数"),
+    ]}}
+    a_rows = [r for r in _build_overview_indices(data) if r["market"] == "a"]
+    assert [r["code"] for r in a_rows] == ["000001", "000680", "399006"]
+    assert [r["name"] for r in a_rows] == ["上证指数", "科创综指", "创业板指"]
+
+
 def test_real_data_v2_render_and_archive_page(tmp_path):
     fetched = ROOT / "data" / "fetched" / "2026" / "12" / "2026-12-24-evening.json"
     if not fetched.is_file():
@@ -221,12 +241,13 @@ def test_owner_v2_revision_overview_and_wire(tmp_path):
     ov = html.split('id="overview"', 1)[1].split('id="watch"', 1)[0]
     ov_clean = re.sub(r"<!--.*?-->", "", ov, flags=re.S)
     assert "000688" not in ov and "899050" not in ov  # 科创50 / 北证50 removed
-    for name in ("上证指数", "深证成指", "创业板指", "标普500", "纳斯达克", "费城半导体", "日经225", "KOSPI"):
+    assert "深证成指" not in ov  # 399001 no longer displayed
+    for name in ("上证指数", "科创综指", "创业板指", "标普500", "纳斯达克", "费城半导体", "日经225", "KOSPI"):
         assert name in ov, f"missing index {name}"
     tape = html.split('class="quote-tape"', 1)[1].split('class="masthead"', 1)[0]
     assert "科创50" not in tape and "北证50" not in tape and "道琼斯" not in tape
     tape_names = re.findall(r'class="t-nm ticker">([^<]+)<', tape)
-    assert tape_names == ["上证指数", "深证成指", "创业板指", "标普500", "纳斯达克", "费城半导体", "日经225", "KOSPI"]
+    assert tape_names == ["上证指数", "科创综指", "创业板指", "标普500", "纳斯达克", "费城半导体", "日经225", "KOSPI"]
     assert "赚钱效应" not in ov and "封板率" not in ov and "最高连板" not in ov
     assert "北向净流入</dt>" not in ov and "南向净流入</dt>" not in ov
     assert "总净流入" in ov and "主力净流入" in ov
@@ -288,7 +309,8 @@ def test_gemini_review_visual_and_mobile_fixes(tmp_path, sample_data, cfg):
     assert html.count(">成交额<" ) == 0
     assert 'class="idx-amt"' not in html
     assert "https://quote.eastmoney.com/unify/r/1.000001" in a_table
-    assert "https://quote.eastmoney.com/unify/r/0.399001" in a_table
+    assert "https://quote.eastmoney.com/unify/r/1.000680" in a_table
+    assert "https://quote.eastmoney.com/unify/r/0.399001" not in a_table
     assert "https://quote.eastmoney.com/unify/r/0.399006" in a_table
 
     # 2.4: archive placeholder shortened so 390px never clips it

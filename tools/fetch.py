@@ -550,10 +550,25 @@ def run_fetch(
             logger.emit(level="ERROR", stage="fetch", event="below_threshold", outcome="hard_fail", error_code="30", message="all core datasets unavailable")
             return EXIT_HARD_FAIL, None
 
-        # Turnover = sh (000001) + sz (399001) ONLY (no double counting)
+        # Turnover = sh (000001) + sz (399001) ONLY (no double counting).
+        # 深证成指 is no longer a displayed/fetched index, so its amount comes from
+        # the dedicated turnover adapter hook when the index rows lack it.
         by_code = {i["code"]: i for i in indices}
         sh_amt = by_code.get("000001", {}).get("amount_yi")
         sz_amt = by_code.get("399001", {}).get("amount_yi")
+        if sh_amt is None or sz_amt is None:
+            amount_fn = getattr(adapters, "fetch_turnover_amounts", None)
+            if amount_fn:
+                try:
+                    got_amt = amount_fn()
+                except Exception as exc:
+                    logger.emit(level="WARN", stage="fetch", event="turnover_amounts_fail", outcome="error", message=str(exc))
+                    got_amt = None
+                if isinstance(got_amt, dict):
+                    if sh_amt is None:
+                        sh_amt = got_amt.get("sh_yi")
+                    if sz_amt is None:
+                        sz_amt = got_amt.get("sz_yi")
         total_yi = round(sh_amt + sz_amt, 1) if (sh_amt is not None and sz_amt is not None) else None
         turnover = {"total_yi": total_yi, "prev_yi": None, "chg_pct": None, "scope": "sh_sz"}
         # Previous trading day SH+SZ turnover: Eastmoney klines, official exchange fallback.

@@ -16,7 +16,7 @@ from tools.lib.fetch_policy import NonRetryableError
 def _good_indices():
     return [
         {"code": "000001", "name": "上证指数", "value": 3400.0, "chg": 10.0, "chg_pct": 0.29, "prev_close": 3390.0, "amount_yi": 5000.0, "session_date": "2025-06-13", "asof": "2025-06-13T17:30:00+08:00"},
-        {"code": "399001", "name": "深证成指", "value": 10800.0, "chg": 50.0, "chg_pct": 0.47, "prev_close": 10750.0, "amount_yi": 6000.0, "session_date": "2025-06-13", "asof": "2025-06-13T17:30:00+08:00"},
+        {"code": "000680", "name": "科创综指", "value": 1450.0, "chg": 3.0, "chg_pct": 0.21, "prev_close": 1447.0, "amount_yi": 6000.0, "session_date": "2025-06-13", "asof": "2025-06-13T17:30:00+08:00"},
         {"code": "399006", "name": "创业板指", "value": 2200.0, "chg": 20.0, "chg_pct": 0.92, "prev_close": 2180.0, "amount_yi": 2500.0, "session_date": "2025-06-13", "asof": "2025-06-13T17:30:00+08:00"},
         {"code": "000688", "name": "科创50", "value": 1000.0, "chg": 5.0, "chg_pct": 0.50, "prev_close": 995.0, "amount_yi": 500.0, "session_date": "2025-06-13", "asof": "2025-06-13T17:30:00+08:00"},
         {"code": "899050", "name": "北证50", "value": 1100.0, "chg": -2.0, "chg_pct": -0.18, "prev_close": 1102.0, "amount_yi": 150.0, "session_date": "2025-06-13", "asof": "2025-06-13T17:30:00+08:00"},
@@ -52,6 +52,7 @@ def _fake(**overrides):
         fetch_indices_efinance=lambda d: _good_indices(),
         fetch_indices_easyquotation=lambda d: [],
         fetch_indices_akshare_daily=lambda d: [],
+        fetch_turnover_amounts=lambda: {"sh_yi": 5000.0, "sz_yi": 6000.0},
         fetch_sectors_full=lambda: [
             {"code": f"BK{i:03d}", "name": f"行业{i:02d}", "chg_pct": round(3.0 - i * 0.1, 2), "up_count": 20, "down_count": 10, "turnover_yi": 100.0, "leader_name": f"龙头{i}", "leader_chg_pct": 5.0, "board_type": "industry"}
             for i in range(42)

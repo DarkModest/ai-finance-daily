@@ -39,7 +39,7 @@
   "a_share": {
     "indices": [
       { "code": "000001", "name": "上证指数", "value": 3412.55, "chg": 21.04, "chg_pct": 0.62, "prev_close": 3391.51, "amount_yi": 5230.0, "session_date": "2025-06-13", "asof": "2025-06-13T17:30:12+08:00" },
-      { "code": "399001", "name": "深证成指", "value": 10876.21, "chg": 94.84, "chg_pct": 0.88, "prev_close": 10781.37, "amount_yi": 5970.0, "session_date": "2025-06-13", "asof": "2025-06-13T17:30:12+08:00" },
+      { "code": "000680", "name": "科创综指", "value": 1450.0, "chg": 3.0, "chg_pct": 0.21, "prev_close": 1447.0, "amount_yi": 5970.0, "session_date": "2025-06-13", "asof": "2025-06-13T17:30:12+08:00" },
       { "code": "399006", "name": "创业板指", "value": 2198.44, "chg": 25.03, "chg_pct": 1.15, "prev_close": 2173.41, "amount_yi": 2610.0, "session_date": "2025-06-13", "asof": "2025-06-13T17:30:12+08:00" },
       { "code": "000688", "name": "科创50", "value": 1024.33, "chg": 4.59, "chg_pct": 0.45, "prev_close": 1019.74, "amount_yi": 620.0, "session_date": "2025-06-13", "asof": "2025-06-13T17:30:12+08:00" },
       { "code": "899050", "name": "北证50", "value": 1188.20, "chg": -3.81, "chg_pct": -0.32, "prev_close": 1192.01, "amount_yi": 180.0, "session_date": "2025-06-13", "asof": "2025-06-13T17:30:12+08:00" }

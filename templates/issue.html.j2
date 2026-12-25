@@ -101,14 +101,14 @@
           <div class="idx-group">
             <h3 class="idx-group-h">A股指数</h3>
             <table class="idx-table idx-table-a">
-              <caption class="sr-only">A股三大指数行情</caption>
+              <caption class="sr-only">A股指数行情</caption>
               <thead>
                 <tr><th scope="col" class="meta">指数</th><th scope="col" class="num">点位</th><th scope="col" class="num">涨跌幅</th></tr>
               </thead>
               <tbody>
                 {% for idx in overview_indices if idx.market == 'a' %}
                 {% set icode = idx.code|string %}
-                {% set secid = {'000001': '1.000001', '000688': '1.000688', '399001': '0.399001', '399006': '0.399006', '899050': '0.899050'}.get(icode) or ('1.' ~ icode if icode.startswith('000') else '0.' ~ icode) %}
+                {% set secid = {'000001': '1.000001', '000680': '1.000680', '000688': '1.000688', '399006': '0.399006', '899050': '0.899050'}.get(icode) or ('1.' ~ icode if icode.startswith('000') else '0.' ~ icode) %}
                 <tr data-quote-code="{{ idx.code }}">
                   <th scope="row"><span class="idx-name"><a class="idx-link" href="https://quote.eastmoney.com/unify/r/{{ secid }}" target="_blank" rel="noopener noreferrer">{{ idx.name }}</a></span><span class="idx-code">{{ idx.code }}</span></th>
                   <td class="num idx-val" data-label="点位" data-quote-price>{{ '%.2f'|format(idx.value) if idx.value is not none else '—' }}</td>
