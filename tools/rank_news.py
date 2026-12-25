@@ -681,6 +681,10 @@ def rank_news_data(
         "mode": mode,
         "llm_available": bool(llm_available and llm_usable),
         "status": "ok" if items_out else "empty",
+        # Audit trail: which LLM produced the 要闻 (for verification/debugging).
+        "model": llm_cfg.get("model"),
+        "provider": llm_cfg.get("provider"),
+        "base_url": llm_cfg.get("base_url"),
     }
 
     if write_log:
