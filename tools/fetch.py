@@ -378,21 +378,39 @@ def run_fetch(
             logger.emit(level="WARN", stage="fetch", event="sentiment_fail", provider="akshare", outcome="error", message=str(exc))
 
         # 5. Capital (main flow + hsgt/north)
+        # 主力净流入降级链: 东财 push2 fflow -> akshare -> efinance（见 adapters.fetch_fund_flow_akshare 注释）。
+        # 北向单日净买入自 2024-08 停披露: north_net_yi 保持 null/unavailable 并写明原因，
+        # 成交额替代口径另存 north_turnover_yi，绝不伪造、不补 0。
         capital: dict[str, Any] = {
             "main_net_yi": None, "main_net_pct": None,
             "north_net_yi": None, "north_available": False,
             "north_status": "unavailable",
-            "north_reason": "2024-08-19 起交易所停止披露北向单日净买入额",
+            "north_reason": "2024-08-19 起交易所停止披露北向单日净买入额（接口返回 0/null），净买入口径不可得，故标 null 不补 0",
+            "north_turnover_yi": None,
             "south_net_yi": None, "hsgt_turnover_yi": None,
         }
         try:
             capital, attempts, lat = call_with_retry(
-                "akshare", lambda: adapters.fetch_fund_flow_akshare(), retries=0, backoff=backoff, breaker=breaker, sleep_fn=sleep
+                "fund_flow", lambda: adapters.fetch_fund_flow_akshare(), retries=0, backoff=backoff, breaker=breaker, sleep_fn=sleep
             )
-            provenance["a_share.capital"] = _prov("akshare.stock_fund_flow_market_em", "ok", attempts, lat)
+            main_ok = capital.get("main_net_yi") is not None
+            cap_src = str(capital.get("main_source") or "akshare.stock_fund_flow_market_em")
+            if main_ok:
+                provenance["a_share.capital"] = _prov(cap_src, "ok", attempts, lat)
+            else:
+                cap_reason = next(
+                    (c.get("reason") for c in (capital.get("main_degrade_chain") or []) if c.get("reason")),
+                    "main flow unavailable",
+                )
+                provenance["a_share.capital"] = _prov(cap_src, "unavailable", attempts, lat, reason=str(cap_reason))
+            logger.emit(
+                stage="fetch", event="capital", provider=cap_src, attempt=attempts, duration_ms=lat,
+                counts={"main_net_yi": capital.get("main_net_yi"), "north_status": capital.get("north_status"),
+                        "north_turnover_yi": capital.get("north_turnover_yi")},
+            )
         except Exception as exc:
-            provenance["a_share.capital"] = _prov("akshare.stock_fund_flow_market_em", "unavailable", 1, 0, reason=str(exc))
-            logger.emit(level="WARN", stage="fetch", event="capital_fail", provider="akshare", outcome="error", message=str(exc))
+            provenance["a_share.capital"] = _prov("eastmoney.push2+akshare+efinance", "unavailable", 1, 0, reason=str(exc))
+            logger.emit(level="WARN", stage="fetch", event="capital_fail", provider="fund_flow", outcome="error", message=str(exc))
 
         # 6. News (CLS primary -> Eastmoney fallback; failure degrades without blocking)
         raw_news: list[dict[str, Any]] = []
@@ -614,7 +632,8 @@ def run_fetch(
 
         notes = [
             "两市成交额为沪深两市（上证+深证）合计，不含北交所；创业板、科创50 为所属市场子集，不参与加总。",
-            "2024-08-19 起北向资金不再披露单日净买入额，缺省标 null/unavailable，不补 0。",
+            "主力净流入口径为东方财富全市场（沪深两市）主力净额（push2 fflow），降级链 push2 直连→akshare→efinance。",
+            "2024-08-19 起北向资金不再披露单日净买入额，north_net_yi 标 null/unavailable 不补 0；北向成交额见 north_turnover_yi（非净买入口径）。",
         ]
         if late_flag:
             notes.append("本期为补跑/非标准窗口抓取，数据截止时间以 generated_at 为准。")

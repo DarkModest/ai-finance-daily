@@ -1,7 +1,11 @@
 """Live market and news adapters wrapping akshare 1.20.x, efinance, easyquotation, and yfinance."""
 from __future__ import annotations
 
+import json
 import math
+import time
+import urllib.parse
+import urllib.request
 from datetime import datetime
 from typing import Any
 
@@ -391,60 +395,287 @@ def fetch_sentiment_akshare(issue_date: str, limit_up: int | None) -> dict[str, 
     }
 
 
-def fetch_fund_flow_akshare() -> dict[str, Any]:
+# 北向单日净买入额自 2024-08-19 起停止披露；成交额/持股口径仍在，但都不是"净买入"，
+# 按"绝不伪造、不补 0"原则，north_net_yi 缺省为 None + unavailable，并写明原因。
+NORTH_UNAVAILABLE_REASON = (
+    "2024-08-19 起交易所停止披露北向单日净买入额（接口返回 0/null），"
+    "净买入口径不可得，故标 null 不补 0；北向成交额等替代口径见 north_turnover_yi"
+)
+
+
+class Push2RateLimited(RuntimeError):
+    """东方财富 push2 行情服务器在短时间内限流/断开连接（RemoteDisconnected）。"""
+
+
+def _main_flow_push2() -> dict[str, Any] | None:
+    """东方财富 push2 大盘资金流（全市场口径：沪深两市主力净额）。
+
+    数据源为 push2his ``qt/stock/fflow/daykline``，secid=1.000001 & secid2=0.399001，
+    取最新一根 kline 的 f52（主力净流入-净额，单位元）与 f57（净占比）。
+    被 IP 限流时抛 :class:`Push2RateLimited`，由上层降级到 akshare/efinance，不在此重试。
+    """
+    params = {
+        "lmt": "0",
+        "klt": "101",
+        "secid": "1.000001",
+        "secid2": "0.399001",
+        "fields1": "f1,f2,f3,f7",
+        "fields2": "f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61,f62,f63,f64,f65",
+        "ut": "b2884a393a59ad64002292a3e90d46a5",
+        "_": str(int(time.time() * 1000)),
+    }
+    url = "https://push2his.eastmoney.com/api/qt/stock/fflow/daykline/get?" + urllib.parse.urlencode(params)
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+            "Referer": "https://data.eastmoney.com/",
+            "Accept": "application/json, text/plain, */*",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:  # noqa: S310 (固定 https 主机)
+            payload = json.loads(resp.read().decode("utf-8", "replace"))
+    except Exception as exc:  # RemoteDisconnected / timeout / TLS 中断 -> 视为 push2 限流
+        raise Push2RateLimited(f"push2 daykline 连接失败: {exc}") from exc
+
+    klines = ((payload or {}).get("data") or {}).get("klines") or []
+    if not klines:
+        return None
+    parts = str(klines[-1]).split(",")
+    if len(parts) < 7:
+        return None
+    main_raw = _to_float(parts[1])  # f52 主力净流入-净额（元）
+    pct_raw = _to_float(parts[6])   # f57 主力净流入-净占比
+    if main_raw is None:
+        return None
+    main_yi = main_raw / 1e8
+    if abs(main_yi) > 2000:  # 全市场主力日净额的合理上界，异常则丢弃
+        return None
+    return {
+        "main_net_yi": _round(main_yi, 1),
+        "main_net_pct": _round(pct_raw, 2) if pct_raw is not None and -30 <= pct_raw <= 30 else None,
+        "main_net_date": (parts[0][:10] or None),
+    }
+
+
+def _main_flow_akshare() -> dict[str, Any] | None:
+    """akshare 大盘资金流（stock_fund_flow_market_em，同为东财 push2his 口径）。"""
     import akshare as ak
 
-    out: dict[str, Any] = {
-        "main_net_yi": None,
-        "main_net_pct": None,
+    fn = getattr(ak, "stock_fund_flow_market_em", None) or getattr(ak, "stock_market_fund_flow", None)
+    if fn is None:
+        return None
+    df = fn()
+    if df is None or getattr(df, "empty", True):
+        return None
+    last = df.iloc[-1]
+    net_col = _pick_col(df, ("主力净流入-净额",))
+    pct_col = _pick_col(df, ("主力净流入-净占比",))
+    net_raw = _to_float(last.get(net_col)) if net_col else None
+    pct_raw = _to_float(last.get(pct_col)) if pct_col else None
+    if net_raw is None:
+        return None
+    net_yi = net_raw / 1e8 if abs(net_raw) > 1e5 else net_raw
+    if abs(net_yi) > 2000:
+        return None
+    return {
+        "main_net_yi": _round(net_yi, 1),
+        "main_net_pct": _round(pct_raw, 2) if pct_raw is not None and -30 <= pct_raw <= 30 else None,
+        "main_net_date": str(last.get("日期") or "")[:10] or None,
+    }
+
+
+def _main_flow_efinance() -> dict[str, Any] | None:
+    """efinance 兜底：对全 A 实时行情的主力净流入(f52)求和，得到全市场主力净额。"""
+    import efinance as ef
+
+    df = ef.stock.get_realtime_quotes()
+    if df is None or getattr(df, "empty", True):
+        return None
+    col = next((c for c in df.columns if "主力净流入" in str(c)), None)
+    if col is None:
+        return None
+    import pandas as pd
+
+    vals = pd.to_numeric(df[col], errors="coerce").dropna()
+    if vals.empty:
+        return None
+    total_yi = float(vals.sum()) / 1e8
+    if abs(total_yi) > 2000:
+        return None
+    return {"main_net_yi": _round(total_yi, 1), "main_net_pct": None, "main_net_date": None}
+
+
+def _hsgt_summary() -> dict[str, Any]:
+    """沪深港通资金方向汇总（东财 datacenter，可达）；北向净买入停披露 -> 保留 unavailable。"""
+    import akshare as ak
+
+    res: dict[str, Any] = {
+        "south_net_yi": None,
         "north_net_yi": None,
         "north_available": False,
         "north_status": "unavailable",
-        "north_reason": "2024-08-19 起交易所停止披露北向单日净买入额",
+        "north_reason": NORTH_UNAVAILABLE_REASON,
+    }
+    try:
+        hsgt = ak.stock_hsgt_fund_flow_summary_em()
+    except Exception:
+        return res
+    if hsgt is None or getattr(hsgt, "empty", True) or "资金方向" not in hsgt.columns:
+        return res
+    dir_col = "资金方向"
+    net_col = _pick_col(hsgt, ("成交净买额",))
+    if not net_col:
+        return res
+    south_rows = hsgt[hsgt[dir_col].astype(str).str.contains("南向", na=False)]
+    vals = [_to_float(v) for v in south_rows[net_col].tolist()]
+    vals = [v for v in vals if v is not None]
+    if vals:
+        res["south_net_yi"] = _round(sum(vals), 1)
+    north_rows = hsgt[hsgt[dir_col].astype(str).str.contains("北向", na=False)]
+    nvals: list[float] = []
+    if not north_rows.empty:
+        nvals = [_to_float(v) for v in north_rows[net_col].tolist()]
+        nvals = [v for v in nvals if v is not None and v != 0.0]  # 0 即未披露，不能当净买入
+    if nvals and abs(sum(nvals)) <= 600:
+        res["north_net_yi"] = _round(sum(nvals), 1)
+        res["north_available"] = True
+        res["north_status"] = "ok"
+        res.pop("north_reason", None)
+    return res
+
+
+def _north_turnover() -> dict[str, Any] | None:
+    """北向成交额替代口径（东财 datacenter RPT_MUTUAL_DEAL_HISTORY，DEAL_AMT 单位百万元）。
+
+    这是"成交额"不是"净买入"，仅作辅助字段 north_turnover_yi 标注口径，绝不写入 north_net_yi。
+    """
+    params = {
+        "reportName": "RPT_MUTUAL_DEAL_HISTORY",
+        "columns": "ALL",
+        "pageNumber": "1",
+        "pageSize": "20",
+        "sortColumns": "TRADE_DATE,MUTUAL_TYPE",
+        "sortTypes": "-1,1",
+        "source": "WEB",
+        "client": "WEB",
+    }
+    url = "https://datacenter-web.eastmoney.com/api/data/v1/get?" + urllib.parse.urlencode(params)
+    req = urllib.request.Request(
+        url, headers={"User-Agent": "Mozilla/5.0", "Referer": "https://data.eastmoney.com/"}
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:  # noqa: S310 (固定 https 主机)
+            payload = json.loads(resp.read().decode("utf-8", "replace"))
+    except Exception:
+        return None
+    rows = ((payload or {}).get("result") or {}).get("data") or []
+    if not rows:
+        return None
+    latest = str(rows[0].get("TRADE_DATE") or "")[:10]
+    north_amt = None
+    for r in rows:
+        if str(r.get("TRADE_DATE") or "")[:10] != latest:
+            continue
+        if str(r.get("MUTUAL_TYPE")) == "005":  # 005 = 沪股通(001)+深股通(003) 合计
+            north_amt = _to_float(r.get("DEAL_AMT"))
+            break
+    if north_amt is None:
+        acc = 0.0
+        got = False
+        for r in rows:
+            if str(r.get("TRADE_DATE") or "")[:10] != latest:
+                continue
+            if str(r.get("MUTUAL_TYPE")) in ("001", "003"):
+                v = _to_float(r.get("DEAL_AMT"))
+                if v is not None:
+                    acc += v
+                    got = True
+        if got:
+            north_amt = acc
+    if north_amt is None:
+        return None
+    return {
+        "north_turnover_yi": _round(north_amt / 100.0, 1),  # 百万元 -> 亿元
+        "north_turnover_source": "eastmoney.datacenter.RPT_MUTUAL_DEAL_HISTORY(北向成交额, MUTUAL_TYPE=005, 单位百万元)",
+        "north_turnover_date": latest,
+    }
+
+
+def fetch_fund_flow_akshare() -> dict[str, Any]:
+    """全市场主力净流入 + 北向资金，带多级降级链。
+
+    主力净流入降级链：eastmoney push2 fflow（直连）-> akshare.stock_fund_flow_market_em
+    -> efinance 实时行情主力净流入求和；任一成功即返回并记录 main_source 与 main_degrade_chain。
+    北向：净买入自 2024-08 停披露 -> north_net_yi 保持 None/unavailable 并写明原因；
+    成交额替代口径另存 north_turnover_yi（标注口径），不混入净买入。全部来源失败才抛 EmptyDataError。
+    """
+    out: dict[str, Any] = {
+        "main_net_yi": None,
+        "main_net_pct": None,
+        "main_net_date": None,
+        "main_source": None,
+        "main_degrade_chain": [],
+        "north_net_yi": None,
+        "north_available": False,
+        "north_status": "unavailable",
+        "north_reason": NORTH_UNAVAILABLE_REASON,
+        "north_turnover_yi": None,
         "south_net_yi": None,
         "hsgt_turnover_yi": None,
     }
+
+    chain: list[dict[str, Any]] = []
+    main_chain = (
+        ("eastmoney.push2.fflow", _main_flow_push2),
+        ("akshare.stock_fund_flow_market_em", _main_flow_akshare),
+        ("efinance.get_realtime_quotes", _main_flow_efinance),
+    )
+    for name, fn in main_chain:
+        try:
+            res = fn()
+        except Push2RateLimited as exc:
+            chain.append({"source": name, "status": "blocked", "reason": str(exc)[:160]})
+            continue
+        except Exception as exc:  # noqa: BLE001 - 单源失败必须降级
+            chain.append({"source": name, "status": "error", "reason": str(exc)[:160]})
+            continue
+        if res and res.get("main_net_yi") is not None:
+            out["main_net_yi"] = res.get("main_net_yi")
+            out["main_net_pct"] = res.get("main_net_pct")
+            out["main_net_date"] = res.get("main_net_date")
+            out["main_source"] = name
+            chain.append({"source": name, "status": "ok"})
+            break
+        chain.append({"source": name, "status": "empty"})
+    out["main_degrade_chain"] = chain
+
     try:
-        fn = getattr(ak, "stock_fund_flow_market_em", None) or getattr(ak, "stock_market_fund_flow")
-        df = fn()
-        if df is not None and not df.empty:
-            last = df.iloc[-1]
-            net_col = _pick_col(df, ("主力净流入-净额",))
-            pct_col = _pick_col(df, ("主力净流入-净占比",))
-            net_raw = _to_float(last.get(net_col)) if net_col else None
-            pct_raw = _to_float(last.get(pct_col)) if pct_col else None
-            if net_raw is not None:
-                net_yi = net_raw / 1e8 if abs(net_raw) > 1e5 else net_raw
-                if abs(net_yi) <= 1500:
-                    out["main_net_yi"] = _round(net_yi, 1)
-            if pct_raw is not None and -30 <= pct_raw <= 30:
-                out["main_net_pct"] = _round(pct_raw, 2)
-            out["main_net_date"] = str(last.get("日期") or "")[:10] or None
-    except Exception:
+        hs = _hsgt_summary()
+        out["south_net_yi"] = hs.get("south_net_yi")
+        out["north_net_yi"] = hs.get("north_net_yi")
+        out["north_available"] = hs.get("north_available", False)
+        out["north_status"] = hs.get("north_status", "unavailable")
+        if hs.get("north_reason"):
+            out["north_reason"] = hs["north_reason"]
+        elif out["north_available"]:
+            out.pop("north_reason", None)
+    except Exception:  # noqa: BLE001 - 北向失败不影响主流程
         pass
+
     try:
-        hsgt = ak.stock_hsgt_fund_flow_summary_em()
-        if hsgt is not None and not hsgt.empty and "资金方向" in hsgt.columns:
-            dir_col = "资金方向"
-            net_col = _pick_col(hsgt, ("成交净买额",))
-            south_rows = hsgt[hsgt[dir_col].astype(str).str.contains("南向", na=False)]
-            if net_col and not south_rows.empty:
-                vals = [_to_float(v) for v in south_rows[net_col].tolist()]
-                vals = [v for v in vals if v is not None]
-                if vals:
-                    out["south_net_yi"] = _round(sum(vals), 1)
-            north_rows = hsgt[hsgt[dir_col].astype(str).str.contains("北向", na=False)]
-            if net_col and not north_rows.empty:
-                nvals = [_to_float(v) for v in north_rows[net_col].tolist()]
-                nvals = [v for v in nvals if v is not None and v != 0.0]
-                if nvals and abs(sum(nvals)) <= 600:
-                    out["north_net_yi"] = _round(sum(nvals), 1)
-                    out["north_available"] = True
-                    out["north_status"] = "ok"
-                    out.pop("north_reason", None)
-    except Exception:
+        nt = _north_turnover()
+        if nt:
+            out["north_turnover_yi"] = nt["north_turnover_yi"]
+            out["north_turnover_source"] = nt["north_turnover_source"]
+            out["north_turnover_date"] = nt.get("north_turnover_date")
+            out["hsgt_turnover_yi"] = nt["north_turnover_yi"]
+    except Exception:  # noqa: BLE001
         pass
-    if out["main_net_yi"] is None and out["south_net_yi"] is None:
+
+    if out["main_net_yi"] is None and out["south_net_yi"] is None and out["north_turnover_yi"] is None:
         raise EmptyDataError("fund flow unavailable")
     return out
 
