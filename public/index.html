@@ -34,11 +34,11 @@
     <div class="tape-wrap" data-more="1">
       <div class="tape-scroll">
         
-        <span class="ticker-item ticker"><span class="t-nm ticker">上证指数</span><b class="t-v num">3583.72</b><b class="t-p up">+0.14%</b></span>
+        <span class="ticker-item ticker" data-quote-code="000001"><span class="t-nm ticker">上证指数</span><b class="t-v num" data-quote-price>3583.72</b><b class="t-p up" data-quote-pct>+0.14%</b></span>
         
-        <span class="ticker-item ticker"><span class="t-nm ticker">深证成指</span><b class="t-v num">10478.06</b><b class="t-p up">+0.39%</b></span>
+        <span class="ticker-item ticker" data-quote-code="399001"><span class="t-nm ticker">深证成指</span><b class="t-v num" data-quote-price>10478.06</b><b class="t-p up" data-quote-pct>+0.39%</b></span>
         
-        <span class="ticker-item ticker"><span class="t-nm ticker">创业板指</span><b class="t-v num">2238.04</b><b class="t-p up">+0.48%</b></span>
+        <span class="ticker-item ticker" data-quote-code="399006"><span class="t-nm ticker">创业板指</span><b class="t-v num" data-quote-price>2238.04</b><b class="t-p up" data-quote-pct>+0.48%</b></span>
         
         <span class="ticker-item ticker"><span class="t-nm ticker">标普500</span><b class="t-v num">7430.93</b><b class="t-p up">+0.71%</b></span>
         
@@ -100,7 +100,7 @@
     <section class="section" id="overview" aria-labelledby="ov-title">
       <div class="sec-head">
         <div class="sec-head-main"><span class="sec-no" aria-hidden="true">01</span><div class="sec-title-box"><h2 id="ov-title">盘面总览</h2></div></div>
-        <p class="sec-note">A股与海外主要指数 · 红涨绿跌</p>
+        <p class="sec-note">A股与海外主要指数 · 红涨绿跌<span class="quote-live-status" id="quoteLiveStatus" data-quote-endpoint="https://q.darkmodest.dpdns.org/quote" aria-live="polite" hidden></span></p>
       </div>
 
       <div class="ov-top">
@@ -116,26 +116,26 @@
                 
                 
                 
-                <tr>
+                <tr data-quote-code="000001">
                   <th scope="row"><span class="idx-name"><a class="idx-link" href="https://quote.eastmoney.com/unify/r/1.000001" target="_blank" rel="noopener noreferrer">上证指数</a></span><span class="idx-code">000001</span></th>
-                  <td class="num idx-val" data-label="点位">3583.72</td>
-                  <td class="num idx-chg up" data-label="涨跌幅"><span class="tri" aria-hidden="true">▲</span>+0.14%</td>
+                  <td class="num idx-val" data-label="点位" data-quote-price>3583.72</td>
+                  <td class="num idx-chg up" data-label="涨跌幅" data-quote-pct><span class="tri" aria-hidden="true">▲</span>+0.14%</td>
                 </tr>
                 
                 
                 
-                <tr>
+                <tr data-quote-code="399001">
                   <th scope="row"><span class="idx-name"><a class="idx-link" href="https://quote.eastmoney.com/unify/r/0.399001" target="_blank" rel="noopener noreferrer">深证成指</a></span><span class="idx-code">399001</span></th>
-                  <td class="num idx-val" data-label="点位">10478.06</td>
-                  <td class="num idx-chg up" data-label="涨跌幅"><span class="tri" aria-hidden="true">▲</span>+0.39%</td>
+                  <td class="num idx-val" data-label="点位" data-quote-price>10478.06</td>
+                  <td class="num idx-chg up" data-label="涨跌幅" data-quote-pct><span class="tri" aria-hidden="true">▲</span>+0.39%</td>
                 </tr>
                 
                 
                 
-                <tr>
+                <tr data-quote-code="399006">
                   <th scope="row"><span class="idx-name"><a class="idx-link" href="https://quote.eastmoney.com/unify/r/0.399006" target="_blank" rel="noopener noreferrer">创业板指</a></span><span class="idx-code">399006</span></th>
-                  <td class="num idx-val" data-label="点位">2238.04</td>
-                  <td class="num idx-chg up" data-label="涨跌幅"><span class="tri" aria-hidden="true">▲</span>+0.48%</td>
+                  <td class="num idx-val" data-label="点位" data-quote-price>2238.04</td>
+                  <td class="num idx-chg up" data-label="涨跌幅" data-quote-pct><span class="tri" aria-hidden="true">▲</span>+0.48%</td>
                 </tr>
                 
               </tbody>

@@ -805,3 +805,259 @@
     syncTapeMask();
   })();
 })();
+
+/* ---------- 交易时段实时行情轮询（60s，独立纯原生 IIFE） ---------- */
+(function () {
+  'use strict';
+
+  var ENDPOINT = '';
+  var POLL_MS = 60000;
+  var TIMEOUT_MS = 8000;
+
+  var timer = null;
+  var inFlight = false;
+  var warned = false;
+  var lastItems = null;
+  var nodes = [];
+  var statusEl = null;
+
+  function warnOnce(msg, err) {
+    if (warned) return;
+    warned = true;
+    try {
+      if (window.console && typeof window.console.warn === 'function') {
+        window.console.warn('[afd-quote] ' + msg, err || '');
+      }
+    } catch (e) {}
+  }
+
+  function getShanghaiParts(date) {
+    var d = date || new Date();
+    try {
+      if (typeof Intl !== 'undefined' && Intl.DateTimeFormat) {
+        var fmt = new Intl.DateTimeFormat('en-US', {
+          timeZone: 'Asia/Shanghai',
+          weekday: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false
+        });
+        var parts = fmt.formatToParts(d);
+        var map = {};
+        for (var i = 0; i < parts.length; i++) {
+          map[parts[i].type] = parts[i].value;
+        }
+        var wdMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+        if (map.weekday in wdMap && map.hour !== undefined && map.minute !== undefined && map.second !== undefined) {
+          return {
+            weekday: wdMap[map.weekday],
+            hour: parseInt(map.hour, 10) % 24,
+            minute: parseInt(map.minute, 10),
+            second: parseInt(map.second, 10)
+          };
+        }
+      }
+    } catch (e) {}
+    var utc8 = new Date(d.getTime() + 8 * 3600000);
+    return {
+      weekday: utc8.getUTCDay(),
+      hour: utc8.getUTCHours(),
+      minute: utc8.getUTCMinutes(),
+      second: utc8.getUTCSeconds()
+    };
+  }
+
+  function isTradingTime(now) {
+    var p = getShanghaiParts(now);
+    if (p.weekday < 1 || p.weekday > 5) return false;
+    var mins = p.hour * 60 + p.minute;
+    return (mins >= 570 && mins <= 690) || (mins >= 780 && mins <= 900);
+  }
+
+  function pad2(n) {
+    return n < 10 ? '0' + n : String(n);
+  }
+
+  function formatTime(tsSec) {
+    var p = getShanghaiParts(new Date(tsSec * 1000));
+    return pad2(p.hour) + ':' + pad2(p.minute) + ':' + pad2(p.second);
+  }
+
+  function inViewport(el) {
+    try {
+      var r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) return false;
+      var vh = window.innerHeight || document.documentElement.clientHeight || 0;
+      var vw = window.innerWidth || document.documentElement.clientWidth || 0;
+      return r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function chgClass(val) {
+    if (val > 0) return 'up';
+    if (val < 0) return 'down';
+    return 'flat';
+  }
+
+  function formatPct(val) {
+    return (val >= 0 ? '+' : '') + val.toFixed(2) + '%';
+  }
+
+  function updateNode(el, item) {
+    if (!item) return;
+    var priceEl = el.querySelector('[data-quote-price]');
+    if (priceEl && typeof item.price === 'number' && isFinite(item.price)) {
+      priceEl.textContent = item.price.toFixed(2);
+    }
+    var pctEl = el.querySelector('[data-quote-pct]');
+    if (pctEl && typeof item.pct === 'number' && isFinite(item.pct)) {
+      var cls = chgClass(item.pct);
+      pctEl.classList.remove('up', 'down', 'flat');
+      pctEl.classList.add(cls);
+      var pctText = formatPct(item.pct);
+      if (pctEl.classList.contains('idx-chg') || pctEl.querySelector('.tri')) {
+        var tri = document.createElement('span');
+        tri.className = 'tri';
+        tri.setAttribute('aria-hidden', 'true');
+        tri.textContent = item.pct > 0 ? '▲' : (item.pct < 0 ? '▼' : '■');
+        pctEl.textContent = '';
+        pctEl.appendChild(tri);
+        pctEl.appendChild(document.createTextNode(pctText));
+      } else {
+        pctEl.textContent = pctText;
+      }
+    }
+  }
+
+  function applyVisible() {
+    if (!lastItems) return;
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (!inViewport(el)) continue;
+      var code = el.getAttribute('data-quote-code');
+      if (code && lastItems[code]) updateNode(el, lastItems[code]);
+    }
+  }
+
+  function setStatus(payload) {
+    if (!statusEl) return;
+    if (!payload || typeof payload.ts !== 'number' || !isFinite(payload.ts)) {
+      statusEl.textContent = '';
+      statusEl.classList.remove('is-stale');
+      statusEl.hidden = true;
+      return;
+    }
+    var txt = '数据截至 ' + formatTime(payload.ts);
+    if (payload.stale) {
+      txt += '（延迟）';
+      statusEl.classList.add('is-stale');
+    } else {
+      statusEl.classList.remove('is-stale');
+    }
+    statusEl.textContent = txt;
+    statusEl.hidden = false;
+  }
+
+  function fetchQuotes() {
+    if (!ENDPOINT || inFlight || document.hidden || !isTradingTime()) return;
+    if (typeof fetch !== 'function') return;
+    inFlight = true;
+    var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+    var tid = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, TIMEOUT_MS) : null;
+    var opts = { method: 'GET', cache: 'no-store', mode: 'cors', credentials: 'omit' };
+    if (ctrl) opts.signal = ctrl.signal;
+
+    try {
+      Promise.resolve(fetch(ENDPOINT, opts))
+        .then(function (res) {
+          if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 'err'));
+          return res.json();
+        })
+        .then(function (data) {
+          if (!data || !Array.isArray(data.items)) throw new Error('bad payload');
+          var map = Object.create(null);
+          for (var i = 0; i < data.items.length; i++) {
+            var it = data.items[i];
+            if (it && it.code !== undefined && it.code !== null) {
+              map[String(it.code)] = it;
+            }
+          }
+          lastItems = map;
+          applyVisible();
+          setStatus(data);
+        })
+        .catch(function (err) {
+          warnOnce('实时行情暂不可用，保留静态值', err);
+        })
+        .then(function () {
+          if (tid !== null) clearTimeout(tid);
+          inFlight = false;
+        });
+    } catch (err) {
+      if (tid !== null) clearTimeout(tid);
+      inFlight = false;
+      warnOnce('实时行情请求异常，保留静态值', err);
+    }
+  }
+
+  function stopTimer() {
+    if (timer !== null) {
+      clearInterval(timer);
+      timer = null;
+    }
+  }
+
+  function startTimer() {
+    stopTimer();
+    if (document.hidden) return;
+    timer = setInterval(function () {
+      if (document.hidden) { stopTimer(); return; }
+      if (!isTradingTime()) { setStatus(null); return; }
+      fetchQuotes();
+    }, POLL_MS);
+  }
+
+  try {
+    nodes = Array.prototype.slice.call(document.querySelectorAll('[data-quote-code]'));
+    if (!nodes.length) return;
+    statusEl = document.getElementById('quoteLiveStatus');
+    ENDPOINT = statusEl ? (statusEl.getAttribute('data-quote-endpoint') || '').trim() : '';
+    if (!ENDPOINT) return;
+
+    if (typeof IntersectionObserver === 'function') {
+      var io = new IntersectionObserver(function (entries) {
+        if (!lastItems) return;
+        for (var i = 0; i < entries.length; i++) {
+          var entry = entries[i];
+          if (!entry.isIntersecting) continue;
+          var el = entry.target;
+          var code = el.getAttribute('data-quote-code');
+          if (code && lastItems[code]) updateNode(el, lastItems[code]);
+        }
+      });
+      for (var i = 0; i < nodes.length; i++) io.observe(nodes[i]);
+    }
+
+    document.addEventListener('visibilitychange', function () {
+      try {
+        if (document.hidden) {
+          stopTimer();
+        } else {
+          if (isTradingTime()) fetchQuotes();
+          else setStatus(null);
+          startTimer();
+        }
+      } catch (e) {}
+    });
+
+    if (!document.hidden) {
+      if (isTradingTime()) fetchQuotes();
+      startTimer();
+    }
+  } catch (err) {
+    warnOnce('实时行情初始化失败，保留静态值', err);
+  }
+})();

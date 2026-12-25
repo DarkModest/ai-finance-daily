@@ -1644,3 +1644,8 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
   #global .map-from{font-size:13.5px}
   #global .map-to{font-size:14px;text-align:right;justify-content:flex-end}
 }
+
+/* ---------- 实时行情状态提示 ---------- */
+.quote-live-status{color:var(--muted);font-variant-numeric:tabular-nums lining-nums;white-space:nowrap}
+.quote-live-status::before{content:" · "}
+.quote-live-status.is-stale{opacity:.85}

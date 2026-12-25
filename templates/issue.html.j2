@@ -39,7 +39,7 @@
     <div class="tape-wrap" data-more="1">
       <div class="tape-scroll">
         {% for idx in overview_indices %}
-        <span class="ticker-item ticker"><span class="t-nm ticker">{{ idx.name }}</span><b class="t-v num">{{ '%.2f'|format(idx.value) if idx.value is not none else '—' }}</b><b class="t-p {{ chgcls(idx.chg_pct) }}">{{ pct(idx.chg_pct) }}</b></span>
+        <span class="ticker-item ticker"{% if idx.market == 'a' and idx.code %} data-quote-code="{{ idx.code }}"{% endif %}><span class="t-nm ticker">{{ idx.name }}</span><b class="t-v num"{% if idx.market == 'a' and idx.code %} data-quote-price{% endif %}>{{ '%.2f'|format(idx.value) if idx.value is not none else '—' }}</b><b class="t-p {{ chgcls(idx.chg_pct) }}"{% if idx.market == 'a' and idx.code %} data-quote-pct{% endif %}>{{ pct(idx.chg_pct) }}</b></span>
         {% endfor %}
       </div>
       <span class="tape-hint" aria-hidden="true">横滑 ›</span>
@@ -93,7 +93,7 @@
     <section class="section" id="overview" aria-labelledby="ov-title">
       <div class="sec-head">
         <div class="sec-head-main"><span class="sec-no" aria-hidden="true">01</span><div class="sec-title-box"><h2 id="ov-title">盘面总览</h2></div></div>
-        <p class="sec-note">A股与海外主要指数 · 红涨绿跌</p>
+        <p class="sec-note">A股与海外主要指数 · 红涨绿跌<span class="quote-live-status" id="quoteLiveStatus" data-quote-endpoint="https://q.darkmodest.dpdns.org/quote" aria-live="polite" hidden></span></p>
       </div>
 
       <div class="ov-top">
@@ -109,10 +109,10 @@
                 {% for idx in overview_indices if idx.market == 'a' %}
                 {% set icode = idx.code|string %}
                 {% set secid = {'000001': '1.000001', '000688': '1.000688', '399001': '0.399001', '399006': '0.399006', '899050': '0.899050'}.get(icode) or ('1.' ~ icode if icode.startswith('000') else '0.' ~ icode) %}
-                <tr>
+                <tr data-quote-code="{{ idx.code }}">
                   <th scope="row"><span class="idx-name"><a class="idx-link" href="https://quote.eastmoney.com/unify/r/{{ secid }}" target="_blank" rel="noopener noreferrer">{{ idx.name }}</a></span><span class="idx-code">{{ idx.code }}</span></th>
-                  <td class="num idx-val" data-label="点位">{{ '%.2f'|format(idx.value) if idx.value is not none else '—' }}</td>
-                  <td class="num idx-chg {{ chgcls(idx.chg_pct) }}" data-label="涨跌幅">{% if idx.chg_pct is not none %}<span class="tri" aria-hidden="true">{{ '▲' if idx.chg_pct > 0 else ('▼' if idx.chg_pct < 0 else '■') }}</span>{{ '%+.2f%%'|format(idx.chg_pct) }}{% else %}—{% endif %}</td>
+                  <td class="num idx-val" data-label="点位" data-quote-price>{{ '%.2f'|format(idx.value) if idx.value is not none else '—' }}</td>
+                  <td class="num idx-chg {{ chgcls(idx.chg_pct) }}" data-label="涨跌幅" data-quote-pct>{% if idx.chg_pct is not none %}<span class="tri" aria-hidden="true">{{ '▲' if idx.chg_pct > 0 else ('▼' if idx.chg_pct < 0 else '■') }}</span>{{ '%+.2f%%'|format(idx.chg_pct) }}{% else %}—{% endif %}</td>
                 </tr>
                 {% endfor %}
               </tbody>
