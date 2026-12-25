@@ -80,7 +80,7 @@ def test_render_shows_yesterday_and_change(sample_data, cfg, tmp_path):
     assert code == 0
     html = (pub / "index.html").read_text(encoding="utf-8")
     assert "昨日" in html and "较昨日" in html and "%" in html
-    stat_html = html.split("stat stat-turnover", 1)[1].split("资金 · 净流入", 1)[0]
+    stat_html = html.split("stat stat-turnover", 1)[1].split('stat-k meta">资金', 1)[0]
     assert "万亿" not in stat_html and "沪深两市合计" not in stat_html
     assert "11200.0<span class=\"unit\">亿</span>" in stat_html
     assert "昨日 10341.6 亿" in stat_html
