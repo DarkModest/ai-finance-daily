@@ -1647,5 +1647,5 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
 
 /* ---------- 实时行情状态提示 ---------- */
 .quote-live-status{color:var(--muted);font-variant-numeric:tabular-nums lining-nums;white-space:nowrap}
-.quote-live-status::before{content:" · "}
 .quote-live-status.is-stale{opacity:.85}
+#overview .ov-asof{margin:0 0 0 auto;text-align:right;flex:none}

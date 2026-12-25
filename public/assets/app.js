@@ -950,7 +950,7 @@
       statusEl.hidden = true;
       return;
     }
-    var txt = '数据截至 ' + formatTime(payload.ts);
+    var txt = '截至 ' + formatTime(payload.ts);
     if (payload.stale) {
       txt += '（延迟）';
       statusEl.classList.add('is-stale');
