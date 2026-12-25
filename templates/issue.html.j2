@@ -178,8 +178,7 @@
             <span class="seg down" style="width:{{ '%.2f'|format(br.down / btot * 100) }}%"></span>
           </div>
           <div class="breadth-foot meta">
-            <span>涨停 {{ br.limit_up if br.limit_up is not none else '—' }} 家 ｜ 跌停 {{ br.limit_down if br.limit_down is not none else '—' }} 家（全市场涨跌口径）</span>
-            <span>上涨家数占比 {{ '%.1f%%'|format(br.up / btot * 100) }}</span>
+            <span>涨停 {{ br.limit_up if br.limit_up is not none else '—' }} 家 ｜ 跌停 {{ br.limit_down if br.limit_down is not none else '—' }} 家</span>
           </div>
         {% else %}
           <p class="fine">涨跌家数暂缺（显示为 —）。</p>
