@@ -73,6 +73,8 @@ def test_render_shows_yesterday_and_change(sample_data, cfg, tmp_path):
     d = sample_data
     t = d["a_share"]["turnover"]
     assert t["total_yi"] and t["prev_yi"] and t["chg_pct"] is not None
+    # 新卡副行以 yest_same_yi 为对比基准；缺少时回退口径仍由模板兜底
+    t["yest_same_yi"] = t["prev_yi"]
     data_file = tmp_path / "data.json"
     data_file.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
     pub = tmp_path / "public"
@@ -82,24 +84,41 @@ def test_render_shows_yesterday_and_change(sample_data, cfg, tmp_path):
     assert "昨日" in html and "较昨日" in html and "%" in html
     stat_html = html.split("stat stat-turnover", 1)[1].split('stat-k meta">资金', 1)[0]
     assert "万亿" not in stat_html and "沪深两市合计" not in stat_html
-    assert "11200.0<span class=\"unit\">亿</span>" in stat_html
-    assert "昨日 10341.6 亿" in stat_html
-    assert '<span class="turnover-chg up">较昨日 +8.3%</span>' in stat_html
+    assert "今日累计" in stat_html
+    assert '<span data-quote-turnover-today>11200.0</span>' in stat_html
+    assert "昨日同期" in stat_html
+    assert '<span data-quote-turnover-yest-same>10341.6 亿</span>' in stat_html
+    assert "较昨日同期" in stat_html
+    assert '<span class="turnover-chg up">较昨日同期 <span data-quote-turnover-chg>+8.30%</span></span>' in stat_html
+    assert "昨日全天" in stat_html
+    assert '<span data-quote-turnover-yest-full>10341.6 亿</span>' in stat_html
 
-    # 昨日值/涨跌幅缺失时只显示可用部分，互不残留多余分隔符
-    for prev, chg, expect_prev, expect_chg in (
-        (None, 2.5, False, True),
-        (10000.0, None, True, False),
-        (None, None, False, False),
+    # 昨日同期/涨跌幅/昨日全天缺失时只显示可用部分，不残留多余分隔符或假百分比
+    for same, chg, prev, expect_same in (
+        (None, 12.0, 10000.0, False),
+        (10000.0, None, 10000.0, True),
+        (10000.0, 2.5, None, True),
     ):
         d2 = json.loads(json.dumps(sample_data, ensure_ascii=False))
         t2 = d2["a_share"]["turnover"]
-        t2["prev_yi"], t2["chg_pct"] = prev, chg
-        data_file2 = tmp_path / f"data_{prev}_{chg}.json"
+        t2["yest_same_yi"], t2["chg_pct"], t2["prev_yi"] = same, chg, prev
+        data_file2 = tmp_path / f"data_{same}_{chg}_{prev}.json"
         data_file2.write_text(json.dumps(d2, ensure_ascii=False), encoding="utf-8")
-        code2, _ = render_site(data_path=data_file2, public_dir=tmp_path / f"pub_{prev}_{chg}", content_dir=tmp_path / "content", cfg=cfg)
+        code2, _ = render_site(data_path=data_file2, public_dir=tmp_path / f"pub_{same}_{chg}_{prev}", content_dir=tmp_path / "content", cfg=cfg)
         assert code2 == 0
-        html2 = (tmp_path / f"pub_{prev}_{chg}" / "index.html").read_text(encoding="utf-8")
-        stat = html2.split('stat stat-turnover', 1)[1].split("资金 · 净流入", 1)[0]
-        assert ('class="turnover-prev"' in stat) is expect_prev
-        assert ("较昨日" in stat) is expect_chg
+        html2 = (tmp_path / f"pub_{same}_{chg}_{prev}" / "index.html").read_text(encoding="utf-8")
+        stat = html2.split("stat stat-turnover", 1)[1].split('stat-k meta">资金', 1)[0]
+        assert ('<span class="turnover-same">' in stat) is expect_same
+        assert ('<span class="turnover-sep">' in stat) is expect_same
+        if same is None:
+            assert '<span class="turnover-empty">—</span>' in stat
+            assert "%" not in stat
+        elif chg is None:
+            assert '<span class="turnover-chg flat">较昨日同期 <span data-quote-turnover-chg>—</span></span>' in stat
+            assert "%" not in stat
+        else:
+            assert '<span class="turnover-chg up">较昨日同期 <span data-quote-turnover-chg>+2.50%</span></span>' in stat
+        if prev is None:
+            assert '<span data-quote-turnover-yest-full>—</span>' in stat
+        else:
+            assert '<span data-quote-turnover-yest-full>10000.0 亿</span>' in stat
