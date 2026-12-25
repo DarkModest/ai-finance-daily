@@ -484,7 +484,6 @@
             <div><dt>{{ c.name }}<span class="gl-sub">{{ c.unit }}</span></dt><dd class="num">{{ '%.2f'|format(c.value) if c.value is not none else '—' }}</dd><dd class="num small {{ chgcls(c.chg_pct) }}">{{ pct(c.chg_pct) }}</dd></div>
             {% endfor %}
           </dl>
-          <p class="fine">缺失海外指标显示为 “—”（不补 0）；过期报价不冒充当日涨跌。</p>
         </div>
       </div>
 
