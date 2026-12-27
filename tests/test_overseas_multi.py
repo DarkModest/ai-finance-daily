@@ -6,6 +6,7 @@ so patching those module attributes is enough.
 """
 from __future__ import annotations
 
+from datetime import datetime
 import sys
 from pathlib import Path
 
@@ -18,7 +19,9 @@ if str(ROOT) not in sys.path:
 from tools.sources import overseas_multi as om
 
 
-def _q(value, prev=None, pct=None, sdate="2026-12-23"):
+def _q(value, prev=None, pct=None, sdate=None):
+    if sdate is None:
+        sdate = datetime.now(om.TZ_SHANGHAI).date().isoformat()
     return {"value": value, "prev_close": prev, "chg": (value - prev) if prev is not None else None,
             "chg_pct": pct if pct is not None else ((value / prev - 1) * 100 if prev else None),
             "session_date": sdate}
