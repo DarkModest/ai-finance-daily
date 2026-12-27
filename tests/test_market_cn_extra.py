@@ -57,13 +57,19 @@ def _concept_em_df() -> pd.DataFrame:
 # 1. full industry coverage not truncated
 # --------------------------------------------------------------------------- #
 def test_full_industry_not_truncated(monkeypatch):
-    def boom(*a, **k):
+    em_called = {"industry": 0}
+
+    def boom_em(*a, **k):
+        em_called["industry"] += 1
         raise RuntimeError("push2 rate limited 限流")
+
+    def boom_sw(*a, **k):
+        raise RuntimeError("sw unavailable")
 
     monkeypatch.setattr("akshare.stock_board_industry_name_ths", lambda *a, **k: _industry_name_ths_df())
     monkeypatch.setattr("akshare.stock_board_industry_summary_ths", lambda *a, **k: _industry_summary_df(40))
-    monkeypatch.setattr("akshare.stock_board_industry_name_em", boom)   # secondary blocked
-    monkeypatch.setattr("akshare.index_spot_sw", boom)                  # supplementary blocked
+    monkeypatch.setattr("akshare.stock_board_industry_name_em", boom_em)  # must be skipped when THS succeeds
+    monkeypatch.setattr("akshare.index_spot_sw", boom_sw)
     monkeypatch.setattr("akshare.stock_board_concept_name_em", lambda *a, **k: _concept_em_df())
 
     boards, prov = mce.fetch_industry_boards_full()
@@ -72,13 +78,51 @@ def test_full_industry_not_truncated(monkeypatch):
 
     assert len(industry) >= 40, f"industry truncated: {len(industry)}"
     assert prov["industry_ths"]["status"] == "ok"
-    assert prov["industry_em"]["status"] == "blocked"
+    assert prov["industry_em"]["status"] == "skipped"
+    assert em_called["industry"] == 0
     # fields present per public item shape
     assert set(industry[0].keys()) == {
         "code", "name", "chg_pct", "up_count", "down_count",
         "turnover_yi", "leader_name", "leader_chg_pct", "board_type",
     }
     assert len(concept) >= 2 and all(b["board_type"] == "concept" for b in concept)
+
+
+def test_industry_em_blocks_concept_em_via_shared_breaker(monkeypatch):
+    from tools.lib.fetch_policy import is_push2_blocked
+
+    calls = {"industry_em": 0, "concept_em": 0, "concept_ths": 0}
+
+    def ths_fail(*a, **k):
+        raise RuntimeError("ths down")
+
+    def em_industry_blocked(*a, **k):
+        calls["industry_em"] += 1
+        raise RuntimeError("Remote end closed connection without response")
+
+    def em_concept_must_skip(*a, **k):
+        calls["concept_em"] += 1
+        return _concept_em_df()
+
+    def ths_concept_ok(*a, **k):
+        calls["concept_ths"] += 1
+        return pd.DataFrame([{"行业": "CPO", "行业-涨跌幅": 3.1, "领涨股": "某股", "领涨股-涨跌幅": 9.9}])
+
+    monkeypatch.setattr("akshare.stock_board_industry_name_ths", ths_fail)
+    monkeypatch.setattr("akshare.stock_board_industry_summary_ths", ths_fail)
+    monkeypatch.setattr("akshare.stock_board_industry_name_em", em_industry_blocked)
+    monkeypatch.setattr("akshare.index_spot_sw", ths_fail)
+    monkeypatch.setattr("akshare.stock_board_concept_name_em", em_concept_must_skip)
+    monkeypatch.setattr("akshare.stock_board_concept_name_ths", lambda *a, **k: pd.DataFrame())
+    monkeypatch.setattr("akshare.stock_fund_flow_concept_ths", ths_concept_ok)
+
+    boards, prov = mce.fetch_industry_boards_full()
+    assert is_push2_blocked() is True
+    assert calls == {"industry_em": 1, "concept_em": 0, "concept_ths": 1}
+    assert prov["industry_em"]["status"] == "blocked"
+    assert prov["concept_em"]["status"] == "blocked"
+    assert prov["concept_ths"]["status"] == "fallback"
+    assert any(b["board_type"] == "concept" and b["name"] == "CPO" for b in boards)
 
 
 # --------------------------------------------------------------------------- #
@@ -185,6 +229,8 @@ def test_margin_szse_lookback_and_units(monkeypatch):
             )
         return pd.DataFrame()
 
+    sleeps: list[float] = []
+    monkeypatch.setattr(mce.time, "sleep", lambda s: sleeps.append(s))
     monkeypatch.setattr(mce, "date", _FixedDate)
     monkeypatch.setattr("akshare.stock_fund_flow_industry_ths", lambda *a, **k: pd.DataFrame())
     monkeypatch.setattr("akshare.stock_lhb_detail_em", lambda *a, **k: pd.DataFrame())
@@ -194,6 +240,8 @@ def test_margin_szse_lookback_and_units(monkeypatch):
 
     data, prov = mce.fetch_fund_extras()
     assert calls == ["20261227", "20261225", "20261224"]
+    assert sleeps == [mce._SZSE_LOOKBACK_SLEEP_SEC, mce._SZSE_LOOKBACK_SLEEP_SEC]
+    assert 0.3 <= mce._SZSE_LOOKBACK_SLEEP_SEC <= 0.5
     sz = data["margin"]["szse"]
     assert sz["date"] == "2026-12-24"
     assert sz["fin_balance_yi"] == 10307.24
@@ -204,6 +252,66 @@ def test_margin_szse_lookback_and_units(monkeypatch):
     assert prov["margin"]["reason"] is None
 
 
+def test_margin_szse_first_hit_does_not_sleep(monkeypatch):
+    class _FixedDate(date):
+        @classmethod
+        def today(cls):
+            return cls(2026, 12, 24)
+
+    sleeps: list[float] = []
+    monkeypatch.setattr(mce.time, "sleep", lambda s: sleeps.append(s))
+    monkeypatch.setattr(mce, "date", _FixedDate)
+    monkeypatch.setattr("akshare.stock_fund_flow_industry_ths", lambda *a, **k: pd.DataFrame())
+    monkeypatch.setattr("akshare.stock_lhb_detail_em", lambda *a, **k: pd.DataFrame())
+    monkeypatch.setattr("akshare.stock_zt_pool_dtgc_em", lambda *a, **k: pd.DataFrame())
+    monkeypatch.setattr("akshare.stock_margin_sse", lambda *a, **k: pd.DataFrame())
+    monkeypatch.setattr(
+        "akshare.stock_margin_szse",
+        lambda date=None: pd.DataFrame([{"融资买入额": 500.0, "融资余额": 10000.0, "融资融券余额": 10100.0}]),
+    )
+
+    data, prov = mce.fetch_fund_extras()
+    assert sleeps == []
+    assert data["margin"]["szse"]["date"] == "2026-12-24"
+    assert prov["margin"]["status"] == "ok"
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        TimeoutError("read timed out"),
+        RuntimeError("HTTP 429 Too Many Requests"),
+        ConnectionResetError("connection reset by peer"),
+    ],
+)
+def test_margin_szse_aborts_immediately_on_network_or_block_error(monkeypatch, exc):
+    class _FixedDate(date):
+        @classmethod
+        def today(cls):
+            return cls(2026, 12, 27)
+
+    calls: list[str] = []
+    sleeps: list[float] = []
+
+    def fail_szse(date=None):
+        calls.append(date)
+        raise exc
+
+    monkeypatch.setattr(mce.time, "sleep", lambda s: sleeps.append(s))
+    monkeypatch.setattr(mce, "date", _FixedDate)
+    monkeypatch.setattr("akshare.stock_fund_flow_industry_ths", lambda *a, **k: pd.DataFrame())
+    monkeypatch.setattr("akshare.stock_lhb_detail_em", lambda *a, **k: pd.DataFrame())
+    monkeypatch.setattr("akshare.stock_zt_pool_dtgc_em", lambda *a, **k: pd.DataFrame())
+    monkeypatch.setattr("akshare.stock_margin_sse", lambda *a, **k: pd.DataFrame())
+    monkeypatch.setattr("akshare.stock_margin_szse", fail_szse)
+
+    data, prov = mce.fetch_fund_extras()
+    assert len(calls) == 1
+    assert sleeps == []
+    assert data["margin"]["szse"] == {}
+    assert prov["margin"]["status"] == "unavailable"
+
+
 def test_margin_szse_all_fail_records_reason_and_stops(monkeypatch):
     class _FixedDate(date):
         @classmethod
@@ -211,11 +319,13 @@ def test_margin_szse_all_fail_records_reason_and_stops(monkeypatch):
             return cls(2026, 12, 27)
 
     calls: list[str] = []
+    sleeps: list[float] = []
 
     def always_mismatch(date=None):
         calls.append(date)
         raise ValueError("Length mismatch: Expected axis has 0 elements, new values have 6 elements")
 
+    monkeypatch.setattr(mce.time, "sleep", lambda s: sleeps.append(s))
     monkeypatch.setattr(mce, "date", _FixedDate)
     monkeypatch.setattr("akshare.stock_fund_flow_industry_ths", lambda *a, **k: pd.DataFrame())
     monkeypatch.setattr("akshare.stock_lhb_detail_em", lambda *a, **k: pd.DataFrame())
@@ -225,6 +335,7 @@ def test_margin_szse_all_fail_records_reason_and_stops(monkeypatch):
 
     data, prov = mce.fetch_fund_extras()
     assert len(calls) == 6
+    assert len(sleeps) == 5
     assert data["margin"]["szse"] == {}
     assert prov["margin"]["status"] == "unavailable"
     assert "ValueError" in (prov["margin"]["reason"] or "")

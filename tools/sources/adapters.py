@@ -1,6 +1,9 @@
 """Live market and news adapters wrapping akshare 1.20.x, efinance, easyquotation, and yfinance."""
 from __future__ import annotations
 
+import contextlib
+import contextvars
+import copy
 import html as _html
 import json
 import logging
@@ -21,9 +24,41 @@ from tools.lib.fetch_policy import (
     NonRetryableError,
     RetryableError,
     is_captcha_or_block,
+    is_push2_block_error,
+    is_push2_blocked,
+    mark_push2_blocked,
     normalize_title,
+    push2_blocked_reason,
     validate_index_row,
 )
+
+# Per-run cache for market_cn_extra.fetch_industry_boards_full(), scoped by fetch_run_scope().
+_INDUSTRY_BOARDS_CACHE: contextvars.ContextVar[dict[str, tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]] | None] = (
+    contextvars.ContextVar("industry_boards_cache", default=None)
+)
+
+
+@contextlib.contextmanager
+def fetch_run_scope():
+    """Activate per-run adapter caches (isolated per call/context)."""
+    token = _INDUSTRY_BOARDS_CACHE.set({})
+    try:
+        yield
+    finally:
+        _INDUSTRY_BOARDS_CACHE.reset(token)
+
+
+def _fetch_industry_boards_cached(market_cn_extra: Any) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
+    cache = _INDUSTRY_BOARDS_CACHE.get()
+    if cache is not None and "value" in cache:
+        raw, sub_prov = cache["value"]
+        return copy.deepcopy(raw), copy.deepcopy(sub_prov)
+    raw, sub_prov = market_cn_extra.fetch_industry_boards_full()
+    raw_list = list(raw or [])
+    prov_dict = dict(sub_prov or {})
+    if cache is not None:
+        cache["value"] = (copy.deepcopy(raw_list), copy.deepcopy(prov_dict))
+    return raw_list, prov_dict
 
 
 def _to_float(val: Any) -> float | None:
@@ -83,10 +118,14 @@ def _now_iso() -> str:
 def fetch_indices_akshare(issue_date: str) -> list[dict[str, Any]]:
     import akshare as ak
 
+    if is_push2_blocked():
+        raise NonRetryableError(f"push2_blocked: skipped index_zh_spot_em ({push2_blocked_reason()})")
     fn = getattr(ak, "index_zh_spot_em", None) or getattr(ak, "stock_zh_index_spot_em")
     try:
         df = _check_df(fn(), "akshare.index_zh_spot_em")
     except Exception as exc:
+        if is_push2_block_error(exc):
+            mark_push2_blocked(f"index_zh_spot_em: {exc}")
         raise _wrap_exc(exc, "akshare.index_zh_spot_em") from exc
 
     code_col = _pick_col(df, ("代码", "code"))
@@ -143,6 +182,8 @@ def fetch_indices_akshare(issue_date: str) -> list[dict[str, Any]]:
 def fetch_indices_akshare_daily(issue_date: str) -> list[dict[str, Any]]:
     import akshare as ak
 
+    if is_push2_blocked():
+        raise NonRetryableError(f"push2_blocked: skipped index_zh_daily_em ({push2_blocked_reason()})")
     # akshare 1.20.44+ renamed stock_zh_index_daily_em -> index_zh_daily_em.
     fn = getattr(ak, "index_zh_daily_em", None) or getattr(ak, "stock_zh_index_daily_em", None)
     if fn is None:
@@ -157,6 +198,9 @@ def fetch_indices_akshare_daily(issue_date: str) -> list[dict[str, Any]]:
         except Exception as exc:
             last_err = f"{sina_sym}: {type(exc).__name__}: {str(exc)[:140]}"
             log.warning("akshare daily index %s failed: %s: %s", sina_sym, type(exc).__name__, exc)
+            if is_push2_block_error(exc):
+                mark_push2_blocked(f"index_zh_daily_em.{sina_sym}: {exc}")
+                break
             continue
         if len(df) < 2:
             continue
@@ -252,14 +296,18 @@ def fetch_sectors_akshare() -> list[dict[str, Any]]:
 
     df = None
     last_exc: Exception | None = None
-    for label, fn in (
+    candidates = [
         ("akshare.stock_board_industry_summary_ths", lambda: ak.stock_board_industry_summary_ths()),
-        ("akshare.stock_board_industry_name_em", lambda: ak.stock_board_industry_name_em()),
-    ):
+    ]
+    if not is_push2_blocked():
+        candidates.append(("akshare.stock_board_industry_name_em", lambda: ak.stock_board_industry_name_em()))
+    for label, fn in candidates:
         try:
             df = _check_df(fn(), label)
             break
         except Exception as exc:
+            if label == "akshare.stock_board_industry_name_em" and is_push2_block_error(exc):
+                mark_push2_blocked(f"sectors_em: {exc}")
             last_exc = _wrap_exc(exc, label)
     if df is None:
         assert last_exc is not None
@@ -515,6 +563,8 @@ def _main_flow_push2() -> dict[str, Any] | None:
     取最新一根 kline 的 f52（主力净流入-净额，单位元）与 f57（净占比）。
     被 IP 限流时抛 :class:`Push2RateLimited`，由上层降级到 akshare/efinance，不在此重试。
     """
+    if is_push2_blocked():
+        raise Push2RateLimited(f"push2_blocked: skipped ({push2_blocked_reason()})")
     params = {
         "lmt": "0",
         "klt": "101",
@@ -539,6 +589,7 @@ def _main_flow_push2() -> dict[str, Any] | None:
         with urllib.request.urlopen(req, timeout=8) as resp:  # noqa: S310 (固定 https 主机)
             payload = json.loads(resp.read().decode("utf-8", "replace"))
     except Exception as exc:  # RemoteDisconnected / timeout / TLS 中断 -> 视为 push2 限流
+        mark_push2_blocked(f"push2 daykline: {exc}")
         raise Push2RateLimited(f"push2 daykline 连接失败: {exc}") from exc
 
     klines = ((payload or {}).get("data") or {}).get("klines") or []
@@ -565,10 +616,18 @@ def _main_flow_akshare() -> dict[str, Any] | None:
     """akshare 大盘资金流（stock_fund_flow_market_em，同为东财 push2his 口径）。"""
     import akshare as ak
 
+    if is_push2_blocked():
+        raise Push2RateLimited(f"push2_blocked: skipped stock_fund_flow_market_em ({push2_blocked_reason()})")
     fn = getattr(ak, "stock_fund_flow_market_em", None) or getattr(ak, "stock_market_fund_flow", None)
     if fn is None:
         return None
-    df = fn()
+    try:
+        df = fn()
+    except Exception as exc:
+        if is_push2_block_error(exc):
+            mark_push2_blocked(f"stock_fund_flow_market_em: {exc}")
+            raise Push2RateLimited(f"stock_fund_flow_market_em blocked: {exc}") from exc
+        raise
     if df is None or getattr(df, "empty", True):
         return None
     last = df.iloc[-1]
@@ -1084,7 +1143,7 @@ def fetch_sectors_full() -> list[dict[str, Any]]:
         market_cn_extra = None  # type: ignore[assignment]
     if market_cn_extra is not None:
         try:
-            raw, sub_prov = market_cn_extra.fetch_industry_boards_full()
+            raw, sub_prov = _fetch_industry_boards_cached(market_cn_extra)
             LAST_SUB_PROVENANCE["sectors"] = dict(sub_prov or {})
             boards = [b for b in (raw or []) if str(b.get("board_type", "industry")) != "concept"]
         except Exception as exc:
@@ -1144,7 +1203,7 @@ def fetch_market_extras() -> dict[str, Any]:
     extras: dict[str, Any] = {}
     extras_prov: dict[str, dict[str, Any]] = {}
     try:
-        concepts, sub_prov = market_cn_extra.fetch_industry_boards_full()
+        concepts, sub_prov = _fetch_industry_boards_cached(market_cn_extra)
         extras_prov.update(sub_prov or {})
         extras["concept_boards"] = [b for b in (concepts or []) if str(b.get("board_type")) == "concept"]
     except Exception as exc:

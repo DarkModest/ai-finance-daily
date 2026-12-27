@@ -38,6 +38,7 @@ from tools.lib.fetch_policy import (
     dedupe_and_clean_news,
     is_finance_relevant,
     match_watchlist_tags,
+    reset_push2_breaker,
 )
 from tools.lib.io_utils import FileLock, LockBusyError, atomic_write_json, compute_data_hash
 from tools.lib.logger import JsonlLogger
@@ -292,7 +293,13 @@ def run_fetch(
         logger.emit(level="WARN", stage="lock", event="lock_busy", outcome="skip", error_code="50", message=str(exc))
         return EXIT_LOCK_BUSY, None
 
+    _run_scope = None
     try:
+        reset_push2_breaker()
+        _scope_factory = getattr(adapters, "fetch_run_scope", None)
+        if callable(_scope_factory):
+            _run_scope = _scope_factory()
+            _run_scope.__enter__()
         if skip_gate:
             win_from, win_to = compute_window(issue_date, edition, cal)
             is_td = cal.is_trading_day(issue_date)
@@ -841,6 +848,8 @@ def run_fetch(
         )
         return exit_code, data
     finally:
+        if _run_scope is not None:
+            _run_scope.__exit__(None, None, None)
         lock.release()
 
 

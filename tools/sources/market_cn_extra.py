@@ -15,7 +15,23 @@ import time
 from datetime import date, datetime, timedelta
 from typing import Any
 
+from tools.lib.fetch_policy import (
+    is_push2_block_error,
+    is_push2_blocked,
+    mark_push2_blocked,
+    push2_blocked_reason,
+)
+
 TZ_OFFSET = "+08:00"
+_SZSE_LOOKBACK_SLEEP_SEC = 0.35
+_SZSE_ABORT_MARKERS = ("502", "503", "504", "max retries", "ssl", "dns", "name or service not known", "network")
+
+
+def _is_szse_abort_error(exc: Exception) -> bool:
+    if is_push2_block_error(exc) or isinstance(exc, OSError):
+        return True
+    lowered = str(exc).lower()
+    return any(m in lowered for m in _SZSE_ABORT_MARKERS)
 
 # Default CNINFO symbol sample. CNINFO's disclosure API is *per-stock*, so a whole
 # market feed is not available there; the EM ``stock_notice_report`` endpoint gives
@@ -429,16 +445,26 @@ def fetch_industry_boards_full() -> tuple[list[dict], dict[str, dict]]:
     except Exception as exc:  # noqa: BLE001
         provenance["industry_ths"] = _prov(_classify_exc(exc), 0, str(exc)[:200], _elapsed_ms(start))
 
-    # --- industry: Eastmoney fallback (attempted for provenance; used only when THS failed) ---
-    start = _now_ms()
-    try:
-        df = ak.stock_board_industry_name_em()
-        rows = _industry_from_em(df) if df is not None else []
-        if rows and not industry_rows:
-            industry_rows = rows
-        provenance["industry_em"] = _prov("ok" if rows else "unavailable", len(rows), None, _elapsed_ms(start))
-    except Exception as exc:  # noqa: BLE001
-        provenance["industry_em"] = _prov(_classify_exc(exc), 0, str(exc)[:200], _elapsed_ms(start))
+    # --- industry: Eastmoney fallback (used only when THS failed and push2 is not blocked) ---
+    if industry_rows:
+        provenance["industry_em"] = _prov("skipped", 0, "skipped: industry_ths succeeded", 0)
+    elif is_push2_blocked():
+        provenance["industry_em"] = _prov("blocked", 0, f"skipped: {push2_blocked_reason()}", 0)
+    else:
+        start = _now_ms()
+        try:
+            df = ak.stock_board_industry_name_em()
+            rows = _industry_from_em(df) if df is not None else []
+            if rows and not industry_rows:
+                industry_rows = rows
+            provenance["industry_em"] = _prov("ok" if rows else "unavailable", len(rows), None, _elapsed_ms(start))
+        except Exception as exc:  # noqa: BLE001
+            if is_push2_block_error(exc):
+                mark_push2_blocked(f"industry_em: {exc}")
+                status = "blocked"
+            else:
+                status = _classify_exc(exc)
+            provenance["industry_em"] = _prov(status, 0, str(exc)[:200], _elapsed_ms(start))
 
     # --- industry: Shenwan fallback (used only when THS and EM both empty) ---
     start = _now_ms()
@@ -454,16 +480,24 @@ def fetch_industry_boards_full() -> tuple[list[dict], dict[str, dict]]:
     _add(industry_rows)
 
     # --- concept: Eastmoney primary ---
-    start = _now_ms()
     concept_ok = False
-    try:
-        df = ak.stock_board_concept_name_em()
-        rows = _concept_from_em(df) if df is not None else []
-        added = _add(rows)
-        provenance["concept_em"] = _prov("ok" if added else "unavailable", added, None, _elapsed_ms(start))
-        concept_ok = added > 0
-    except Exception as exc:  # noqa: BLE001
-        provenance["concept_em"] = _prov(_classify_exc(exc), 0, str(exc)[:200], _elapsed_ms(start))
+    if is_push2_blocked():
+        provenance["concept_em"] = _prov("blocked", 0, f"skipped: {push2_blocked_reason()}", 0)
+    else:
+        start = _now_ms()
+        try:
+            df = ak.stock_board_concept_name_em()
+            rows = _concept_from_em(df) if df is not None else []
+            added = _add(rows)
+            provenance["concept_em"] = _prov("ok" if added else "unavailable", added, None, _elapsed_ms(start))
+            concept_ok = added > 0
+        except Exception as exc:  # noqa: BLE001
+            if is_push2_block_error(exc):
+                mark_push2_blocked(f"concept_em: {exc}")
+                status = "blocked"
+            else:
+                status = _classify_exc(exc)
+            provenance["concept_em"] = _prov(status, 0, str(exc)[:200], _elapsed_ms(start))
 
     # --- concept: THS fallback ---
     if not concept_ok:
@@ -619,12 +653,14 @@ def fetch_fund_extras() -> tuple[dict, dict[str, dict]]:
             if back > 0 and d.weekday() >= 5:
                 continue
             checked += 1
+            if checked > 1:
+                time.sleep(_SZSE_LOOKBACK_SLEEP_SEC)
             ds = d.strftime("%Y%m%d")
             try:
                 szse = ak.stock_margin_szse(date=ds)
             except Exception as exc:  # noqa: BLE001
                 szse_err = f"{type(exc).__name__}: {str(exc)[:140]}"
-                if checked >= 6:
+                if _is_szse_abort_error(exc) or checked >= 6:
                     break
                 continue
             if szse is not None and len(szse) > 0:
