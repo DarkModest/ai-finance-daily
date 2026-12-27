@@ -262,3 +262,92 @@ def test_missing_main_flow_with_north_turnover_stays_ok_and_valid(tmp_path, cfg)
     assert c_un == EXIT_PARTIAL
     assert d_un["meta"]["data_status"] == "partial"
     assert d_un["meta"]["provenance"]["a_share.capital"]["status"] == "unavailable"
+
+
+def test_fetch_indices_akshare_daily_renamed_and_error_logged(monkeypatch, caplog):
+    import logging
+    import sys
+    import pandas as pd
+    from tools.sources import adapters
+    from tools.lib.fetch_policy import EmptyDataError
+
+    def fake_daily(symbol=None):
+        return pd.DataFrame(
+            [
+                {"date": "2026-12-24", "open": 100.0, "close": 100.0, "high": 102.0, "low": 99.0, "volume": 1000.0, "amount": 5e11},
+                {"date": "2026-12-25", "open": 100.5, "close": 101.0, "high": 103.0, "low": 100.0, "volume": 1100.0, "amount": 5.5e11},
+            ]
+        )
+
+    fake_ak = SimpleNamespace(index_zh_daily_em=fake_daily)
+    monkeypatch.setitem(sys.modules, "akshare", fake_ak)
+    rows = adapters.fetch_indices_akshare_daily("2026-12-25")
+    assert len(rows) == 5
+    assert rows[0]["session_date"] == "2026-12-25"
+    assert rows[0]["chg_pct"] == 1.0
+
+    def failing_daily(symbol=None):
+        raise RuntimeError("push2 rate limit boom")
+
+    monkeypatch.setitem(sys.modules, "akshare", SimpleNamespace(index_zh_daily_em=failing_daily))
+    with caplog.at_level(logging.WARNING, logger="tools.sources.adapters"):
+        try:
+            adapters.fetch_indices_akshare_daily("2026-12-25")
+            raise AssertionError("expected EmptyDataError")
+        except EmptyDataError as exc:
+            assert "RuntimeError" in str(exc)
+            assert "push2 rate limit boom" in str(exc)
+    assert any("RuntimeError: push2 rate limit boom" in rec.message for rec in caplog.records)
+
+
+def test_adapters_surface_last_sub_provenance(monkeypatch):
+    import sys
+    import tools.sources as sources_pkg
+    from tools.sources import adapters
+
+    fake_mce = SimpleNamespace(
+        fetch_industry_boards_full=lambda: (
+            [{"code": f"BK{i}", "name": f"行业{i}", "chg_pct": 1.0, "board_type": "industry"} for i in range(30)]
+            + [{"code": "C1", "name": "CPO", "chg_pct": 2.0, "board_type": "concept"}],
+            {"industry_ths": {"status": "ok", "count": 30}, "concept_em": {"status": "blocked", "count": 0, "reason": "429"}},
+        ),
+        fetch_announcements=lambda d: (
+            [{"title": "某公司重大合同公告", "source": "东方财富", "published_at": f"{d}T10:00:00+08:00", "time": "10:00", "url": "https://x", "raw": "r"}],
+            {"em_notice": {"status": "ok", "count": 1}, "cninfo": {"status": "blocked", "count": 0, "reason": "403"}},
+        ),
+        fetch_fund_extras=lambda: (
+            {"industry_flow": [], "lhb": [], "dt_pool": [], "margin": {"szse": {"date": "2026-12-24", "fin_balance_yi": 10307.24}}},
+            {"margin": {"status": "ok", "count": 1}, "dt_pool": {"status": "unavailable", "count": 0, "reason": "empty"}},
+        ),
+    )
+    fake_news = SimpleNamespace(
+        collect_news=lambda max_total=300: (
+            [{"title": "财联社快讯测试条目", "source": "财联社", "published_at": "2026-12-25T10:00:00+08:00", "time": "10:00"}],
+            {"财联社": {"status": "ok", "count": 1}, "中国证券网": {"status": "blocked", "count": 0, "reason": "403"}},
+        )
+    )
+    fake_ov = SimpleNamespace(
+        fetch_overseas_multi=lambda cfg=None: (
+            {"indices": [{"code": "GSPC", "value": 6000.0}], "bond_fx": {}},
+            None,
+            {"leaders": []},
+            {"yahoo": {"status": "ok", "count": 1}, "stooq": {"status": "unavailable", "count": 0, "reason": "timeout"}},
+        )
+    )
+    for attr, mod in (("market_cn_extra", fake_mce), ("news_cn", fake_news), ("overseas_multi", fake_ov)):
+        monkeypatch.setitem(sys.modules, f"tools.sources.{attr}", mod)
+        monkeypatch.setattr(sources_pkg, attr, mod, raising=False)
+
+    assert len(adapters.fetch_sectors_full()) == 30
+    assert adapters.LAST_SUB_PROVENANCE["sectors"]["concept_em"]["status"] == "blocked"
+    assert len(adapters.fetch_news_multi()) == 1
+    assert adapters.LAST_SUB_PROVENANCE["news"]["中国证券网"]["status"] == "blocked"
+    assert len(adapters.fetch_announcements_multi("2026-12-25")) == 1
+    assert adapters.LAST_SUB_PROVENANCE["announcements"]["cninfo"]["status"] == "blocked"
+    extras = adapters.fetch_market_extras()
+    assert len(extras["concept_boards"]) == 1
+    assert adapters.LAST_SUB_PROVENANCE["market_extras"]["margin"]["status"] == "ok"
+    assert adapters.LAST_SUB_PROVENANCE["market_extras"]["concept_em"]["status"] == "blocked"
+    us_obj, jpkr_obj = adapters.fetch_overseas_multi_chain()
+    assert us_obj is not None and jpkr_obj is None
+    assert adapters.LAST_SUB_PROVENANCE["overseas"]["stooq"]["status"] == "unavailable"

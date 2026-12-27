@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import html as _html
 import json
+import logging
 import math
 import re
 import time
@@ -10,6 +11,8 @@ import urllib.parse
 import urllib.request
 from datetime import datetime
 from typing import Any
+
+log = logging.getLogger(__name__)
 
 from tools.lib.constants import A_SHARE_INDICES, TZ_SHANGHAI, US_SYMBOLS
 from tools.lib.fetch_policy import (
@@ -140,12 +143,20 @@ def fetch_indices_akshare(issue_date: str) -> list[dict[str, Any]]:
 def fetch_indices_akshare_daily(issue_date: str) -> list[dict[str, Any]]:
     import akshare as ak
 
+    # akshare 1.20.44+ renamed stock_zh_index_daily_em -> index_zh_daily_em.
+    fn = getattr(ak, "index_zh_daily_em", None) or getattr(ak, "stock_zh_index_daily_em", None)
+    if fn is None:
+        raise NonRetryableError("akshare missing index_zh_daily_em and stock_zh_index_daily_em")
+
     rows: list[dict[str, Any]] = []
     asof = _now_iso()
+    last_err: str | None = None
     for code, name, sina_sym in A_SHARE_INDICES:
         try:
-            df = _check_df(ak.stock_zh_index_daily_em(symbol=sina_sym), f"akshare.daily.{sina_sym}")
-        except Exception:
+            df = _check_df(fn(symbol=sina_sym), f"akshare.daily.{sina_sym}")
+        except Exception as exc:
+            last_err = f"{sina_sym}: {type(exc).__name__}: {str(exc)[:140]}"
+            log.warning("akshare daily index %s failed: %s: %s", sina_sym, type(exc).__name__, exc)
             continue
         if len(df) < 2:
             continue
@@ -174,7 +185,8 @@ def fetch_indices_akshare_daily(issue_date: str) -> list[dict[str, Any]]:
         if validate_index_row(item):
             rows.append(item)
     if len(rows) < 3:
-        raise EmptyDataError(f"akshare daily indices incomplete: got {len(rows)}/5")
+        detail = f" (last error: {last_err})" if last_err else ""
+        raise EmptyDataError(f"akshare daily indices incomplete: got {len(rows)}/5{detail}")
     return rows
 
 
@@ -1056,6 +1068,7 @@ def fetch_overseas_akshare() -> tuple[dict[str, Any] | None, dict[str, Any] | No
 # ---------------------------------------------------------------------------
 
 LAST_OVERSEAS_EXTRAS: dict[str, Any] = {}
+LAST_SUB_PROVENANCE: dict[str, dict[str, dict[str, Any]]] = {}
 
 
 def fetch_sectors_full() -> list[dict[str, Any]]:
@@ -1063,6 +1076,7 @@ def fetch_sectors_full() -> list[dict[str, Any]]:
     falls back to the native akshare summary (already uncapped). Concept boards
     are collected separately via fetch_market_extras() so the sector table stays
     industry-only."""
+    LAST_SUB_PROVENANCE["sectors"] = {}
     boards: list[dict[str, Any]] = []
     try:
         from tools.sources import market_cn_extra  # lazy optional module
@@ -1070,9 +1084,13 @@ def fetch_sectors_full() -> list[dict[str, Any]]:
         market_cn_extra = None  # type: ignore[assignment]
     if market_cn_extra is not None:
         try:
-            raw, _prov = market_cn_extra.fetch_industry_boards_full()
+            raw, sub_prov = market_cn_extra.fetch_industry_boards_full()
+            LAST_SUB_PROVENANCE["sectors"] = dict(sub_prov or {})
             boards = [b for b in (raw or []) if str(b.get("board_type", "industry")) != "concept"]
-        except Exception:
+        except Exception as exc:
+            LAST_SUB_PROVENANCE["sectors"] = {
+                "market_cn_extra": {"status": "unavailable", "count": 0, "reason": f"{type(exc).__name__}: {str(exc)[:180]}", "latency_ms": 0}
+            }
             boards = []
     if len(boards) < 25:
         boards = fetch_sectors_akshare()
@@ -1082,17 +1100,21 @@ def fetch_sectors_full() -> list[dict[str, Any]]:
 
 def fetch_news_multi(max_total: int = 300) -> list[dict[str, Any]]:
     """Aggregated A-share news/flash/快讯 via optional news_cn module."""
+    LAST_SUB_PROVENANCE["news"] = {}
     from tools.sources import news_cn  # lazy; ImportError bubbles to caller fallback
 
-    items, _prov = news_cn.collect_news(max_total=max_total)
+    items, sub_prov = news_cn.collect_news(max_total=max_total)
+    LAST_SUB_PROVENANCE["news"] = dict(sub_prov or {})
     return list(items or [])
 
 
 def fetch_announcements_multi(issue_date: str) -> list[dict[str, Any]]:
     """Company announcements (CNINFO + EM notices) normalized as company news rows."""
+    LAST_SUB_PROVENANCE["announcements"] = {}
     from tools.sources import market_cn_extra  # lazy
 
-    items, _prov = market_cn_extra.fetch_announcements(issue_date)
+    items, sub_prov = market_cn_extra.fetch_announcements(issue_date)
+    LAST_SUB_PROVENANCE["announcements"] = dict(sub_prov or {})
     out: list[dict[str, Any]] = []
     for it in items or []:
         title = str(it.get("title") or "").strip()
@@ -1114,31 +1136,39 @@ def fetch_announcements_multi(issue_date: str) -> list[dict[str, Any]]:
 
 def fetch_market_extras() -> dict[str, Any]:
     """Concept boards + fund-flow / 龙虎榜 / 跌停池 / 两融 / news-sector links (best effort)."""
+    LAST_SUB_PROVENANCE["market_extras"] = {}
     try:
         from tools.sources import market_cn_extra  # lazy
     except Exception:
         return {}
     extras: dict[str, Any] = {}
+    extras_prov: dict[str, dict[str, Any]] = {}
     try:
-        concepts, _p = market_cn_extra.fetch_industry_boards_full()
+        concepts, sub_prov = market_cn_extra.fetch_industry_boards_full()
+        extras_prov.update(sub_prov or {})
         extras["concept_boards"] = [b for b in (concepts or []) if str(b.get("board_type")) == "concept"]
-    except Exception:
+    except Exception as exc:
+        extras_prov["boards"] = {"status": "unavailable", "count": 0, "reason": f"{type(exc).__name__}: {str(exc)[:180]}", "latency_ms": 0}
         extras["concept_boards"] = []
     try:
-        fund, _p = market_cn_extra.fetch_fund_extras()
+        fund, sub_prov = market_cn_extra.fetch_fund_extras()
+        extras_prov.update(sub_prov or {})
         extras.update(fund or {})
-    except Exception:
-        pass
+    except Exception as exc:
+        extras_prov["fund_extras"] = {"status": "unavailable", "count": 0, "reason": f"{type(exc).__name__}: {str(exc)[:180]}", "latency_ms": 0}
+    LAST_SUB_PROVENANCE["market_extras"] = extras_prov
     return extras
 
 
 def fetch_overseas_multi_chain(symbols_cfg: dict[str, Any] | None = None) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
     """Multi-source US/JP/KR quotes (Yahoo chart -> Stooq -> sina -> tencent -> akshare -> yfinance)."""
     global LAST_OVERSEAS_EXTRAS
+    LAST_SUB_PROVENANCE["overseas"] = {}
     from tools.sources import overseas_multi  # lazy; ImportError -> caller fallback
 
-    us_obj, jpkr_obj, extras, _prov = overseas_multi.fetch_overseas_multi(symbols_cfg)
+    us_obj, jpkr_obj, extras, sub_prov = overseas_multi.fetch_overseas_multi(symbols_cfg)
     LAST_OVERSEAS_EXTRAS = extras or {}
+    LAST_SUB_PROVENANCE["overseas"] = dict(sub_prov or {})
     if us_obj is None and jpkr_obj is None:
         raise EmptyDataError("multi-source overseas returned no quotes")
     return us_obj, jpkr_obj
