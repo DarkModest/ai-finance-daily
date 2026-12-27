@@ -205,3 +205,62 @@ def test_jsonl_logger_redacts_secrets(tmp_path):
     assert "xyz" not in raw
     assert "api_key=999" not in raw
     assert "never_leak" not in raw
+
+
+def test_missing_main_flow_with_north_turnover_stays_ok_and_valid(tmp_path, cfg):
+    from tools.lib.validate_core import validate_data
+
+    cal = calendar_from_holidays_file()
+
+    def make_fake(north_turnover_yi):
+        return SimpleNamespace(
+            fetch_indices_akshare=lambda d: _good_indices(),
+            fetch_indices_efinance=lambda d: [],
+            fetch_indices_easyquotation=lambda d: [],
+            fetch_indices_akshare_daily=lambda d: [],
+            fetch_turnover_amounts=lambda: {"sh_yi": 5000.0, "sz_yi": 6000.0},
+            fetch_sectors_akshare=lambda: [{"code": "BK1", "name": "半导体", "chg_pct": 2.1, "leader_name": "北方华创", "leader_chg_pct": 4.0}],
+            fetch_breadth_akshare=lambda: {"up": 3000, "down": 1800, "flat": 200, "limit_up": 50, "limit_down": 5, "limit_broken": None, "limit_up_estimated": False, "total_stocks": 5000},
+            fetch_sentiment_akshare=lambda d, lu: {"money_effect_pct": 60.0, "seal_rate_pct": 80.0, "max_streak": 4, "limit_up_count": 50, "limit_broken": 12},
+            fetch_fund_flow_akshare=lambda: {
+                "main_net_yi": None,
+                "main_net_pct": None,
+                "main_source": None,
+                "main_degrade_chain": [{"source": "eastmoney.push2.fflow", "status": "blocked", "reason": "rate limited"}],
+                "north_net_yi": None,
+                "north_available": False,
+                "north_status": "unavailable",
+                "north_turnover_yi": north_turnover_yi,
+                "north_turnover_source": "eastmoney.datacenter.north_turnover" if north_turnover_yi is not None else None,
+                "south_net_yi": 12.3,
+                "hsgt_turnover_yi": None,
+            },
+            fetch_news_cls=lambda: [{"title": "央行开展中期借贷便利操作净投放资金", "source": "财联社", "published_at": "2025-06-13T10:00:00+08:00", "time": "10:00", "url": None, "raw": "流动性保持充裕"}],
+            fetch_news_em=lambda: [],
+            fetch_overseas_yfinance=lambda syms=None: (
+                {"indices": [{"code": "GSPC", "name": "标普500", "value": 6000.0, "prev_close": 5990.0, "chg": 10.0, "chg_pct": 0.17, "session_date": "2025-06-12", "asof": "2025-06-13T04:00:00+08:00"}], "bond_fx": {"us10y_pct": 4.2, "us10y_bp": -1, "dxy": 104.0, "dxy_chg_pct": -0.1, "asof": "2025-06-13T04:00:00+08:00"}},
+                {"nikkei225": 39000.0, "nikkei_chg_pct": 0.5, "nikkei_session_date": "2025-06-13", "usdjpy": 156.0, "usdjpy_chg_pct": 0.1, "kospi": 2700.0, "kospi_chg_pct": 0.3, "kospi_session_date": "2025-06-13", "usdkrw": 1370.0, "asof": "2025-06-13T17:30:00+08:00"},
+            ),
+        )
+
+    c_fb, d_fb = run_fetch(
+        issue_date=date(2025, 6, 13), edition="evening", cfg=cfg, cal=cal,
+        now=datetime(2025, 6, 13, 17, 32, tzinfo=TZ_SHANGHAI),
+        out_path=tmp_path / "fb.json", log_dir=tmp_path / "logs", lock_dir=tmp_path / "locks",
+        adapters=make_fake(1249.1), sleep_fn=lambda _: None,
+    )
+    assert c_fb == EXIT_OK
+    assert d_fb["meta"]["data_status"] == "ok"
+    assert d_fb["meta"]["provenance"]["a_share.capital"]["status"] == "fallback"
+    assert d_fb["meta"]["provenance"]["a_share.capital"]["source"] == "eastmoney.datacenter.north_turnover"
+    assert validate_data(d_fb, strict_schema=False) == []
+
+    c_un, d_un = run_fetch(
+        issue_date=date(2025, 6, 13), edition="evening", cfg=cfg, cal=cal,
+        now=datetime(2025, 6, 13, 17, 32, tzinfo=TZ_SHANGHAI),
+        out_path=tmp_path / "un.json", log_dir=tmp_path / "logs", lock_dir=tmp_path / "locks",
+        adapters=make_fake(None), sleep_fn=lambda _: None,
+    )
+    assert c_un == EXIT_PARTIAL
+    assert d_un["meta"]["data_status"] == "partial"
+    assert d_un["meta"]["provenance"]["a_share.capital"]["status"] == "unavailable"

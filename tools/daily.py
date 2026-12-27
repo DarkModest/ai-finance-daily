@@ -19,7 +19,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools.lib.calendar_gate import load_calendar
-from tools.lib.constants import EXIT_ENV_FAIL, EXIT_HARD_FAIL, EXIT_OK, TZ_SHANGHAI
+from tools.lib.constants import EXIT_ENV_FAIL, EXIT_HARD_FAIL, EXIT_OK, EXIT_PARTIAL, TZ_SHANGHAI
 from tools.notify import format_failure_card, format_success_card
 
 BASE_URL = "https://darkmodest.github.io/ai-finance-daily/"
@@ -103,8 +103,10 @@ def run_daily(
 
     code, out = _run(fetch_cmd, repo_root=repo_root, runner=runner)
     print(f"[daily] stage=fetch exit={code}", file=sys.stderr)
-    if code != EXIT_OK:
+    if code not in (EXIT_OK, EXIT_PARTIAL):
         return _fail(issue_date, slot, "fetch", f"exit={code} {out[-300:]}")
+    if code == EXIT_PARTIAL:
+        print(f"[daily] stage=fetch warning=partial {out[-300:]}", file=sys.stderr)
 
     render_cmd = [py, str(tools / "render.py"), "--data", str(data_path)]
     code, out = _run(render_cmd, repo_root=repo_root, runner=runner)

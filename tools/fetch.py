@@ -394,6 +394,7 @@ def run_fetch(
                 "fund_flow", lambda: adapters.fetch_fund_flow_akshare(), retries=0, backoff=backoff, breaker=breaker, sleep_fn=sleep
             )
             main_ok = capital.get("main_net_yi") is not None
+            north_to_ok = capital.get("north_turnover_yi") is not None
             cap_src = str(capital.get("main_source") or "akshare.stock_fund_flow_market_em")
             if main_ok:
                 provenance["a_share.capital"] = _prov(cap_src, "ok", attempts, lat)
@@ -402,7 +403,15 @@ def run_fetch(
                     (c.get("reason") for c in (capital.get("main_degrade_chain") or []) if c.get("reason")),
                     "main flow unavailable",
                 )
-                provenance["a_share.capital"] = _prov(cap_src, "unavailable", attempts, lat, reason=str(cap_reason))
+                if north_to_ok:
+                    # main_net_yi is no longer displayed in the UI; keep provenance honest
+                    # without flagging the whole issue partial while north turnover is available.
+                    to_src = str(capital.get("north_turnover_source") or "eastmoney.datacenter.north_turnover")
+                    provenance["a_share.capital"] = _prov(
+                        to_src, "fallback", attempts, lat, reason=f"main flow unavailable: {cap_reason}"
+                    )
+                else:
+                    provenance["a_share.capital"] = _prov(cap_src, "unavailable", attempts, lat, reason=str(cap_reason))
             logger.emit(
                 stage="fetch", event="capital", provider=cap_src, attempt=attempts, duration_ms=lat,
                 counts={"main_net_yi": capital.get("main_net_yi"), "north_status": capital.get("north_status"),

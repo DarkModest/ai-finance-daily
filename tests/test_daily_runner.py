@@ -6,6 +6,7 @@ import json
 import sys
 
 from tools.daily import _run, data_path_for, run_daily
+from tools.lib.constants import EXIT_HARD_FAIL, EXIT_PARTIAL
 
 
 class _Proc:
@@ -16,14 +17,15 @@ class _Proc:
 
 
 class FakeRunner:
-    def __init__(self, fail_when: str | None = None):
+    def __init__(self, fail_when: str | None = None, fail_code: int = 1):
         self.calls: list[tuple[list[str], dict]] = []
         self.fail_when = fail_when
+        self.fail_code = fail_code
 
     def __call__(self, cmd, **kwargs):
         self.calls.append((list(cmd), kwargs))
         if self.fail_when and any(self.fail_when in str(part) for part in cmd):
-            return _Proc(1, "", f"simulated {self.fail_when} failure")
+            return _Proc(self.fail_code, "", f"simulated {self.fail_when} failure")
         return _Proc(0, "ok", "")
 
     def joined(self) -> str:
@@ -116,6 +118,40 @@ def test_non_trading_single_still_generates_and_skips_fetch_gate(tmp_path, sampl
     fetch_call = next(c for c in runner.calls if "fetch.py" in " ".join(c[0]))
     assert "--skip-gate" in fetch_call[0]
     assert "publish.py" in runner.joined()
+
+
+def test_fetch_partial_continues_to_publish_and_push(tmp_path, sample_data, capsys):
+    path = _write_data(tmp_path, sample_data)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["meta"]["data_status"] = "partial"
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    runner = FakeRunner(fail_when="fetch.py", fail_code=EXIT_PARTIAL)
+    code, card = run_daily(
+        issue_date="2026-12-24", slot="evening", repo_root=tmp_path,
+        runner=runner, calendar=FixedCalendar(True),
+    )
+    assert code == 0
+    assert "数据提示" in card
+    joined = runner.joined()
+    for needle in ("fetch.py", "render.py", "validate.py", "publish.py"):
+        assert needle in joined
+    assert runner.calls[-1][0] == ["git", "push", "origin", "HEAD:main"]
+    assert "warning=partial" in capsys.readouterr().err
+
+
+def test_fetch_hard_fail_stops_before_render_and_push(tmp_path, sample_data):
+    _write_data(tmp_path, sample_data)
+    runner = FakeRunner(fail_when="fetch.py", fail_code=EXIT_HARD_FAIL)
+    code, card = run_daily(
+        issue_date="2026-12-24", slot="evening", repo_root=tmp_path,
+        runner=runner, calendar=FixedCalendar(True),
+    )
+    assert code == EXIT_HARD_FAIL
+    assert "发布失败" in card
+    joined = runner.joined()
+    assert "render.py" not in joined
+    assert "publish.py" not in joined
+    assert "git push" not in joined
 
 
 def test_run_captures_utf8_child_output_without_decode_error(tmp_path):
