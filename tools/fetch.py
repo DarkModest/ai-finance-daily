@@ -309,11 +309,10 @@ def run_fetch(
         provenance: dict[str, dict[str, Any]] = {}
         degraded_reasons: list[str] = []
 
-        # 1. A-share indices (L0 akshare spot -> L0b akshare daily -> L1 efinance -> L2 easyquotation)
+        # 1. A-share indices (L0 akshare spot -> L1 easyquotation.sina -> L2 akshare daily)
         indices: list[dict[str, Any]] = []
         idx_chain = (
             ("akshare.index_zh_spot_em", lambda: adapters.fetch_indices_akshare(date_str)),
-            ("efinance.get_realtime_quotes", lambda: adapters.fetch_indices_efinance(date_str)),
             ("easyquotation.sina", lambda: adapters.fetch_indices_easyquotation(date_str)),
             ("akshare.stock_zh_index_daily_em", lambda: adapters.fetch_indices_akshare_daily(date_str)),
         )

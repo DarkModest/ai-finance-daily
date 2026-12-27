@@ -223,59 +223,6 @@ def fetch_indices_easyquotation(issue_date: str) -> list[dict[str, Any]]:
     return rows
 
 
-def fetch_indices_efinance(issue_date: str) -> list[dict[str, Any]]:
-    import efinance as ef
-
-    code_map = [code for code, _, _ in A_SHARE_INDICES]
-    try:
-        df = _check_df(ef.stock.get_realtime_quotes(code_map), "efinance.get_realtime_quotes")
-    except Exception as exc:
-        raise _wrap_exc(exc, "efinance.get_realtime_quotes") from exc
-
-    code_col = _pick_col(df, ("股票代码", "代码"))
-    val_col = _pick_col(df, ("最新价",))
-    pct_col = _pick_col(df, ("涨跌幅",))
-    prev_col = _pick_col(df, ("昨日收盘", "昨收"))
-    amt_col = _pick_col(df, ("成交额",))
-    if not (code_col and val_col):
-        raise NonRetryableError("efinance columns drifted")
-
-    lookup = {str(r[code_col]).strip()[-6:]: r for _, r in df.iterrows()}
-    asof = _now_iso()
-    rows: list[dict[str, Any]] = []
-    for code, name, _ in A_SHARE_INDICES:
-        r = lookup.get(code)
-        if r is None:
-            continue
-        val = _to_float(r.get(val_col))
-        prev = _to_float(r.get(prev_col)) if prev_col else None
-        pct = _to_float(r.get(pct_col)) if pct_col else None
-        amt_raw = _to_float(r.get(amt_col)) if amt_col else None
-        if val is None:
-            continue
-        if pct is None and prev and prev > 0:
-            pct = (val / prev - 1.0) * 100.0
-        item = {
-            "code": code,
-            "name": name,
-            "value": _round(val, 2),
-            "chg": _round(val - prev, 2) if prev is not None else None,
-            "chg_pct": _round(pct, 2),
-            "prev_close": _round(prev, 2),
-            "open": None,
-            "high": None,
-            "low": None,
-            "amount_yi": _round(amt_raw / 1e8, 1) if amt_raw is not None else None,
-            "session_date": issue_date,
-            "asof": asof,
-        }
-        if validate_index_row(item):
-            rows.append(item)
-    if len(rows) < 3:
-        raise EmptyDataError(f"efinance indices incomplete: got {len(rows)}/5")
-    return rows
-
-
 def fetch_turnover_amounts() -> dict[str, Any]:
     """SH+SZ current turnover amounts (亿元) powering the 两市成交额 figure.
 

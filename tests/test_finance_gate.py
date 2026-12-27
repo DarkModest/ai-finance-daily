@@ -82,7 +82,6 @@ def _mixed_news():
 def _fake():
     return SimpleNamespace(
         fetch_indices_akshare=lambda d: _indices(),
-        fetch_indices_efinance=lambda d: _indices(),
         fetch_indices_easyquotation=lambda d: [],
         fetch_indices_akshare_daily=lambda d: [],
         fetch_turnover_amounts=lambda: {"sh_yi": 5000.0, "sz_yi": 6000.0},

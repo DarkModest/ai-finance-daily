@@ -67,8 +67,7 @@ def test_fetch_fallback_and_partial_degrade_no_zero_fill(tmp_path, cfg):
     cal = calendar_from_holidays_file()
     fake = SimpleNamespace(
         fetch_indices_akshare=lambda d: (_ for _ in ()).throw(RetryableError("timeout")),
-        fetch_indices_efinance=lambda d: _good_indices(),
-        fetch_indices_easyquotation=lambda d: [],
+        fetch_indices_easyquotation=lambda d: _good_indices(),
         fetch_indices_akshare_daily=lambda d: [],
         fetch_turnover_amounts=lambda: {"sh_yi": 5000.0, "sz_yi": 6000.0},
         fetch_sectors_akshare=lambda: [{"code": "BK1", "name": "半导体", "chg_pct": 2.1, "leader_name": "北方华创", "leader_chg_pct": 4.0}],
@@ -95,7 +94,9 @@ def test_fetch_fallback_and_partial_degrade_no_zero_fill(tmp_path, cfg):
     )
     assert code == EXIT_PARTIAL
     assert out.is_file()
-    assert data["meta"]["provenance"]["a_share.indices"]["source"] == "efinance.get_realtime_quotes"
+    assert data["meta"]["provenance"]["a_share.indices"]["source"] == "easyquotation.sina"
+    assert data["meta"]["provenance"]["a_share.indices"]["status"] == "fallback"
+    assert {r["code"] for r in data["a_share"]["indices"]} == {"000001", "000680", "399006", "000688", "899050"}
     assert data["a_share"]["capital"]["north_net_yi"] is None
     assert data["us"] is None and data["jpkr"] is None
     assert data["a_share"]["turnover"]["total_yi"] == 11000.0  # sh 5000 + sz 6000 only
@@ -106,7 +107,6 @@ def test_fetch_all_fail_returns_30_no_file(tmp_path, cfg):
     boom = lambda *a, **kw: (_ for _ in ()).throw(NonRetryableError("down"))
     fake = SimpleNamespace(
         fetch_indices_akshare=boom,
-        fetch_indices_efinance=boom,
         fetch_indices_easyquotation=boom,
         fetch_indices_akshare_daily=boom,
         fetch_sectors_akshare=boom,
@@ -165,7 +165,6 @@ def test_fetch_deterministic_content_hash(tmp_path, cfg):
     cal = calendar_from_holidays_file()
     fake = SimpleNamespace(
         fetch_indices_akshare=lambda d: _good_indices(),
-        fetch_indices_efinance=lambda d: [],
         fetch_indices_easyquotation=lambda d: [],
         fetch_indices_akshare_daily=lambda d: [],
         fetch_turnover_amounts=lambda: {"sh_yi": 5000.0, "sz_yi": 6000.0},
@@ -215,7 +214,6 @@ def test_missing_main_flow_with_north_turnover_stays_ok_and_valid(tmp_path, cfg)
     def make_fake(north_turnover_yi):
         return SimpleNamespace(
             fetch_indices_akshare=lambda d: _good_indices(),
-            fetch_indices_efinance=lambda d: [],
             fetch_indices_easyquotation=lambda d: [],
             fetch_indices_akshare_daily=lambda d: [],
             fetch_turnover_amounts=lambda: {"sh_yi": 5000.0, "sz_yi": 6000.0},
