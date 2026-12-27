@@ -142,9 +142,110 @@ def test_fetch_html_list_uses_span_date_and_drops_undated(monkeypatch):
 
 
 def test_fetch_csrc_drops_frozen_2021_archive(monkeypatch):
-    html = """
-    <li><a href="/csrc/c1605899/content.shtml">陈华平任深圳证券交易所党委书记</a>
-        <span class="date">2021-12-09</span></li>
-    """
-    monkeypatch.setattr(news_cn, "_http_get_text", lambda url: html)
+    payload = {"data": {"results": [
+        {"title": "陈华平任深圳证券交易所党委书记",
+         "url": "//www.csrc.gov.cn/csrc/c100028/c1605899/content.shtml",
+         "publishedTimeStr": "2021-12-09 10:00:00"},
+    ]}}
+    monkeypatch.setattr(news_cn, "_http_get_json_u8", lambda *a, **k: payload)
     assert news_cn.fetch_csrc() == []
+
+
+def test_fetch_csrc_parses_searchlist_json(monkeypatch):
+    year = datetime.now(news_cn.TZ).year
+    payload = {"data": {"results": [
+        {"title": "<em>中国证监会</em>就资本市场改革发展稳定相关工作召开座谈会",
+         "url": "//www.csrc.gov.cn/csrc/c100028/c7680206/content.shtml",
+         "publishedTimeStr": f"{year}-12-25 19:10:26"},
+        {"title": "缺日期的一条证监会记录不应被补成当天",
+         "url": "//www.csrc.gov.cn/csrc/c100028/c0000000/content.shtml",
+         "publishedTimeStr": ""},
+        {"title": "短", "url": "//www.csrc.gov.cn/x",
+         "publishedTimeStr": f"{year}-12-25 10:00:00"},
+    ]}}
+    monkeypatch.setattr(news_cn, "_http_get_json_u8", lambda *a, **k: payload)
+    items = news_cn.fetch_csrc()
+    assert len(items) == 1
+    it = items[0]
+    assert it["source"] == "证监会"
+    assert it["title"] == "中国证监会就资本市场改革发展稳定相关工作召开座谈会"
+    assert it["url"] == "https://www.csrc.gov.cn/csrc/c100028/c7680206/content.shtml"
+    assert it["published_at"] == f"{year}-12-25T19:10:26+08:00"
+    assert it["time"] == "19:10"
+
+
+def test_fetch_cnstock_parses_next_data(monkeypatch):
+    import json
+
+    now = datetime(2026, 12, 27, 20, 0, 0, tzinfo=news_cn.TZ)
+    monkeypatch.setattr(news_cn, "_now", lambda: now)
+    next_data = {
+        "props": {"pageProps": {"data": {
+            "headline": {"contId": "848023", "name": "资本市场高质量发展相关政策解读",
+                         "pubTime": "12-26", "forwardType": 4, "link": ""},
+            "recommendList": [
+                {"contId": "848042", "name": "1—11月份全国规模以上工业企业利润增长14.8%",
+                 "pubTime": "11小时前", "forwardType": 4, "link": ""},
+                {"contId": "848042", "name": "重复 contId 应去重的一条标题",
+                 "pubTime": "1小时前", "forwardType": 4, "link": ""},
+                {"contId": "999999", "name": "无日期条目必须丢弃不得伪造当天",
+                 "pubTime": None, "forwardType": 4, "link": ""},
+            ],
+            "imgList": [
+                {"contId": "844463", "name": "从争规模到重回报公募基金行业破局之年",
+                 "pubTime": "12-26", "forwardType": 9, "link": ""},
+            ],
+            "smartAnnouncement": {"contList": [
+                {"contId": "848122", "name": "重庆钢铁拟回购公司股份用于注销减资",
+                 "pubTime": "30分钟前", "forwardType": 4, "link": ""},
+            ]},
+        }}}
+    }
+    html = f'<html><script id="__NEXT_DATA__" type="application/json">{json.dumps(next_data, ensure_ascii=False)}</script></html>'
+    monkeypatch.setattr(news_cn, "_http_get_text", lambda url: html)
+    items = news_cn.fetch_cnstock()
+    assert len(items) == 4
+    by_url = {i["url"]: i for i in items}
+    assert by_url["https://www.cnstock.com/commonDetail/848023"]["published_at"] == "2026-12-26T00:00:00+08:00"
+    assert by_url["https://www.cnstock.com/commonDetail/848042"]["published_at"] == "2026-12-27T09:00:00+08:00"
+    assert by_url["https://www.cnstock.com/topicDetail/844463"]["published_at"] == "2026-12-26T00:00:00+08:00"
+    assert by_url["https://www.cnstock.com/commonDetail/848122"]["published_at"] == "2026-12-27T19:30:00+08:00"
+
+
+def test_parse_cnstock_time_year_rollover():
+    now = datetime(2027, 1, 2, 10, 0, 0, tzinfo=news_cn.TZ)
+    dt = news_cn._parse_cnstock_time("12-30", now=now)
+    assert dt == datetime(2026, 12, 30, 0, 0, 0, tzinfo=news_cn.TZ)
+    assert news_cn._parse_cnstock_time("bad", now=now) is None
+
+
+def test_fetch_thepaper_parses_right_sidebar_json(monkeypatch):
+    ts1 = int(datetime(2026, 12, 27, 19, 31, tzinfo=news_cn.TZ).timestamp() * 1000)
+    ts2 = int(datetime(2026, 12, 27, 20, 14, tzinfo=news_cn.TZ).timestamp() * 1000)
+    payload = {"resultCode": 1, "data": {
+        "financialInformationNews": [
+            {"contId": "34797732", "name": "沪市主板本周超60家公司释放积极信号",
+             "pubTimeLong": ts1, "link": ""},
+            {"contId": "34797732", "name": "重复ID条目应去重",
+             "pubTimeLong": ts1, "link": ""},
+        ],
+        "editorHandpicked": [
+            {"contId": "34797654", "name": "言短意长一篇文章政务信息发布规范",
+             "pubTimeLong": ts2, "link": ""},
+            {"contId": "99999999", "name": "缺失时间戳的条目必须丢弃",
+             "pubTimeLong": None, "link": ""},
+        ],
+        "hotNews": [],
+    }}
+    monkeypatch.setattr(news_cn, "_http_get_json_u8", lambda *a, **k: payload)
+    items = news_cn.fetch_thepaper()
+    assert len(items) == 2
+    assert items[0]["url"] == "https://www.thepaper.cn/newsDetail_forward_34797732"
+    assert items[0]["published_at"] == "2026-12-27T19:31:00+08:00"
+    assert items[1]["published_at"] == "2026-12-27T20:14:00+08:00"
+
+
+def test_classify_error_405_is_blocked():
+    status, reason = news_cn._classify_error(RuntimeError("405 Client Error: Method Not Allowed"))
+    assert status == "blocked"
+    assert "405" in reason

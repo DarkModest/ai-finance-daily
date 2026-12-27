@@ -421,15 +421,44 @@ def fetch_pbc() -> list[dict]:
 
 
 def fetch_csrc() -> list[dict]:
-    # The public ``common_list.shtml`` mirror is a frozen 2021 archive; keep only
-    # rows whose real list-cell date is in the current year, else treat the source
-    # as unavailable.  Never re-stamp an old item as today.
-    items = _fetch_html_list(
-        "http://www.csrc.gov.cn/csrc/c100028/common_list.shtml",
-        "证监会", include_sub=("c100028",), limit=30,
-        base="http://www.csrc.gov.cn")
-    year = str(_now().year)
-    return [it for it in items if str(it.get("published_at") or "")[:4] == year]
+    # ``common_list.shtml`` is a frozen 2021 archive; use the official CSRC
+    # public searchList JSON endpoint (carries real ``publishedTimeStr``).
+    url = (
+        "https://www.csrc.gov.cn/searchList/"
+        "a1a078ee0bc54721ab6b148884c784a8"
+        "?_isAgg=true&_isJson=true&_pageSize=20&_template=index"
+        "&_rangeTimeGte=&_channelName=&page=1"
+    )
+    data = _http_get_json_u8(url, headers={"User-Agent": _UA,
+                                           "Referer": "https://www.csrc.gov.cn/"})
+    rows = ((data.get("data") or {}).get("results") or []) if isinstance(data, dict) else []
+    min_year = _now().year - 1
+    items: list[dict] = []
+    seen: set[str] = set()
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        raw_title = re.sub(r"<[^>]+>", "", str(r.get("title") or ""))
+        title = _clean_title(raw_title)
+        if len(title) < 6 or title[:60] in seen:
+            continue
+        dt = _parse_dt_strict(r.get("publishedTimeStr"))
+        if dt is None:
+            ts = r.get("publishedTime")
+            if ts:
+                try:
+                    dt = datetime.fromtimestamp(float(ts) / 1000.0, TZ)
+                except (ValueError, TypeError, OSError):
+                    dt = None
+        if dt is None or dt.year < min_year:
+            continue
+        raw_url = str(r.get("url") or "").strip()
+        full_url = urljoin("https://www.csrc.gov.cn/", raw_url) if raw_url else None
+        seen.add(title[:60])
+        item = _mk_item(title, "证监会", dt, full_url, title)
+        if item:
+            items.append(item)
+    return items
 
 
 def fetch_mof() -> list[dict]:
@@ -453,10 +482,118 @@ def fetch_ndrc() -> list[dict]:
         base="https://www.ndrc.gov.cn/xwdt/xwfb/")
 
 
-def fetch_cnstock() -> list[dict]:
-    return _fetch_html_list(
-        "https://www.cnstock.com/", "中国证券网",
-        include_sub=("/commonDetail/", "/topicDetail/"), limit=30)
+_NEXT_DATA_RE = re.compile(
+    r'<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.S)
+_REL_MIN_RE = re.compile(r"^(\d+)\s*分钟前$")
+_REL_HOUR_RE = re.compile(r"^(\d+)\s*小时前$")
+_REL_DAY_RE = re.compile(r"^(\d+)\s*天前$")
+_MMDD_RE = re.compile(r"^(\d{1,2})-(\d{1,2})(?:\s+(\d{1,2}):(\d{2}))?")
+
+
+def _parse_dt_strict(text: str | None) -> datetime | None:
+    """Parse an explicit timestamp string; return None instead of today."""
+    raw = str(text or "").strip()
+    if not raw:
+        return None
+    fmts = ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M",
+            "%Y/%m/%d %H:%M:%S", "%Y%m%d%H%M%S", "%Y-%m-%d")
+    for fmt in fmts:
+        try:
+            return datetime.strptime(raw[:len(fmt) + 2], fmt).replace(tzinfo=TZ)
+        except ValueError:
+            continue
+    return _date_from_text(raw)
+
+
+def _parse_cnstock_time(text: str | None, now: datetime | None = None) -> datetime | None:
+    """Parse cnstock ``pubTime`` (relative Chinese strings or ``MM-DD``)."""
+    raw = str(text or "").strip()
+    if not raw:
+        return None
+    ref = now or _now()
+    if raw == "刚刚":
+        return ref
+    m = _REL_MIN_RE.match(raw)
+    if m:
+        return ref - timedelta(minutes=int(m.group(1)))
+    m = _REL_HOUR_RE.match(raw)
+    if m:
+        return ref - timedelta(hours=int(m.group(1)))
+    m = _REL_DAY_RE.match(raw)
+    if m:
+        d = (ref - timedelta(days=int(m.group(1)))).date()
+        return datetime(d.year, d.month, d.day, 0, 0, 0, tzinfo=TZ)
+    dt = _parse_dt_strict(raw)
+    if dt is not None:
+        return dt
+    m = _MMDD_RE.match(raw)
+    if m:
+        mo, dd = int(m.group(1)), int(m.group(2))
+        hh = int(m.group(3)) if m.group(3) else 0
+        mm = int(m.group(4)) if m.group(4) else 0
+        year = ref.year - 1 if (mo, dd) > (ref.month, ref.day) else ref.year
+        try:
+            return datetime(year, mo, dd, hh, mm, 0, tzinfo=TZ)
+        except ValueError:
+            return None
+    return None
+
+
+def fetch_cnstock(limit: int = 30) -> list[dict]:
+    # ``www.cnstock.com`` is a Next.js SSR page: anchor tags carry no dates
+    # (so ``_fetch_html_list`` dropped every row).  Parse ``__NEXT_DATA__``
+    # directly for headline/imgList/recommendList/smartAnnouncement items.
+    html = _http_get_text("https://www.cnstock.com/")
+    m = _NEXT_DATA_RE.search(html)
+    if not m:
+        return []
+    try:
+        payload = json.loads(m.group(1))
+    except (ValueError, TypeError):
+        return []
+    data = ((payload.get("props") or {}).get("pageProps") or {}).get("data") or {}
+    if not isinstance(data, dict):
+        return []
+    candidates: list[dict] = []
+    if isinstance(data.get("headline"), dict):
+        candidates.append(data["headline"])
+    for key in ("recommendList", "imgList"):
+        rows = data.get(key)
+        if isinstance(rows, list):
+            candidates.extend(r for r in rows if isinstance(r, dict))
+    smart = data.get("smartAnnouncement")
+    if isinstance(smart, dict) and isinstance(smart.get("contList"), list):
+        candidates.extend(r for r in smart["contList"] if isinstance(r, dict))
+
+    now = _now()
+    items: list[dict] = []
+    seen: set[str] = set()
+    for r in candidates:
+        cid = str(r.get("contId") or "").strip()
+        if cid and cid in seen:
+            continue
+        title = _clean_title(str(r.get("name") or ""))
+        if len(title) < 6:
+            continue
+        dt = _parse_cnstock_time(r.get("pubTime"), now=now)
+        if dt is None:
+            continue
+        link = str(r.get("link") or "").strip()
+        if link:
+            url: str | None = urljoin("https://www.cnstock.com/", link)
+        elif cid:
+            seg = "topicDetail" if str(r.get("forwardType") or "") == "9" else "commonDetail"
+            url = f"https://www.cnstock.com/{seg}/{cid}"
+        else:
+            url = None
+        if cid:
+            seen.add(cid)
+        item = _mk_item(title, "中国证券网", dt, url, title)
+        if item:
+            items.append(item)
+        if len(items) >= limit:
+            break
+    return items
 
 
 def fetch_cs() -> list[dict]:
@@ -465,10 +602,52 @@ def fetch_cs() -> list[dict]:
         include_sub=("/detail_", "htmlInfo"), limit=30)
 
 
-def fetch_thepaper() -> list[dict]:
-    return _fetch_html_list(
-        "https://www.thepaper.cn/", "澎湃新闻",
-        include_sub=("/newsDetail",), limit=30)
+def fetch_thepaper(limit: int = 30) -> list[dict]:
+    # ``www.thepaper.cn`` HTML returns HTTP 403 from overseas cloud IPs (VPS);
+    # the official public ``cache.thepaper.cn`` rightSidebar JSON endpoint is
+    # anonymously reachable from both local and VPS with ms-epoch timestamps.
+    data = _http_get_json_u8(
+        "https://cache.thepaper.cn/contentapi/wwwIndex/rightSidebar",
+        headers={"User-Agent": _UA, "Referer": "https://www.thepaper.cn/"},
+    )
+    body = (data.get("data") or {}) if isinstance(data, dict) else {}
+    items: list[dict] = []
+    seen: set[str] = set()
+    for key in ("financialInformationNews", "editorHandpicked", "hotNews"):
+        rows = body.get(key)
+        if not isinstance(rows, list):
+            continue
+        for r in rows:
+            if not isinstance(r, dict):
+                continue
+            cid = str(r.get("contId") or "").strip()
+            if cid and cid in seen:
+                continue
+            title = _clean_title(str(r.get("name") or ""))
+            if len(title) < 6:
+                continue
+            ts = r.get("pubTimeLong")
+            if not ts:
+                continue
+            try:
+                dt = datetime.fromtimestamp(float(ts) / 1000.0, TZ)
+            except (ValueError, TypeError, OSError):
+                continue
+            raw_link = str(r.get("link") or "").strip()
+            if raw_link:
+                url: str | None = raw_link
+            elif cid:
+                url = f"https://www.thepaper.cn/newsDetail_forward_{cid}"
+            else:
+                url = None
+            if cid:
+                seen.add(cid)
+            item = _mk_item(title, "澎湃新闻", dt, url, title)
+            if item:
+                items.append(item)
+            if len(items) >= limit:
+                return items
+    return items
 
 
 # --------------------------------------------------------------------------- #
@@ -809,7 +988,7 @@ NEWS_SOURCES: list[tuple[str, Callable[[], list[dict]]]] = [
     ("互动易", fetch_irm),
 ]
 
-_BLOCK_KW = ("captcha", "验证码", "403", "401", "forbidden", "login", "登录",
+_BLOCK_KW = ("captcha", "验证码", "403", "401", "405", "forbidden", "login", "登录",
              "timeout", "timed out", "connection", "429", "too many",
              "remote disconnected", "rate limit", "proxy")
 
