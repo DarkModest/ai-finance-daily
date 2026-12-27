@@ -7,10 +7,10 @@
     "edition": "single",
     "slot": "18:00",
     "data_ref": "data/fetched/2026/12/2026-12-27-single.json",
-    "data_hash": "sha256:dacce076194e40e11c40828241396617cee200f2652a68a6437f9b219f3c3932",
+    "data_hash": "sha256:5e45a10babb5d6e245a16a01f0875032085a7fe95e7645bf9023ee35ed20b7c1",
     "title": "保险领涨，上证指数-0.73%",
     "dek": "上证指数3557.74点（-0.73%），两市成交1.23万亿，涨712跌4450。",
-    "published_at": "2026-12-27T21:16:35+08:00",
+    "published_at": "2026-12-27T22:10:25+08:00",
     "sections_present": [
       "overview",
       "watchlist",
@@ -136,8 +136,7 @@
           "note": null,
           "news_ids": [
             "n_d80167ceef",
-            "n_5fd8e43606",
-            "n_29a9cd42d3"
+            "n_5fd8e43606"
           ],
           "tags": [
             "半导体"
@@ -222,7 +221,7 @@
       "source_refs": [
         "news.policy"
       ],
-      "total": 11,
+      "total": 10,
       "items": [
         {
           "id": "n_30cf86ca85",
@@ -333,17 +332,6 @@
           "url": "https://www.nbd.com.cn/articles/2026-12-27/4688421.html",
           "badge": null,
           "tier": "lead"
-        },
-        {
-          "id": "n_5bc6a6d174",
-          "title": "商务部：对美两起贸易壁垒调查结论将适时公布",
-          "source": "财联社",
-          "time": "17:05",
-          "note": null,
-          "tags": [],
-          "url": "https://api3.cls.cn/share/article/2573696?os=web&sv=8.4.6&app=CailianpressWeb",
-          "badge": null,
-          "tier": "lead"
         }
       ]
     },
@@ -366,7 +354,7 @@
       "source_refs": [
         "news.company"
       ],
-      "total": 59,
+      "total": 56,
       "items": [
         {
           "id": "n_594a4db77b",
@@ -453,17 +441,6 @@
           "note": null,
           "tags": [],
           "url": "https://www.nbd.com.cn/articles/2026-12-27/4688449.html",
-          "badge": null,
-          "tier": "normal"
-        },
-        {
-          "id": "n_ab27853358",
-          "title": "周一复牌！*ST西旅3.46亿股转增落地，除权参考价5.20元，退市风险仍压顶",
-          "source": "每日经济新闻",
-          "time": "00:00",
-          "note": null,
-          "tags": [],
-          "url": "https://www.nbd.com.cn/articles/2026-12-27/4688389.html",
           "badge": null,
           "tier": "normal"
         },
@@ -910,39 +887,6 @@
           "tier": "normal"
         },
         {
-          "id": "n_70960bae9e",
-          "title": "ST合力泰：12月25日收盘价首次低于1元 公司股票可能因股价低于面值被终止上市",
-          "source": "财联社",
-          "time": "17:16",
-          "note": null,
-          "tags": [],
-          "url": "https://api3.cls.cn/share/article/2573699?os=web&sv=8.4.6&app=CailianpressWeb",
-          "badge": null,
-          "tier": "normal"
-        },
-        {
-          "id": "n_3279e101eb",
-          "title": "重庆钢铁：拟以5亿元至10亿元回购A股股份 其中2.5亿元-5亿元用于减少注册资本",
-          "source": "财联社",
-          "time": "17:12",
-          "note": null,
-          "tags": [],
-          "url": "https://api3.cls.cn/share/article/2573698?os=web&sv=8.4.6&app=CailianpressWeb",
-          "badge": null,
-          "tier": "normal"
-        },
-        {
-          "id": "n_1b9372d343",
-          "title": "兴发集团：持股5%以上股东浙江金帆达拟2亿元-3.5亿元增持公司股份",
-          "source": "财联社",
-          "time": "16:59",
-          "note": null,
-          "tags": [],
-          "url": "https://api3.cls.cn/share/article/2573695?os=web&sv=8.4.6&app=CailianpressWeb",
-          "badge": null,
-          "tier": "normal"
-        },
-        {
           "id": "n_e02c97b1d6",
           "title": "8-1发行人及中介机构关于首轮审核问询函的回复(英韧科技股份有限公司)",
           "source": "东方财富",
@@ -950,6 +894,17 @@
           "note": null,
           "tags": [],
           "url": "https://data.eastmoney.com/notices/detail/A26217/AN202612271833196966.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_adb9023b02",
+          "title": "发行人及中介机构回复意见(杭州湘滨电子科技股份有限公司)",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/A26176/AN202612271833199492.html",
           "badge": null,
           "tier": "normal"
         },
@@ -1029,7 +984,7 @@
       "source_refs": [
         "news.flash"
       ],
-      "total": 36,
+      "total": 34,
       "items": [
         {
           "id": "n_b86e39ab20",
@@ -1046,7 +1001,7 @@
           "id": "n_e69f156d54",
           "title": "1—11月份全国规模以上工业企业利润增长14.8%",
           "source": "中国证券网",
-          "time": "10:14",
+          "time": "10:09",
           "note": null,
           "tags": [],
           "url": "https://www.cnstock.com/commonDetail/848042",
@@ -1057,7 +1012,7 @@
           "id": "n_3335606906",
           "title": "SK海力士：HBM4E，提前启动量产",
           "source": "中国证券网",
-          "time": "10:14",
+          "time": "11:09",
           "note": null,
           "tags": [],
           "url": "https://www.cnstock.com/commonDetail/848046",
@@ -1068,7 +1023,7 @@
           "id": "n_d80167ceef",
           "title": "688652，11.55亿元加码半导体设备产能",
           "source": "中国证券网",
-          "time": "13:14",
+          "time": "13:09",
           "note": null,
           "tags": [
             "半导体"
@@ -1081,7 +1036,7 @@
           "id": "n_a013fb8aee",
           "title": "法国雷诺因起火风险要求逾千辆电动汽车停驶",
           "source": "中国证券网",
-          "time": "13:14",
+          "time": "13:09",
           "note": null,
           "tags": [],
           "url": "https://www.cnstock.com/commonDetail/848051",
@@ -1245,17 +1200,6 @@
           "tier": "normal"
         },
         {
-          "id": "n_29a5369268",
-          "title": "阿尔茨海默病重磅新药启用",
-          "source": "华尔街见闻",
-          "time": "16:41",
-          "note": null,
-          "tags": [],
-          "url": "https://wallstreetcn.com/livenews/3221317",
-          "badge": null,
-          "tier": "normal"
-        },
-        {
           "id": "n_3db6d1c473",
           "title": "引领创新 为世界经济开辟更广阔发展空间——深入学习领会习近平主席二十国集团领导人峰会重要讲话述评之三",
           "source": "中国政府网",
@@ -1296,6 +1240,61 @@
           "note": null,
           "tags": [],
           "url": "https://www.gov.cn/yaowen/liebiao/202612/content_7089765.htm",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_3321625511",
+          "title": "13.61万股被弃购，中签率不足万分之三！显示控制卡龙头宇隆科技，IPO结果落定",
+          "source": "每日经济新闻",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://www.nbd.com.cn/articles/2026-12-27/4688535.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_f18068c0e3",
+          "title": "“公考第一股”（002607）已三连跌停，公司提示退市风险",
+          "source": "每日经济新闻",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://www.nbd.com.cn/articles/2026-12-27/4688560.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_b3cfbfaf1a",
+          "title": "独家 | 开业仅四个多月，贾国龙旗下“天边羊多”首店停业，鲜羊赛道的难度被低估了？",
+          "source": "每日经济新闻",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://www.nbd.com.cn/articles/2026-12-27/4688473.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_38876ef625",
+          "title": "白酒指数周跌3.12%，西北酒企兰州黄河和*ST莫高保壳承压",
+          "source": "每日经济新闻",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://www.nbd.com.cn/articles/2026-12-27/4688363.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_f4ce5832bf",
+          "title": "连板“牛股”广东鸿图，拟用不超10亿元闲置资金理财！前三季净利下滑逾七成",
+          "source": "每日经济新闻",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://www.nbd.com.cn/articles/2026-12-27/4688537.html",
           "badge": null,
           "tier": "normal"
         },
@@ -1346,50 +1345,6 @@
           "tier": "normal"
         },
         {
-          "id": "n_7c19e616e1",
-          "title": "利好来了！000488，近16亿元债务一笔勾销",
-          "source": "每日经济新闻",
-          "time": "00:00",
-          "note": null,
-          "tags": [],
-          "url": "https://www.nbd.com.cn/articles/2026-12-27/4688436.html",
-          "badge": null,
-          "tier": "normal"
-        },
-        {
-          "id": "n_bbe911977f",
-          "title": "A股诊断龙头拟更名！迪安诊断拟启用“迪安健康”新名，经营范围扩容至数字服务与健康咨",
-          "source": "每日经济新闻",
-          "time": "00:00",
-          "note": null,
-          "tags": [],
-          "url": "https://www.nbd.com.cn/articles/2026-12-27/4688406.html",
-          "badge": null,
-          "tier": "normal"
-        },
-        {
-          "id": "n_7c8740711e",
-          "title": "净利大增175%，PCB龙头生益科技拟派现超14亿元！每10股派6元",
-          "source": "每日经济新闻",
-          "time": "00:00",
-          "note": null,
-          "tags": [],
-          "url": "https://www.nbd.com.cn/articles/2026-12-27/4688400.html",
-          "badge": null,
-          "tier": "normal"
-        },
-        {
-          "id": "n_53cd0ee560",
-          "title": "“公考第一股”中公教育，提示退市风险，股价已三连跌停",
-          "source": "每日经济新闻",
-          "time": "00:00",
-          "note": null,
-          "tags": [],
-          "url": "https://www.nbd.com.cn/articles/2026-12-27/4688413.html",
-          "badge": null,
-          "tier": "normal"
-        },
-        {
           "id": "n_f0637655bf",
           "title": "财米油盐｜鱼油涨价近八成背后，超强厄尔尼诺还会影响什么？",
           "source": "人民网财经",
@@ -1401,37 +1356,13 @@
           "tier": "normal"
         },
         {
-          "id": "n_c5204c86cf",
-          "title": "上海多区发布低温、霜冻预警",
+          "id": "n_71d5910ab5",
+          "title": "广东清花高速今天正式开通运行",
           "source": "财联社",
-          "time": "17:42",
+          "time": "17:43",
           "note": null,
           "tags": [],
-          "url": "https://api3.cls.cn/share/article/2573703?os=web&sv=8.4.6&app=CailianpressWeb",
-          "badge": null,
-          "tier": "normal"
-        },
-        {
-          "id": "n_29a9cd42d3",
-          "title": "风口研报·公司 公司人形机器人丝杠已具备规模化量产条件，正积极开展头部机器人客户样件开发与送样，有望逐步上量并打造第二增长曲线；另有公司多款光模块设备份额位列全球前二",
-          "source": "财联社",
-          "time": "17:35",
-          "note": null,
-          "tags": [
-            "半导体"
-          ],
-          "url": "https://api3.cls.cn/share/article/2573684?os=web&sv=8.4.6&app=CailianpressWeb",
-          "badge": "★关注",
-          "tier": "normal"
-        },
-        {
-          "id": "n_08ebb044cf",
-          "title": "英韧科技股份有限公司上交所科创板IPO审核状态变更为已问询",
-          "source": "财联社",
-          "time": "17:09",
-          "note": null,
-          "tags": [],
-          "url": "https://api3.cls.cn/share/article/2573697?os=web&sv=8.4.6&app=CailianpressWeb",
+          "url": "https://api3.cls.cn/share/article/2573704?os=web&sv=8.4.6&app=CailianpressWeb",
           "badge": null,
           "tier": "normal"
         }

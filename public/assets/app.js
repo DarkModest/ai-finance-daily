@@ -952,6 +952,8 @@
     var hasSame = isFiniteNum(t.yest_same_yi);
     var hasChg = isFiniteNum(t.chg_pct);
     var emptyEl = turnoverCard.querySelector('.turnover-empty');
+    var prevChgWrap = turnoverCard.querySelector('.turnover-prev-chg');
+    var prevChgEl = turnoverCard.querySelector('[data-quote-turnover-prev-chg]');
     var sameWrap = turnoverCard.querySelector('.turnover-same');
     var sepEl = turnoverCard.querySelector('.turnover-sep');
     var chgWrap = turnoverCard.querySelector('.turnover-chg');
@@ -960,6 +962,7 @@
 
     if (hasSame) {
       if (emptyEl) emptyEl.hidden = true;
+      if (prevChgWrap) prevChgWrap.hidden = true;
       if (sameWrap) sameWrap.hidden = false;
       if (sepEl) sepEl.hidden = false;
       if (chgWrap) chgWrap.hidden = false;
@@ -974,8 +977,18 @@
           chgEl.textContent = '—';
         }
       }
+    } else if (hasChg && prevChgWrap) {
+      if (emptyEl) emptyEl.hidden = true;
+      prevChgWrap.hidden = false;
+      prevChgWrap.classList.remove('up', 'down', 'flat');
+      prevChgWrap.classList.add(chgClass(t.chg_pct));
+      if (prevChgEl) prevChgEl.textContent = (t.chg_pct >= 0 ? '+' : '') + t.chg_pct.toFixed(1) + '%';
+      if (sameWrap) sameWrap.hidden = true;
+      if (sepEl) sepEl.hidden = true;
+      if (chgWrap) chgWrap.hidden = true;
     } else {
       if (emptyEl) emptyEl.hidden = false;
+      if (prevChgWrap) prevChgWrap.hidden = true;
       if (sameWrap) sameWrap.hidden = true;
       if (sepEl) sepEl.hidden = true;
       if (chgWrap) chgWrap.hidden = true;
