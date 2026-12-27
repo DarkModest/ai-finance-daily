@@ -355,10 +355,12 @@ def run_fetch(
             breadth, attempts, lat = call_with_retry(
                 "akshare", lambda: adapters.fetch_breadth_akshare(), retries=1, backoff=backoff, breaker=breaker, sleep_fn=sleep
             )
-            provenance["a_share.breadth"] = _prov("akshare.stock_market_activity_legu", "ok", attempts, lat)
-            logger.emit(stage="fetch", event="breadth", provider="akshare", attempt=attempts, duration_ms=lat, counts={"up": breadth.get("up"), "down": breadth.get("down")})
+            b_src = str(breadth.get("source") or "akshare.stock_market_activity_legu")
+            b_status = "ok" if b_src == "akshare.stock_market_activity_legu" else "fallback"
+            provenance["a_share.breadth"] = _prov(b_src, b_status, attempts, lat)
+            logger.emit(stage="fetch", event="breadth", provider=b_src, attempt=attempts, duration_ms=lat, outcome=b_status, counts={"up": breadth.get("up"), "down": breadth.get("down")})
         except Exception as exc:
-            provenance["a_share.breadth"] = _prov("akshare.stock_market_activity_legu", "unavailable", 1, 0, reason=str(exc))
+            provenance["a_share.breadth"] = _prov("akshare.stock_market_activity_legu+legulegu.html", "unavailable", 1, 0, reason=str(exc))
             logger.emit(level="WARN", stage="fetch", event="breadth_fail", provider="akshare", outcome="error", message=str(exc))
 
         # 4. Sentiment (zt/zbgc pools)

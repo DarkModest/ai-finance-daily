@@ -1,8 +1,10 @@
 """Live market and news adapters wrapping akshare 1.20.x, efinance, easyquotation, and yfinance."""
 from __future__ import annotations
 
+import html as _html
 import json
 import math
+import re
 import time
 import urllib.parse
 import urllib.request
@@ -341,23 +343,86 @@ def fetch_sectors_akshare() -> list[dict[str, Any]]:
     return out
 
 
-def fetch_breadth_akshare() -> dict[str, Any]:
-    import akshare as ak
+LEGU_MARKET_ACTIVITY_URL = "https://legulegu.com/stockdata/market-activity"
+_LEGU_CHART_DATA_RE = re.compile(
+    r'<script[^>]*\bid=["\']marketActivityChartData["\'][^>]*>(.*?)</script>',
+    re.S | re.I,
+)
+_LEGU_CARD_RE = re.compile(
+    r'class=["\'][^"\']*ma-metric-card[^"\']*["\'][^>]*>.*?'
+    r'<span[^>]*class=["\'][^"\']*ma-metric-label[^"\']*["\'][^>]*>(.*?)</span>.*?'
+    r'<strong[^>]*class=["\'][^"\']*ma-metric-value[^"\']*["\'][^>]*>(.*?)</strong>',
+    re.S | re.I,
+)
+_LEGU_DATE_RE = re.compile(r"(?:数据日期|更新时间[：:])\s*(\d{4}-\d{2}-\d{2})")
+_LEGU_LD_DATE_RE = re.compile(r'"dateModified"\s*:\s*"(\d{4}-\d{2}-\d{2})"')
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
 
-    try:
-        df = _check_df(ak.stock_market_activity_legu(), "akshare.stock_market_activity_legu")
-    except Exception as exc:
-        raise _wrap_exc(exc, "akshare.stock_market_activity_legu") from exc
 
-    kv = {str(r.iloc[0]).strip(): r.iloc[1] for _, r in df.iterrows()}
-    up = _to_int(kv.get("上涨"))
-    down = _to_int(kv.get("下跌"))
-    flat = _to_int(kv.get("平盘"))
-    limit_up = _to_int(kv.get("涨停"))
-    limit_down = _to_int(kv.get("跌停"))
+def _strip_html_text(raw: str) -> str:
+    return _html.unescape(_HTML_TAG_RE.sub("", raw)).strip()
+
+
+def parse_legulegu_market_activity_html(html_text: str) -> dict[str, Any]:
+    """Parse breadth metrics from the redesigned legulegu market-activity HTML page.
+
+    Reads the embedded ``#marketActivityChartData`` JSON payload first and fills
+    any missing fields from ``.ma-metric-card`` DOM cards. Keeps ``total_stocks``
+    aligned with ``up + down + flat`` (excluding suspended stocks), matching the
+    legacy ``akshare.stock_market_activity_legu`` contract.
+    """
+    if not html_text or not html_text.strip():
+        raise EmptyDataError("legulegu.html returned empty body")
+    if is_captcha_or_block(html_text):
+        raise CaptchaError("legulegu.html blocked or captcha")
+
+    chart_data: dict[str, Any] = {}
+    m_json = _LEGU_CHART_DATA_RE.search(html_text)
+    if m_json:
+        raw_json = m_json.group(1).strip()
+        if raw_json:
+            try:
+                parsed = json.loads(raw_json)
+                if isinstance(parsed, dict):
+                    chart_data = parsed
+            except json.JSONDecodeError:
+                chart_data = {}
+
+    cards: dict[str, str] = {}
+    for m_card in _LEGU_CARD_RE.finditer(html_text):
+        label = _strip_html_text(m_card.group(1))
+        val_txt = _strip_html_text(m_card.group(2))
+        if label:
+            cards[label] = val_txt
+
+    def pick_int(json_key: str, card_key: str) -> int | None:
+        val = _to_int(chart_data.get(json_key)) if json_key in chart_data else None
+        if val is not None:
+            return val
+        return _to_int(cards.get(card_key))
+
+    up = pick_int("totalUp", "上涨")
+    down = pick_int("totalDown", "下跌")
+    flat = pick_int("priceStop", "平盘")
+    paused = pick_int("pricePaused", "停牌")
+    limit_up = pick_int("limitUp", "涨停")
+    limit_down = pick_int("limitDown", "跌停")
+    real_limit_up = pick_int("realLimitUp", "真实涨停")
+    real_limit_down = pick_int("realLimitDown", "真实跌停")
+
     if up is None or down is None or flat is None:
-        raise NonRetryableError(f"legu missing core keys: {list(kv.keys())[:8]}")
-    return {
+        raise NonRetryableError(
+            f"legulegu.html missing core metrics: up={up}, down={down}, flat={flat}"
+        )
+    if up < 0 or down < 0 or flat < 0 or (up + down + flat) == 0:
+        raise NonRetryableError(
+            f"legulegu.html invalid core metrics: up={up}, down={down}, flat={flat}"
+        )
+
+    m_date = _LEGU_DATE_RE.search(html_text) or _LEGU_LD_DATE_RE.search(html_text)
+    stat_date = m_date.group(1) if m_date else None
+
+    result: dict[str, Any] = {
         "up": up,
         "down": down,
         "flat": flat,
@@ -366,7 +431,73 @@ def fetch_breadth_akshare() -> dict[str, Any]:
         "limit_broken": None,
         "limit_up_estimated": False,
         "total_stocks": up + down + flat,
+        "source": "legulegu.html",
     }
+    if paused is not None and paused >= 0:
+        result["paused"] = paused
+    if real_limit_up is not None and real_limit_up >= 0:
+        result["real_limit_up"] = real_limit_up
+    if real_limit_down is not None and real_limit_down >= 0:
+        result["real_limit_down"] = real_limit_down
+    if stat_date:
+        result["stat_date"] = stat_date
+    return result
+
+
+def fetch_breadth_legulegu_html(timeout: float = 15.0) -> dict[str, Any]:
+    import requests
+
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+        ),
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "zh-CN,zh;q=0.9",
+    }
+    try:
+        resp = requests.get(LEGU_MARKET_ACTIVITY_URL, headers=headers, timeout=timeout)
+        resp.raise_for_status()
+    except Exception as exc:
+        raise _wrap_exc(exc, "legulegu.html") from exc
+    return parse_legulegu_market_activity_html(resp.content.decode("utf-8", errors="replace"))
+
+
+def fetch_breadth_akshare() -> dict[str, Any]:
+    try:
+        import akshare as ak
+
+        df = _check_df(ak.stock_market_activity_legu(), "akshare.stock_market_activity_legu")
+        kv = {str(r.iloc[0]).strip(): r.iloc[1] for _, r in df.iterrows()}
+        up = _to_int(kv.get("上涨"))
+        down = _to_int(kv.get("下跌"))
+        flat = _to_int(kv.get("平盘"))
+        limit_up = _to_int(kv.get("涨停"))
+        limit_down = _to_int(kv.get("跌停"))
+        if up is None or down is None or flat is None:
+            raise NonRetryableError(f"legu missing core keys: {list(kv.keys())[:8]}")
+        return {
+            "up": up,
+            "down": down,
+            "flat": flat,
+            "limit_up": limit_up,
+            "limit_down": limit_down,
+            "limit_broken": None,
+            "limit_up_estimated": False,
+            "total_stocks": up + down + flat,
+        }
+    except Exception as exc:
+        wrapped = _wrap_exc(exc, "akshare.stock_market_activity_legu")
+        if isinstance(wrapped, CaptchaError):
+            raise wrapped from exc
+        # akshare 1.20.94 relies on pd.read_html against a table-less redesigned page;
+        # fall back to parsing the current legulegu HTML/JSON payload directly.
+        try:
+            return fetch_breadth_legulegu_html()
+        except CaptchaError:
+            raise
+        except Exception as fb_exc:
+            raise _wrap_exc(fb_exc, "legulegu.html") from fb_exc
 
 
 def fetch_sentiment_akshare(issue_date: str, limit_up: int | None) -> dict[str, Any]:
