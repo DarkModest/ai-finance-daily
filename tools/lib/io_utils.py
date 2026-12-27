@@ -53,6 +53,12 @@ def strip_volatile_fields(data: dict[str, Any]) -> dict[str, Any]:
                 if isinstance(entry, dict):
                     entry.pop("fetched_at", None)
                     entry.pop("latency_ms", None)
+                    sub = entry.get("sub_sources")
+                    if isinstance(sub, dict):
+                        for sub_entry in sub.values():
+                            if isinstance(sub_entry, dict):
+                                sub_entry.pop("fetched_at", None)
+                                sub_entry.pop("latency_ms", None)
     # news_rank.generated_at is wall-clock; exclude it so two identical runs hash equal.
     news_rank = cleaned.get("news_rank")
     if isinstance(news_rank, dict):

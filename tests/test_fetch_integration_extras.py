@@ -241,3 +241,78 @@ def test_sub_source_provenance_surfaced_without_breaking_status(tmp_path, cfg):
     assert prov["jpkr"]["sub_sources"]["yahoo"]["status"] == "ok"
     assert prov["a_share.market_extras"]["best_effort"] is True
     assert prov["a_share.market_extras"]["sub_sources"]["concept_em"]["status"] == "blocked"
+
+
+def test_strip_volatile_fields_strips_nested_sub_source_latency():
+    from tools.lib.io_utils import compute_data_hash, strip_volatile_fields
+
+    base = {
+        "meta": {
+            "generated_at": "2026-12-27T20:00:00+08:00",
+            "content_hash": "sha256:old",
+            "provenance": {
+                "news.flash": {
+                    "source": "news_cn",
+                    "status": "ok",
+                    "attempts": 1,
+                    "latency_ms": 100,
+                    "fetched_at": "2026-12-27T20:00:00+08:00",
+                    "sub_sources": {
+                        "财联社": {
+                            "status": "ok",
+                            "count": 20,
+                            "reason": None,
+                            "latency_ms": 12,
+                            "fetched_at": "2026-12-27T20:00:00+08:00",
+                        },
+                        "澎湃新闻": {
+                            "status": "blocked",
+                            "count": 0,
+                            "reason": "403",
+                            "latency_ms": 34,
+                        },
+                    },
+                }
+            },
+        }
+    }
+    changed = {
+        "meta": {
+            "generated_at": "2026-12-27T21:00:00+08:00",
+            "content_hash": "sha256:new",
+            "provenance": {
+                "news.flash": {
+                    "source": "news_cn",
+                    "status": "ok",
+                    "attempts": 1,
+                    "latency_ms": 999,
+                    "fetched_at": "2026-12-27T21:00:00+08:00",
+                    "sub_sources": {
+                        "财联社": {
+                            "status": "ok",
+                            "count": 20,
+                            "reason": None,
+                            "latency_ms": 567,
+                            "fetched_at": "2026-12-27T21:00:00+08:00",
+                        },
+                        "澎湃新闻": {
+                            "status": "blocked",
+                            "count": 0,
+                            "reason": "403",
+                            "latency_ms": 890,
+                        },
+                    },
+                }
+            },
+        }
+    }
+    cleaned = strip_volatile_fields(base)
+    cls_entry = cleaned["meta"]["provenance"]["news.flash"]["sub_sources"]["财联社"]
+    assert "latency_ms" not in cls_entry
+    assert "fetched_at" not in cls_entry
+    assert cls_entry == {"status": "ok", "count": 20, "reason": None}
+    assert compute_data_hash(base) == compute_data_hash(changed)
+    # Non-volatile field change must still change the hash.
+    changed["meta"]["provenance"]["news.flash"]["sub_sources"]["财联社"]["count"] = 21
+    assert compute_data_hash(base) != compute_data_hash(changed)
+
