@@ -89,6 +89,14 @@
     <p class="degraded-banner meta" role="note">来源提示：{{ degraded_sources|join('、') }} 当前未取到，显示为 “—”。</p>
     {% endif %}
 
+    {% set nr_fail = news_rank_fail if news_rank_fail is defined else {'failed': false, 'reason': '', 'model': ''} %}
+    {% if nr_fail.failed %}
+    <div class="llm-fail-banner" role="alert">
+      <strong class="llm-fail-badge">LLM 生成失败</strong>
+      <span class="llm-fail-msg">今日要闻大模型生成失败{% if nr_fail.reason %}（<code>{{ nr_fail.reason }}</code>）{% endif %}，未展示机械降级摘要；详见下方「今日要闻」。</span>
+    </div>
+    {% endif %}
+
     <!-- ============ 01 盘面总览 ============ -->
     <section class="section" id="overview" aria-labelledby="ov-title">
       <div class="sec-head">
@@ -254,14 +262,20 @@
     {% set nr = data.get('news_rank') if data.get('news_rank') is mapping else {} %}
     {% set nr_items = nr.get('items') or [] %}
     {% set nr_sorted = nr_items|sort(attribute='rank') if nr_items else [] %}
-    {% set nr_fallback = nr and (nr.get('mode') != 'llm' or nr.get('llm_available') == false) %}
+    {% set nr_fallback = nr and not nr_fail.failed and (nr.get('mode') != 'llm' or nr.get('llm_available') == false) %}
     {% set rank_ids = data.get('news_rank_ids') or [] %}
     <section class="section news-rank" id="news-rank" aria-labelledby="nr-title">
       <div class="sec-head">
         <div class="sec-head-main"><span class="sec-no" aria-hidden="true">02</span><div class="sec-title-box"><h2 id="nr-title">今日要闻</h2></div></div>
-        <p class="sec-note">{% if nr_sorted %}{{ nr_sorted|length }} 条{% if nr_fallback %} · {% endif %}{% endif %}{% if nr_fallback %}<span class="nr-mode-tag">算法初筛</span>{% endif %}</p>
+        <p class="sec-note">{% if nr_fail.failed %}<span class="nr-fail-tag">LLM 生成失败</span>{% else %}{% if nr_sorted %}{{ nr_sorted|length }} 条{% if nr_fallback %} · {% endif %}{% endif %}{% if nr_fallback %}<span class="nr-mode-tag">算法初筛</span>{% endif %}{% endif %}</p>
       </div>
-      {% if nr_sorted %}
+      {% if nr_fail.failed %}
+      <div class="nr-fail-box" role="alert">
+        <p class="nr-fail-title">LLM 生成失败</p>
+        <p class="nr-fail-reason">失败原因：<code class="nr-fail-code">{{ nr_fail.reason or 'llm_error' }}</code>{% if nr_fail.model %}<span class="nr-fail-model">模型：{{ nr_fail.model }}</span>{% endif %}</p>
+        <p class="nr-fail-sub">大模型未成功返回可用要闻，本期不展示机械降级或截断摘要。完整资讯请展开下方「全量快讯」查看。</p>
+      </div>
+      {% elif nr_sorted %}
       <div class="news-rank-grid">
         {% for item in nr_sorted %}
         {% set cat_cls = {'基本面': 'fund', '盘面': 'mkt', '海外': 'os'}.get(item.category, 'other') %}

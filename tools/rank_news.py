@@ -6,15 +6,17 @@ Pipeline (see prompts/rank_news.md):
 2. Candidate clusters are scored by ``S_rule`` (0-100, stdlib only).
 3. When a global LLM is configured **and** a key is present, each candidate gets a
    structured 0-100 score + rewritten fields via an OpenAI-compatible
-   ``/v1/chat/completions`` call.
+   ``/v1/chat/completions`` call (SenseNova ``sensenova-6.9-flash``).
 4. ``S_final = 0.75*S_llm + 0.25*S_rule + (A股关注板块 +3)``.
 5. A strict verifier gate re-checks every ``key_numbers`` digit against the
    original event text and scans banned promo words; a failing item is dropped.
 6. A diversity quota picks 2-10 items; fewer than ``min_items`` yields an **empty
    list** (the front end shows "今日无重大基本面要闻") rather than a wrong item.
 
-LLM failure / timeout / bad JSON / missing key degrades to ``rule_fallback`` and
-never blocks publication. No third-party dependency is added: HTTP uses urllib.
+LLM failure / timeout / bad JSON / empty content / missing key yields an explicit
+``mode: "failed"`` block with ``items: []`` and ``llm_available: false`` (the front
+end renders a visible failure banner; never mechanical ``rule_fallback`` text).
+No third-party dependency is added: HTTP uses urllib.
 """
 from __future__ import annotations
 
@@ -29,6 +31,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
+from tools.lib.logger import redact_text
 from tools.lib.news_signals import (
     current_market_metrics,
     cluster_events,
@@ -137,15 +140,20 @@ def http_chat(prompt: str, llm_cfg: dict[str, Any]) -> str:
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - config-controlled URL
                 payload = json.loads(resp.read().decode("utf-8"))
-            return payload["choices"][0]["message"]["content"]
+            content = payload["choices"][0]["message"].get("content")
+            if not isinstance(content, str) or not content.strip():
+                raise RuntimeError("empty_content")
+            return content
         except urllib.error.HTTPError as exc:
             last_exc = exc
-            if exc.code < 500 or attempt >= _LLM_MAX_ATTEMPTS - 1:
+            if (exc.code < 500 and exc.code != 429) or attempt >= _LLM_MAX_ATTEMPTS - 1:
                 raise
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             last_exc = exc
             if attempt >= _LLM_MAX_ATTEMPTS - 1:
                 raise
+        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            raise RuntimeError("bad_response") from exc
         time.sleep(_LLM_RETRY_BACKOFF_SEC[min(attempt, len(_LLM_RETRY_BACKOFF_SEC) - 1)])
     if last_exc is not None:  # pragma: no cover - defensive
         raise last_exc
@@ -285,16 +293,18 @@ def _parse_llm_json(text: str) -> list[dict[str, Any]] | None:
 def _classify_llm_error(exc: BaseException) -> str:
     """Map a swallowed LLM exception to a stable ``fallback_reason`` token.
 
-    Tokens are the audit contract used by ``news_rank.fallback_reason`` and the
-    ``news_rank_fallback`` WARN event: ``missing_api_key`` / ``http_<code>`` /
-    ``timeout`` / ``bad_json`` / ``prompt_too_large`` / ``no_candidates`` (plus a
-    catch-all ``llm_error``).
+    Tokens: ``missing_api_key`` / ``http_<code>`` / ``timeout`` /
+    ``empty_response`` / ``bad_json`` / ``prompt_too_large`` / ``llm_error``.
     """
     if isinstance(exc, urllib.error.HTTPError):
         return f"http_{exc.code}"
     msg = str(exc)
     if msg.startswith("missing_api_key"):
         return "missing_api_key"
+    if msg == "empty_content":
+        return "empty_response"
+    if msg == "bad_response":
+        return "bad_json"
     reason = getattr(exc, "reason", None)
     if (
         isinstance(exc, TimeoutError)
@@ -304,6 +314,17 @@ def _classify_llm_error(exc: BaseException) -> str:
     ):
         return "timeout"
     return "llm_error"
+
+
+def _sanitize_error_detail(exc: BaseException | str, llm_cfg: dict[str, Any]) -> str:
+    """Redacted, single-line error detail (never leaks the API key or stacktrace)."""
+    text = str(exc)
+    api_key_env = str(llm_cfg.get("api_key_env") or "")
+    secret = os.environ.get(api_key_env) if api_key_env else None
+    if secret and len(secret) >= 4:
+        text = text.replace(secret, "[REDACTED]")
+    text = redact_text(text, 240)
+    return re.sub(r"\s+", " ", text).strip()[:200]
 
 
 def _llm_unavailable_reason(llm_cfg: dict[str, Any]) -> str:
@@ -316,15 +337,15 @@ def _llm_unavailable_reason(llm_cfg: dict[str, Any]) -> str:
     return "llm_not_configured"
 
 
-def _log_fallback(reason: str, *, llm_available: bool, candidates: int) -> None:
-    """Emit one structured WARN line so a degrade is never silent."""
+def _log_llm_failure(reason: str, *, llm_available: bool, candidates: int) -> None:
+    """Emit one structured WARN line so an LLM failure is never silent."""
     record = {
         "ts": datetime.now().astimezone().isoformat(timespec="seconds"),
         "level": "WARN",
-        "event": "news_rank_fallback",
+        "event": "news_rank_llm_failed",
         "message": reason,
         "reason": reason,
-        "mode": "rule_fallback",
+        "mode": "failed",
         "llm_available": bool(llm_available),
         "candidates": int(candidates),
     }
@@ -395,16 +416,8 @@ def _clip(text: str, n: int) -> str:
 
 
 _LEADING_BRACKET_RE = re.compile(r"^(?:[【\[][^】\]]{0,40}[】\]]\s*)+")
-_WIRE_PREFIX_RE = re.compile(r"^[^，。\n]{0,16}(?:电|讯|消息)[，,:：]\s*")
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[。！？!?])|\n+")
-_FALLBACK_SUMMARY_MAX = 90
-_CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
-_DIGEST_FIRST_RE = re.compile(
-    r"^\s*(?:(?:\d{1,2}|[一二三四五六七八九十])[、．)）]\s*|[%s]\s*)" % _CIRCLED
-)
-_DIGEST_NEXT_RE = re.compile(
-    r"(?:\n\s*(?:\d{1,2}|[一二三四五六七八九十])[、．)）]|[%s])" % _CIRCLED
-)
+_SUMMARY_MAX_LEN = 90
 
 
 def _headline_for(title: Any, limit: int = 24) -> str:
@@ -426,29 +439,7 @@ def _clean_title(title: Any) -> str:
     return text.strip(" ：:，,。、·-—")
 
 
-def _strip_leading_title(text: str, title: str) -> str:
-    """Remove a repeated headline and wire prefix that prefix the article body."""
-    body = str(text or "").strip()
-    body = _LEADING_BRACKET_RE.sub("", body)
-    body = _WIRE_PREFIX_RE.sub("", body)
-    for cand in (_clean_title(title), str(title or "").strip()):
-        if cand and body.startswith(cand):
-            body = body[len(cand):].lstrip(" ：:，,。、.·-—\n")
-            break
-    return body.strip()
-
-
-def _first_digest_point(text: str) -> str:
-    """From a numbered digest (1、… 2、… or ①… ②…), keep only the first point."""
-    body = str(text or "").strip()
-    m = _DIGEST_FIRST_RE.match(body)
-    if m:
-        body = body[m.end():]
-        body = _DIGEST_NEXT_RE.split(body, maxsplit=1)[0]
-    return body.strip()
-
-
-def _compose_summary(text: str, max_len: int = _FALLBACK_SUMMARY_MAX) -> str:
+def _compose_summary(text: str, max_len: int = _SUMMARY_MAX_LEN) -> str:
     """Join the first 1-2 whole sentences (never a mid-sentence hard cut)."""
     body = str(text or "").strip()
     if not body:
@@ -469,29 +460,6 @@ def _compose_summary(text: str, max_len: int = _FALLBACK_SUMMARY_MAX) -> str:
         # Only fall back to a cut when even a single sentence overflows.
         out = out[:max_len].rstrip("，,、。；; ") + "…"
     return out.strip()
-
-
-def _fallback_item(cluster: dict[str, Any], category: str, score: int) -> dict[str, Any]:
-    raw_title = str(cluster.get("title") or "")
-    headline = _headline_for(raw_title, 24)
-    body = str(cluster.get("body") or cluster.get("raw") or raw_title)
-    cleaned = _strip_leading_title(body, raw_title)
-    cleaned = _first_digest_point(cleaned)
-    summary = _compose_summary(cleaned) or headline
-    nums = list(dict.fromkeys(_NUM_RE.findall(summary)))[:6]
-    label = (cluster.get("rule_parts") or {}).get("event_label") or "规则评分"
-    return {
-        "category": category,
-        "headline": headline,
-        "summary": summary,
-        "key_numbers": nums,
-        "importance_reason": f"规则评分 {score}（{label}，降级模式）",
-        "affected_sectors": [],
-        "direction": "中性",
-        "scope": "市场",
-        "score_llm": None,
-        "fallback": True,
-    }
 
 
 def _is_overseas_s_level(item: dict[str, Any], cluster: dict[str, Any]) -> bool:
@@ -727,16 +695,18 @@ def rank_news_data(
     sectors = list((cfg.get("watchlist") or {}).get("sectors") or [])
     alias_map = (cfg.get("watchlist") or {}).get("alias") or {}
 
-    # --- LLM scoring pass (bounded so the request stays small and reliably
-    #     completes well inside the gateway timeout) ---
+    # --- LLM scoring pass (no mechanical fallback: any LLM failure is explicit) ---
     llm_items: dict[int, dict[str, Any]] = {}
-    mode = "rule_fallback"
+    mode = "failed"
     llm_usable = False
     fallback_reason: str | None = None
-    if not candidates:
-        fallback_reason = "no_candidates"
-    elif not llm_available:
+    error_detail: str | None = None
+    if not llm_available:
         fallback_reason = _llm_unavailable_reason(llm_cfg)
+        error_detail = fallback_reason
+    elif not candidates:
+        # No rankable candidates is a genuine empty pool, not an LLM failure.
+        mode = "empty"
     else:
         max_cand = max(1, int(news_cfg.get("llm_max_candidates", 16)))
         text_chars = max(60, int(news_cfg.get("llm_max_text_chars", 400)))
@@ -750,44 +720,53 @@ def rank_news_data(
             prompt = _build_prompt(top, text_chars=text_chars)
         if len(prompt) > max_prompt:
             fallback_reason = "prompt_too_large"
+            error_detail = "prompt exceeds llm_max_prompt_chars budget"
         else:
             caller = llm_caller or http_chat
             try:
                 raw = caller(prompt, llm_cfg)
-                parsed = _parse_llm_json(raw or "")
-                if not parsed:
-                    fallback_reason = "bad_json"
+                if not raw or not str(raw).strip():
+                    fallback_reason = "empty_response"
+                    error_detail = "LLM returned empty content"
                 else:
-                    by_id = {int(c["cluster_id"]): c for c in top}
-                    for item in parsed:
-                        try:
-                            cid = int(item.get("cluster_id"))
-                        except (TypeError, ValueError):
-                            continue
-                        cluster = by_id.get(cid)
-                        if cluster is None:
-                            continue
-                        try:
-                            score = int(round(float(item.get("score"))))
-                        except (TypeError, ValueError):
-                            continue
-                        item = dict(item)
-                        item["score"] = max(0, min(100, score))
-                        llm_items[cid] = item
-                    if llm_items:
-                        llm_usable = True
-                        mode = "llm"
-                    else:
+                    parsed = _parse_llm_json(str(raw))
+                    if parsed is None:
                         fallback_reason = "bad_json"
-            except Exception as exc:  # noqa: BLE001 - LLM failure degrades, never blocks
+                        error_detail = "LLM output is not valid JSON"
+                    else:
+                        by_id = {int(c["cluster_id"]): c for c in top}
+                        for item in parsed:
+                            try:
+                                cid = int(item.get("cluster_id"))
+                            except (TypeError, ValueError):
+                                continue
+                            cluster = by_id.get(cid)
+                            if cluster is None:
+                                continue
+                            try:
+                                score = int(round(float(item.get("score"))))
+                            except (TypeError, ValueError):
+                                continue
+                            item = dict(item)
+                            item["score"] = max(0, min(100, score))
+                            llm_items[cid] = item
+                        if llm_items or not parsed:
+                            llm_usable = True
+                            mode = "llm"
+                        else:
+                            fallback_reason = "bad_json"
+                            error_detail = "LLM items had no valid cluster_id/score"
+            except Exception as exc:  # noqa: BLE001 - record failure explicitly, never block issue
                 fallback_reason = _classify_llm_error(exc)
+                error_detail = _sanitize_error_detail(exc, llm_cfg)
                 llm_usable = False
                 llm_items = {}
 
-    if mode != "llm" and fallback_reason:
-        _log_fallback(fallback_reason, llm_available=llm_available, candidates=len(candidates))
+    if mode == "failed":
+        _log_llm_failure(fallback_reason or "llm_error",
+                         llm_available=llm_available, candidates=len(candidates))
 
-    # --- Build scored entries ---
+    # --- Build scored entries (LLM items only; never mechanical fallback items) ---
     scored: list[dict[str, Any]] = []
     if mode == "llm":
         for cluster in candidates:
@@ -801,24 +780,17 @@ def rank_news_data(
                 continue
             item.setdefault("affected_sectors", [])
             scored.append({"cluster": cluster, "item": item, "s_llm": item.get("score")})
-    else:
-        for cluster in candidates:
-            fb = _fallback_item(cluster, cluster.get("category", "基本面"), int(cluster.get("s_rule", 0)))
-            # 降级摘要取自原文，但仍需跑禁词扫描，命中即整条剔除。
-            if any(w in (str(fb.get("headline") or "") + str(fb.get("summary") or "")) for w in _BANNED_WORDS):
-                continue
-            scored.append({"cluster": cluster, "item": fb, "s_llm": None})
 
-    # In pure rule fallback the S_rule scale replaces the fused score, so a fixed
-    # 65 cutoff would starve the block; use a calibrated fallback floor instead.
-    fallback_floor = float(news_cfg.get("fallback_threshold", 50))
-    selected, decisions = select_items(
-        scored,
-        cfg=cfg,
-        sectors=sectors,
-        alias_map=alias_map,
-        threshold_override=(None if mode == "llm" else fallback_floor),
-    )
+    selected: list[dict[str, Any]] = []
+    decisions: list[dict[str, Any]] = []
+    if mode == "llm":
+        selected, decisions = select_items(
+            scored,
+            cfg=cfg,
+            sectors=sectors,
+            alias_map=alias_map,
+            threshold_override=None,
+        )
 
     # Emit front-end items.
     items_out: list[dict[str, Any]] = []
@@ -839,13 +811,14 @@ def rank_news_data(
             "key_numbers": list(item.get("key_numbers") or []),
         })
 
+    failed = mode == "failed"
     news_rank = {
         "items": items_out,
         "generated_at": generated_at,
         "count": len(items_out),
         "mode": mode,
-        "llm_available": bool(llm_available and llm_usable),
-        "status": "ok" if items_out else "empty",
+        "llm_available": bool(mode == "llm" or (mode == "empty" and llm_available)),
+        "status": "error" if failed else ("ok" if items_out else "empty"),
         # Audit trail: which LLM produced the 要闻 (for verification/debugging).
         "model": llm_cfg.get("model"),
         "provider": llm_cfg.get("provider"),
@@ -853,6 +826,8 @@ def rank_news_data(
     }
     if fallback_reason:
         news_rank["fallback_reason"] = fallback_reason
+    if error_detail:
+        news_rank["error"] = error_detail
 
     if write_log:
         keep = int(news_cfg.get("decision_log_keep", 30))

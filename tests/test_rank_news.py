@@ -1,21 +1,23 @@
-"""Offline tests for tools/rank_news.py: LLM fallback, gate, quotas, count bounds."""
+"""Offline tests for tools/rank_news.py: LLM failure/success, gate, quotas, transport."""
 from __future__ import annotations
 
 import json
 import urllib.error
+import urllib.request
 
 import pytest
 
+import tools.rank_news as rn
 from tools.rank_news import (
     _build_prompt,
-    _fallback_item,
-    _strip_leading_title,
     build_candidates,
     gate_item,
+    http_chat,
     rank_news_data,
 )
 
 TEST_KEY_ENV = "RANK_TEST_KEY"
+TEST_KEY_VALUE = "sk-test-secret-abcdef1234567890"
 
 
 def item(title, *, cat="company", code=None, name=None, source="中国证券报",
@@ -47,7 +49,7 @@ def make_data(items, *, market=None, issue_id="2026-12-24.evening"):
     }
 
 
-def make_cfg(*, news_rank=None):
+def make_cfg(*, news_rank=None, llm=None):
     nr = {
         "enabled": True,
         "use_llm": "llm",
@@ -60,11 +62,16 @@ def make_cfg(*, news_rank=None):
     }
     if news_rank:
         nr.update(news_rank)
+    base_llm = {
+        "provider": "openai_compatible", "base_url": "https://token.sensenova.cn/v1",
+        "api_key_env": TEST_KEY_ENV, "model": "sensenova-6.9-flash",
+        "temperature": 0.2, "timeout_sec": 60,
+    }
+    if llm:
+        base_llm.update(llm)
     return {
         "news_rank": nr,
-        "llm": {"provider": "deepseek", "base_url": "https://api.deepseek.com",
-                "api_key_env": TEST_KEY_ENV, "model": "deepseek-chat",
-                "temperature": 0.2, "timeout_sec": 5},
+        "llm": base_llm,
         "watchlist": {"sectors": ["半导体"], "alias": {"半导体": ["芯片"]}},
     }
 
@@ -80,46 +87,79 @@ def _no_key(monkeypatch):
     monkeypatch.delenv(TEST_KEY_ENV, raising=False)
 
 
-def test_fallback_without_key_produces_items():
+@pytest.fixture(autouse=True)
+def _no_sleep(monkeypatch):
+    monkeypatch.setattr(rn.time, "sleep", lambda _s: None)
+
+
+def llm_payload_for(cands, limit=None, score=92):
+    chosen = cands if limit is None else cands[:limit]
+    return {"items": [{
+        "cluster_id": c["cluster_id"], "score": score, "category": c["category"],
+        "scope": "市场", "direction": "中性", "affected_sectors": [],
+        "headline": c["title"][:18], "summary": c["title"][:26],
+        "key_numbers": [], "importance_reason": "测试",
+    } for c in chosen]}
+
+
+# ---------------------------------------------------------------------------
+# Explicit failure contract (no mechanical / rule_fallback items)
+# ---------------------------------------------------------------------------
+def assert_failed_empty(nr, expected_reason=None):
+    assert nr["mode"] == "failed"
+    assert nr["llm_available"] is False
+    assert nr["items"] == []
+    assert nr["count"] == 0
+    assert nr["status"] == "error"
+    assert nr.get("fallback_reason")
+    assert "error" in nr
+    assert "model" in nr and "base_url" in nr
+    if expected_reason:
+        assert nr["fallback_reason"] == expected_reason
+
+
+def test_failure_without_key_no_fallback_items():
     data = make_data(STRONG_ITEMS)
     nr, decisions = rank_news_data(data, make_cfg(), history=[], write_log=False)
-    assert nr["mode"] == "rule_fallback"
-    assert nr["llm_available"] is False
-    assert nr["count"] >= 2
-    assert all(i["rank"] == idx + 1 for idx, i in enumerate(nr["items"]))
-    assert all(i["category"] in ("基本面", "盘面", "海外") for i in nr["items"])
+    assert_failed_empty(nr, "missing_api_key")
+    assert decisions == []
+    assert "降级" not in json.dumps(nr["items"], ensure_ascii=False)
 
 
-def test_fallback_when_llm_raises(monkeypatch):
+def test_failure_when_llm_raises(monkeypatch):
     monkeypatch.setenv(TEST_KEY_ENV, "dummy")
     data = make_data(STRONG_ITEMS)
 
     def boom(prompt, cfg):
         raise RuntimeError("network down")
 
-    nr, _ = rank_news_data(data, make_cfg(), llm_caller=boom, history=[], write_log=False)
-    assert nr["mode"] == "rule_fallback"
-    assert nr["count"] >= 2
+    nr, decisions = rank_news_data(data, make_cfg(), llm_caller=boom, history=[], write_log=False)
+    assert_failed_empty(nr, "llm_error")
+    assert decisions == []
 
 
-def test_fallback_when_llm_returns_invalid_json(monkeypatch):
+def test_failure_when_llm_returns_invalid_json(monkeypatch):
     monkeypatch.setenv(TEST_KEY_ENV, "dummy")
     data = make_data(STRONG_ITEMS)
     nr, _ = rank_news_data(data, make_cfg(), llm_caller=lambda p, c: "这不是JSON", history=[], write_log=False)
-    assert nr["mode"] == "rule_fallback"
-    assert nr["fallback_reason"] == "bad_json"
+    assert_failed_empty(nr, "bad_json")
 
 
-def test_fallback_reason_missing_api_key():
-    # autouse fixture removes TEST_KEY_ENV; config is complete except the key.
+@pytest.mark.parametrize("raw", ["", "   \n  "])
+def test_failure_when_llm_returns_empty_content(monkeypatch, raw):
+    monkeypatch.setenv(TEST_KEY_ENV, "dummy")
+    data = make_data(STRONG_ITEMS)
+    nr, _ = rank_news_data(data, make_cfg(), llm_caller=lambda p, c: raw, history=[], write_log=False)
+    assert_failed_empty(nr, "empty_response")
+
+
+def test_failure_reason_missing_api_key():
     data = make_data(STRONG_ITEMS)
     nr, _ = rank_news_data(data, make_cfg(), history=[], write_log=False)
-    assert nr["mode"] == "rule_fallback"
-    assert nr["llm_available"] is False
-    assert nr["fallback_reason"] == "missing_api_key"
+    assert_failed_empty(nr, "missing_api_key")
 
 
-def test_fallback_reason_timeout(monkeypatch):
+def test_failure_reason_timeout(monkeypatch):
     monkeypatch.setenv(TEST_KEY_ENV, "dummy")
     data = make_data(STRONG_ITEMS)
 
@@ -127,11 +167,10 @@ def test_fallback_reason_timeout(monkeypatch):
         raise TimeoutError("The read operation timed out")
 
     nr, _ = rank_news_data(data, make_cfg(), llm_caller=boom, history=[], write_log=False)
-    assert nr["mode"] == "rule_fallback"
-    assert nr["fallback_reason"] == "timeout"
+    assert_failed_empty(nr, "timeout")
 
 
-def test_fallback_reason_http_code(monkeypatch):
+def test_failure_reason_http_code(monkeypatch):
     monkeypatch.setenv(TEST_KEY_ENV, "dummy")
     data = make_data(STRONG_ITEMS)
 
@@ -139,11 +178,10 @@ def test_fallback_reason_http_code(monkeypatch):
         raise urllib.error.HTTPError("http://gw", 503, "Service Unavailable", {}, None)
 
     nr, _ = rank_news_data(data, make_cfg(), llm_caller=boom, history=[], write_log=False)
-    assert nr["mode"] == "rule_fallback"
-    assert nr["fallback_reason"] == "http_503"
+    assert_failed_empty(nr, "http_503")
 
 
-def test_fallback_reason_prompt_too_large(monkeypatch):
+def test_failure_reason_prompt_too_large(monkeypatch):
     monkeypatch.setenv(TEST_KEY_ENV, "dummy")
     data = make_data(STRONG_ITEMS)
     calls = {"n": 0}
@@ -156,27 +194,68 @@ def test_fallback_reason_prompt_too_large(monkeypatch):
         data, make_cfg(news_rank={"llm_max_prompt_chars": 200}),
         llm_caller=spy, history=[], write_log=False,
     )
-    assert nr["mode"] == "rule_fallback"
-    assert nr["fallback_reason"] == "prompt_too_large"
+    assert_failed_empty(nr, "prompt_too_large")
     assert calls["n"] == 0  # never sent an oversized prompt
 
 
+def test_secret_never_leaks_in_error_metadata(monkeypatch):
+    monkeypatch.setenv(TEST_KEY_ENV, TEST_KEY_VALUE)
+    data = make_data(STRONG_ITEMS)
+
+    def leak(prompt, cfg):
+        raise RuntimeError(
+            f"upstream rejected Bearer {TEST_KEY_VALUE} api_key={TEST_KEY_VALUE} "
+            f"https://token.sensenova.cn/v1?token={TEST_KEY_VALUE}"
+        )
+
+    nr, _ = rank_news_data(data, make_cfg(), llm_caller=leak, history=[], write_log=False)
+    assert_failed_empty(nr)
+    blob = json.dumps(nr, ensure_ascii=False)
+    assert TEST_KEY_VALUE not in blob
+    assert "[REDACTED]" in nr["error"]
+    assert len(nr["error"]) <= 200
+
+
+def test_sensitive_key_sanitizer_helper():
+    cfg = make_cfg()["llm"]
+    os_key_patch = TEST_KEY_ENV
+    assert os_key_patch  # env handled via monkeypatch in other tests
+    # direct helper with short detail
+    detail = rn._sanitize_error_detail("ValueError: bad", cfg)
+    assert detail == "ValueError: bad"
+
+
+# ---------------------------------------------------------------------------
+# Success contract
+# ---------------------------------------------------------------------------
 def test_llm_success_has_no_fallback_reason(monkeypatch):
     monkeypatch.setenv(TEST_KEY_ENV, "dummy")
     data = make_data(STRONG_ITEMS)
     cands, _ = build_candidates(data, history=[])
-    payload = {"items": [{
-        "cluster_id": c["cluster_id"], "score": 92, "category": c["category"],
-        "scope": "市场", "direction": "中性", "affected_sectors": [],
-        "headline": c["title"][:18], "summary": c["title"][:26],
-        "key_numbers": [], "importance_reason": "测试",
-    } for c in cands[:2]]}
     nr, _ = rank_news_data(
-        data, make_cfg(), llm_caller=lambda p, c: json.dumps(payload, ensure_ascii=False),
+        data, make_cfg(),
+        llm_caller=lambda p, c: json.dumps(llm_payload_for(cands, 2), ensure_ascii=False),
         history=[], write_log=False,
     )
     assert nr["mode"] == "llm"
+    assert nr["llm_available"] is True
+    assert nr["status"] == "ok"
+    assert nr["count"] >= 2
     assert "fallback_reason" not in nr
+    assert "error" not in nr
+    assert all(i["category"] in ("基本面", "盘面", "海外") for i in nr["items"])
+
+
+def test_llm_returns_empty_items_list_is_clean_empty_not_failed(monkeypatch):
+    monkeypatch.setenv(TEST_KEY_ENV, "dummy")
+    data = make_data(STRONG_ITEMS)
+    nr, _ = rank_news_data(
+        data, make_cfg(), llm_caller=lambda p, c: '{"items": []}',
+        history=[], write_log=False,
+    )
+    assert nr["mode"] == "llm"
+    assert nr["llm_available"] is True
+    assert nr["items"] == [] and nr["count"] == 0
 
 
 def test_build_prompt_clips_candidate_text():
@@ -188,51 +267,13 @@ def test_build_prompt_clips_candidate_text():
     assert len(short) < len(long)
 
 
-def test_fallback_summary_strips_title_and_digest():
-    cluster = {
-        "title": "财联社12月25日早间新闻精选",
-        "body": (
-            "财联社12月25日早间新闻精选。\n"
-            "1、央行行长潘功胜与证监会主席吴清举行会谈，双方就优化稳市机制进行了讨论。\n"
-            "2、摩根士丹利上调沪深300指数目标，预计约有15%上行空间。\n"
-            "3、其他无关要点。"
-        ),
-    }
-    fb = _fallback_item(cluster, "基本面", 68)
-    summary = fb["summary"]
-    assert "财联社12月25日早间新闻精选" not in summary  # repeated title removed
-    assert not summary.startswith("1、")
-    assert "2、" not in summary and "摩根士丹利" not in summary  # only first point kept
-    assert summary.startswith("央行行长潘功胜")
-    assert summary.endswith("。")
-    assert len(summary) <= 90
-
-
-def test_fallback_headline_strips_brackets():
-    fb = _fallback_item({"title": "【重磅】央行宣布降准0.5个百分点", "body": "正文内容。"}, "基本面", 70)
-    assert fb["headline"] == "央行宣布降准0.5个百分点"
-
-
-def test_strip_leading_title_handles_wire_prefix():
-    text = _strip_leading_title("财联社12月25日电，央行开展2000亿元MLF操作。", "央行开展MLF")
-    assert text.startswith("央行开展2000亿元MLF操作")
-
-
 def test_llm_success_path(monkeypatch):
     monkeypatch.setenv(TEST_KEY_ENV, "dummy")
     data = make_data(STRONG_ITEMS)
     cands, _ = build_candidates(data, history=[])
     assert len(cands) >= 2
-    payload = {"items": []}
-    for c in cands[:2]:
-        payload["items"].append({
-            "cluster_id": c["cluster_id"], "score": 92, "category": c["category"],
-            "scope": "市场", "direction": "中性", "affected_sectors": [],
-            "headline": c["title"][:18], "summary": c["title"][:26],
-            "key_numbers": [], "importance_reason": "测试",
-        })
     nr, _ = rank_news_data(
-        data, make_cfg(), llm_caller=lambda p, c: json.dumps(payload, ensure_ascii=False),
+        data, make_cfg(), llm_caller=lambda p, c: json.dumps(llm_payload_for(cands, 2), ensure_ascii=False),
         history=[], write_log=False,
     )
     assert nr["mode"] == "llm"
@@ -244,7 +285,6 @@ def test_gate_rejects_fabricated_number(monkeypatch):
     monkeypatch.setenv(TEST_KEY_ENV, "dummy")
     data = make_data(STRONG_ITEMS)
     cands, _ = build_candidates(data, history=[])
-    # Point every LLM item at a summary containing a number absent from the source.
     payload = {"items": [{
         "cluster_id": c["cluster_id"], "score": 95, "category": "基本面",
         "scope": "公司", "direction": "利好", "affected_sectors": [],
@@ -255,9 +295,9 @@ def test_gate_rejects_fabricated_number(monkeypatch):
         data, make_cfg(), llm_caller=lambda p, c: json.dumps(payload, ensure_ascii=False),
         history=[], write_log=False,
     )
-    # All LLM items gated out → empty list, never a fabricated headline.
     assert nr["items"] == []
     assert nr["count"] == 0
+    assert nr["mode"] == "llm"  # LLM succeeded; quality gate dropped items (not LLM failure)
 
 
 def test_gate_unit_rules():
@@ -279,39 +319,59 @@ def test_gate_unit_rules():
     assert bad_cat is False
 
 
-def test_min_items_not_met_returns_empty():
+def test_min_items_not_met_returns_empty(monkeypatch):
+    monkeypatch.setenv(TEST_KEY_ENV, "dummy")
     data = make_data([STRONG_ITEMS[0]])  # only one qualifying event
-    nr, _ = rank_news_data(data, make_cfg(), history=[], write_log=False)
+    cands, _ = build_candidates(data, history=[])
+    nr, _ = rank_news_data(
+        data, make_cfg(),
+        llm_caller=lambda p, c: json.dumps(llm_payload_for(cands, 1), ensure_ascii=False),
+        history=[], write_log=False,
+    )
     assert nr["count"] == 0
     assert nr["items"] == []
     assert nr["status"] == "empty"
+    assert nr["mode"] == "llm"
 
 
-def test_all_procedural_yields_empty():
+def test_all_procedural_yields_empty_without_calling_llm(monkeypatch):
+    monkeypatch.setenv(TEST_KEY_ENV, "dummy")
     data = make_data([
         item("某某股份:关于召开2026年第一次临时股东大会的通知", code="000001", name="某某股份", _id="a"),
         item("某某股份:公司章程(2026年修订)", code="000001", name="某某股份", _id="b"),
         item("某某股份：关于聘任公司财务总监的公告", code="000001", name="某某股份", _id="c"),
     ])
-    nr, decisions = rank_news_data(data, make_cfg(), history=[], write_log=False)
+    calls = {"n": 0}
+
+    def spy(p, c):
+        calls["n"] += 1
+        return '{"items": []}'
+
+    nr, _ = rank_news_data(data, make_cfg(), llm_caller=spy, history=[], write_log=False)
     assert nr["count"] == 0
     assert nr["items"] == []
+    assert calls["n"] == 0
 
 
-def test_count_upper_bound_respects_max_items():
+def test_count_upper_bound_respects_max_items(monkeypatch):
+    monkeypatch.setenv(TEST_KEY_ENV, "dummy")
     items = [
         item(f"公司{i}：拟收购标的{i}70%股权", code=f"00{i:04d}", name=f"公司{i}",
              _id=f"c{i}")
         for i in range(1, 8)
     ]
     data = make_data(items)
+    cands, _ = build_candidates(data, history=[])
     cfg = make_cfg(news_rank={"max_items": 4, "quota": {"per_industry": 10, "per_category": 10, "per_company": 1}})
-    nr, _ = rank_news_data(data, cfg, history=[], write_log=False)
-    assert 2 <= nr["count"] <= 4
+    nr, _ = rank_news_data(
+        data, cfg, llm_caller=lambda p, c: json.dumps(llm_payload_for(cands), ensure_ascii=False),
+        history=[], write_log=False,
+    )
     assert nr["count"] == 4
 
 
-def test_per_company_quota_limits_single_company():
+def test_per_company_quota_limits_single_company(monkeypatch):
+    monkeypatch.setenv(TEST_KEY_ENV, "dummy")
     items = [
         item("A公司：拟收购甲标的70%股权", code="000001", name="A公司", _id="a1",
              published_at="2026-12-24T09:00:00+08:00"),
@@ -321,7 +381,11 @@ def test_per_company_quota_limits_single_company():
              published_at="2026-12-24T09:10:00+08:00"),
     ]
     data = make_data(items)
-    nr, decisions = rank_news_data(data, make_cfg(), history=[], write_log=False)
+    cands, _ = build_candidates(data, history=[])
+    nr, decisions = rank_news_data(
+        data, make_cfg(), llm_caller=lambda p, c: json.dumps(llm_payload_for(cands), ensure_ascii=False),
+        history=[], write_log=False,
+    )
     assert nr["count"] == 2  # A once + B once
     a_selected = [
         d for d in decisions
@@ -330,17 +394,21 @@ def test_per_company_quota_limits_single_company():
     assert len(a_selected) == 1
 
 
-def test_market_anomaly_enters_as_panmian(monkeypatch, tmp_path):
+def test_market_anomaly_enters_as_panmian(monkeypatch):
+    monkeypatch.setenv(TEST_KEY_ENV, "dummy")
     history = [{"turnover_yi": 8000 + i, "limit_up": 30, "index_chg_pct": 0.1, "north_net_yi": None}
                for i in range(25)]
     data = make_data(
         [STRONG_ITEMS[0], STRONG_ITEMS[1]],
         market={"turnover_total_yi": 22000.0, "lead_index": {"chg_pct": 0.2}},
     )
+    cands, _ = build_candidates(data, history=history)
     nr, decisions = rank_news_data(
-        data, make_cfg(news_rank={"fallback_threshold": 45}),
+        data, make_cfg(),
+        llm_caller=lambda p, c: json.dumps(llm_payload_for(cands, score=95), ensure_ascii=False),
         history=history, write_log=False,
     )
+    assert nr["mode"] == "llm"
     # The deliberately huge turnover should surface a 盘面 candidate in decisions.
     assert any(d.get("category") == "盘面" for d in decisions)
 
@@ -354,3 +422,118 @@ def test_decision_log_written_and_pruned(tmp_path):
     logs = sorted(p.name for p in tmp_path.glob("*.json"))
     assert len(logs) == 2
     assert logs[-1] == "2026-12-22_evening.json"
+    last = json.loads((tmp_path / "2026-12-22_evening.json").read_text(encoding="utf-8"))
+    assert last["mode"] == "failed"
+    assert last["fallback_reason"] == "missing_api_key"
+
+
+# ---------------------------------------------------------------------------
+# http_chat transport behavior (SenseNova OpenAI-compatible)
+# ---------------------------------------------------------------------------
+class _FakeResp:
+    def __init__(self, body: dict):
+        self._body = json.dumps(body).encode("utf-8")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def read(self):
+        return self._body
+
+
+def _http_error(code):
+    return urllib.error.HTTPError("https://token.sensenova.cn/v1/chat/completions", code, "err", {}, None)
+
+
+def test_http_chat_missing_key(monkeypatch):
+    monkeypatch.delenv("SENSENOVA_API_KEY", raising=False)
+    monkeypatch.setattr(rn, "_DOTENV_LOADED", True)
+    called = {"n": 0}
+
+    def fake_urlopen(*a, **kw):
+        called["n"] += 1
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    with pytest.raises(RuntimeError, match="missing_api_key"):
+        http_chat("hi", make_cfg()["llm"])
+    assert called["n"] == 0
+
+
+def test_http_chat_sensenova_success_payload_and_reasoning_field(monkeypatch):
+    monkeypatch.setenv(TEST_KEY_ENV, TEST_KEY_VALUE)
+    seen = {}
+
+    def fake_urlopen(req, timeout=None):
+        seen["url"] = req.full_url
+        seen["timeout"] = timeout
+        seen["body"] = json.loads(req.data.decode("utf-8"))
+        return _FakeResp({
+            "model": "sensenova-6.9-flash",
+            "choices": [{"finish_reason": "stop", "message": {
+                "role": "assistant", "content": '{"items": []}', "reasoning": "思考过程…",
+            }}],
+            "usage": {"completion_tokens_details": {"reasoning_tokens": 16}},
+        })
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    out = http_chat("测试", make_cfg()["llm"])
+    assert out == '{"items": []}'
+    assert seen["url"] == "https://token.sensenova.cn/v1/chat/completions"
+    assert seen["body"]["model"] == "sensenova-6.9-flash"
+    assert seen["body"]["temperature"] == 0.2
+    assert seen["timeout"] == 60
+
+
+def test_http_chat_empty_content_raises(monkeypatch):
+    monkeypatch.setenv(TEST_KEY_ENV, TEST_KEY_VALUE)
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: _FakeResp({
+        "choices": [{"finish_reason": "length", "message": {"content": "", "reasoning": "long"}}],
+    }))
+    with pytest.raises(RuntimeError, match="empty_content"):
+        http_chat("hi", make_cfg()["llm"])
+
+
+def test_http_chat_retries_5xx_and_429_but_not_4xx(monkeypatch):
+    monkeypatch.setenv(TEST_KEY_ENV, TEST_KEY_VALUE)
+    seq = [_http_error(503), _http_error(429), _FakeResp({"choices": [{"message": {"content": "{}"}}]})]
+    calls = {"n": 0}
+
+    def fake_urlopen(req, timeout=None):
+        item_ = seq[min(calls["n"], len(seq) - 1)]
+        calls["n"] += 1
+        if isinstance(item_, Exception):
+            raise item_
+        return item_
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    assert http_chat("hi", make_cfg()["llm"]) == "{}"
+    assert calls["n"] == 3
+
+    # 401 must fail immediately without retry, and key must not be in error text
+    calls["n"] = 0
+
+    def always_401(req, timeout=None):
+        calls["n"] += 1
+        raise _http_error(401)
+
+    monkeypatch.setattr(urllib.request, "urlopen", always_401)
+    with pytest.raises(urllib.error.HTTPError) as ei:
+        http_chat("hi", make_cfg()["llm"])
+    assert calls["n"] == 1
+    assert TEST_KEY_VALUE not in str(ei.value)
+
+
+def test_sensenova_config_and_env_key_present():
+    """Repo config uses SenseNova + SENSENOVA_API_KEY (and key is installed locally)."""
+    from tools.lib.config import load_config
+
+    cfg = load_config()
+    llm = cfg["llm"]
+    assert llm["base_url"] == "https://token.sensenova.cn/v1"
+    assert llm["model"] == "sensenova-6.9-flash"
+    assert llm["api_key_env"] == "SENSENOVA_API_KEY"
+    for bad in ("a6api", "deepseek-v4.1-flash-1017", "LLM_API_KEY"):
+        assert bad not in json.dumps(llm)

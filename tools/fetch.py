@@ -40,7 +40,7 @@ from tools.lib.fetch_policy import (
     match_watchlist_tags,
 )
 from tools.lib.io_utils import FileLock, LockBusyError, atomic_write_json, compute_data_hash
-from tools.lib.logger import JsonlLogger
+from tools.lib.logger import JsonlLogger, redact_text
 from tools.sources import adapters as default_adapters
 from tools.sources.turnover import attach_prev_turnover
 
@@ -794,7 +794,7 @@ def run_fetch(
                 "index_ref": "archive/index.json",
             },
         }
-        # 今日要闻：规则聚类 + LLM 精评（失败自动降级，绝不影响出刊）
+        # 今日要闻：LLM 精评（失败显式标记 failed，页面显示失败横幅，不回退机械摘要）
         try:
             from tools.rank_news import rank_news_data
 
@@ -805,11 +805,16 @@ def run_fetch(
                 for item in news_rank.get("items", [])
                 for nid in (item.get("ids") or [])
             ]
-            logger.emit(stage="fetch", event="news_rank", outcome="ok",
+            logger.emit(stage="fetch", event="news_rank",
+                        outcome=("ok" if news_rank.get("mode") != "failed" else "error"),
                         counts={"items": news_rank.get("count", 0), "mode": news_rank.get("mode")})
-        except Exception as exc:  # noqa: BLE001 - ranking must never block publication
-            data["news_rank"] = {"items": [], "generated_at": _iso_now(), "count": 0,
-                                 "status": "error", "reason": str(exc)[:200]}
+        except Exception as exc:  # noqa: BLE001 - ranking failure must never block publication
+            data["news_rank"] = {
+                "items": [], "generated_at": _iso_now(), "count": 0,
+                "mode": "failed", "llm_available": False,
+                "status": "error", "fallback_reason": "rank_error",
+                "error": redact_text(str(exc), 200),
+            }
             data["news_rank_ids"] = []
             logger.emit(level="WARN", stage="fetch", event="news_rank_fail", outcome="error", message=str(exc))
 

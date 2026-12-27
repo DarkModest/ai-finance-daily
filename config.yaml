@@ -83,12 +83,12 @@ render:
   minify: false
 
 llm:                      # 全站唯一 LLM 配置，所有需要大模型的功能都复用这里
-  provider: openai_compatible  # deepseek / qwen / glm / openai_compatible
-  base_url: https://cf.a6api.net/v1
-  api_key_env: LLM_API_KEY
-  model: deepseek-v4.1-flash-1017
+  provider: openai_compatible
+  base_url: https://token.sensenova.cn/v1
+  api_key_env: SENSENOVA_API_KEY
+  model: sensenova-6.9-flash
   temperature: 0.2
-  timeout_sec: 150
+  timeout_sec: 60         # 实测 16 候选约 21s；3 次重试+退避最坏约 3 分钟，不无限挂起
 
 news_rank:                # 今日要闻筛选（引用上面的全局 llm，不单独配模型）
   enabled: true

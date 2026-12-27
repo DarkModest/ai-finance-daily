@@ -134,6 +134,24 @@ def _is_http_url(val: Any) -> bool:
     return isinstance(val, str) and val.strip().startswith(("http://", "https://"))
 
 
+def build_news_rank_fail(data: dict[str, Any]) -> dict[str, Any]:
+    """View-only failure flag + sanitized concise reason for the 今日要闻 banner.
+
+    Never exposes raw error text, stack traces or secrets; ``reason`` is a short
+    whitelisted token (e.g. ``missing_api_key``, ``http_503``, ``timeout``).
+    """
+    nr = data.get("news_rank")
+    if not isinstance(nr, dict):
+        return {"failed": False, "reason": "", "model": ""}
+    llm_avail = nr.get("llm_available")
+    failed = nr.get("mode") == "failed" or (llm_avail is not None and not llm_avail)
+    raw_reason = str(nr.get("fallback_reason") or "")
+    # Strict snake_case/http_NNN code allowlist: arbitrary text (secrets, HTML,
+    # stack traces) can never pass through to the page.
+    reason = raw_reason if re.fullmatch(r"[a-z][a-z0-9_]{0,39}", raw_reason) else "llm_error"
+    return {"failed": failed, "reason": reason, "model": str(nr.get("model") or "")}
+
+
 def build_news_rank_items(data: dict[str, Any]) -> list[dict[str, Any]]:
     """Return news_rank items enriched with a representative original-article ``url`` (or None).
 
@@ -609,6 +627,7 @@ def render_site(
         "news_blocks": news_blocks,
         "watchlist_sectors": wl_sectors,
         "degraded_sources": degraded_labels,
+        "news_rank_fail": build_news_rank_fail(data),
         "news_sources": news_sources,
         "clean_titles": clean_titles,
         "clean_notes": clean_notes,
