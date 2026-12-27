@@ -371,3 +371,100 @@ def test_tnx_final_bond_fx_has_value_and_bp(mark=None):
     us = om._build_us_obj(filled, "2026-12-24T20:00:00+08:00")
     assert us["bond_fx"]["us10y_pct"] == pytest.approx(5.03)
     assert us["bond_fx"]["us10y_bp"] == 1
+
+
+# ---------------------------------------------------------------------------
+# P1 fixes: USDJPY/USDKRW specs, removed TYX/IRX/KQ11, Sina b_NKY/fx_ parsing
+# ---------------------------------------------------------------------------
+
+
+def test_removed_symbols_absent_from_specs_and_config():
+    import yaml
+
+    for removed in ("TYX", "IRX", "KQ11"):
+        assert removed not in om.SPEC_BY_KEY
+    cfg = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
+    syms = {s for grp in cfg["sources"]["overseas"]["symbols"].values() for s in grp}
+    for removed_sym in ("^TYX", "^IRX", "^KQ11"):
+        assert removed_sym not in syms
+
+
+def test_jpkr_fx_specs_retained_and_populated(patch_chain):
+    for key, yahoo in (("USDJPY", "JPY=X"), ("USDKRW", "KRW=X")):
+        assert key in om.SPEC_BY_KEY
+        assert om.SPEC_BY_KEY[key].sym("yahoo") == yahoo
+    selected = {s.key for s in om._select_specs({"US": ["^GSPC"], "JP": ["^N225"], "KR": ["^KS11"]})}
+    assert {"USDJPY", "USDKRW", "USDCNY"} <= selected
+
+    patch_chain(
+        yahoo=om.BlockedSource("yahoo blocked"),
+        sina={
+            "N225": om._parse_sina_line(
+                "b_NKY",
+                "日经225指数,60244.8200,-370.57,-0.61,2:12 AM,14:12:00,2026-12-25,14:30:01,60493.3600,60615.3900,60722.8500,60153.6200,0",
+            ),
+            "USDJPY": om._parse_sina_line(
+                "fx_susdjpy",
+                "05:22:09,161.920000,161.930000,161.920000,2400,161.910000,162.000000,161.760000,161.920000,美元兑日元即期汇率,-0.010000,-0.020000,0.001482,,163.980000,152.100000,,2026-12-26",
+            ),
+            "USDKRW": om._parse_sina_line(
+                "fx_susdkrw",
+                "05:55:43,1332.4,1333.2,1332.800000,9.88e+04,1333.520000,1342.320000,1332.440000,1332.4,美元兑韩元即期汇率,-0.03,-0.4,0.007409,,1561.500000,1310.300000,,2026-12-26",
+            ),
+        },
+    )
+    _, jpkr, extras, prov = om.fetch_overseas_multi()
+    assert prov["sina"]["status"] == "fallback"
+    assert jpkr is not None
+    assert jpkr["nikkei225"] == pytest.approx(60244.82)
+    assert jpkr["nikkei_session_date"] == "2026-12-25"
+    assert jpkr["usdjpy"] == pytest.approx(161.92)
+    assert jpkr["usdjpy_chg_pct"] == pytest.approx(-0.01)
+    assert jpkr["usdkrw"] == pytest.approx(1332.4)
+    fx_by_pair = {f["pair"]: f for f in extras["fx"]}
+    assert fx_by_pair["美元/日元"]["chg_pct"] == pytest.approx(-0.01)
+    assert fx_by_pair["美元/韩元"]["chg_pct"] == pytest.approx(-0.03)
+
+
+def test_n225_uses_live_sina_b_nky_and_naver():
+    n225 = om.SPEC_BY_KEY["N225"]
+    assert n225.sym("sina") == "b_NKY"
+    assert n225.sym("naver") == ".N225"
+    ks11 = om.SPEC_BY_KEY["KS11"]
+    assert ks11.sym("sina") == "b_KOSPI"
+
+    q_n225 = om._parse_sina_line(
+        "b_NKY",
+        "日经225指数,60244.8200,-370.57,-0.61,2:12 AM,14:12:00,2026-12-25,14:30:01,60493.3600,60615.3900,60722.8500,60153.6200,0",
+    )
+    assert q_n225 == {
+        "value": 60244.82,
+        "prev_close": 60615.39,
+        "chg": -370.57,
+        "chg_pct": -0.61,
+        "session_date": "2026-12-25",
+    }
+
+    q_ks = om._parse_sina_line(
+        "b_KOSPI",
+        "韩国KOSPI指数,5246.4300,22.99,0.44,2:27 AM,14:27:00,2026-12-24,21:26:42,5293.3200,5223.4400,5297.6000,5230.4800,0",
+    )
+    assert q_ks == {
+        "value": 5246.43,
+        "prev_close": 5223.44,
+        "chg": 22.99,
+        "chg_pct": 0.44,
+        "session_date": "2026-12-24",
+    }
+
+
+def test_sina_fx_chg_and_chg_pct_not_swapped():
+    q = om._parse_sina_line(
+        "fx_susdkrw",
+        "05:55:43,1332.4,1333.2,1332.800000,9.88e+04,1333.520000,1342.320000,1332.440000,1332.4,美元兑韩元即期汇率,-0.03,-0.4,0.007409,,1561.500000,1310.300000,,2026-12-26",
+    )
+    assert q is not None
+    assert q["value"] == pytest.approx(1332.4)
+    assert q["chg_pct"] == pytest.approx(-0.03)
+    assert q["chg"] == pytest.approx(-0.4)
+    assert q["session_date"] == "2026-12-26"

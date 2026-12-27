@@ -103,19 +103,19 @@ US_INDEX = [
 ]
 US_BOND = [
     Spec("TNX", "bond", "US", "美国10年期国债收益率", yahoo="^TNX", stooq="^tnx", sina="gb_$tnx", tencent="usTNX", push2="171.US10Y", push2his="171.US10Y"),
-    Spec("TYX", "bond", "US", "美国30年期国债收益率", yahoo="^TYX", stooq="^tyx", sina="gb_$tyx"),
-    Spec("IRX", "bond", "US", "美国13周国债收益率", yahoo="^IRX", stooq="^irx", sina="gb_$irx"),
 ]
 US_DXY = [
     Spec("DXY", "dxy", "US", "美元指数", yahoo="DX-Y.NYB", stooq="dx.f", sina="gb_$dxy", tencent="usDXY", push2="100.UDI", push2his="100.UDI", naver=".DXY"),
 ]
 JPKR_INDEX = [
-    Spec("N225", "index", "JP", "日经225", yahoo="^N225", stooq="^nkx", sina="int_nikkei", tencent="jpN225", push2="100.N225", push2his="100.N225"),
-    Spec("KS11", "index", "KR", "韩国KOSPI", yahoo="^KS11", stooq="^kospi", sina="int_kospi", tencent="krKOSPI", push2="100.KS11", push2his="100.KS11", naver="KOSPI"),
-    Spec("KQ11", "index", "KR", "韩国KOSDAQ", yahoo="^KQ11", stooq="^kq11", sina="int_kosdaq", tencent="krKOSDAQ", push2his="100.KQ11", naver="KOSDAQ"),
+    # Sina int_nikkei is frozen at a stale print (44946.64, no date); use live b_NKY / b_KOSPI.
+    Spec("N225", "index", "JP", "日经225", yahoo="^N225", stooq="^nkx", sina="b_NKY", tencent="jpN225", push2="100.N225", push2his="100.N225", naver=".N225"),
+    Spec("KS11", "index", "KR", "韩国KOSPI", yahoo="^KS11", stooq="^kospi", sina="b_KOSPI", tencent="krKOSPI", push2="100.KS11", push2his="100.KS11", naver="KOSPI"),
 ]
 FX = [
     Spec("USDCNY", "fx", None, "美元/人民币", yahoo="CNY=X", stooq="usdcny", sina="fx_susdcny", push2="133.USDCNH"),
+    Spec("USDJPY", "fx", "JP", "美元/日元", yahoo="JPY=X", stooq="usdjpy", sina="fx_susdjpy", push2="119.USDJPY"),
+    Spec("USDKRW", "fx", "KR", "美元/韩元", yahoo="KRW=X", stooq="usdkrw", sina="fx_susdkrw", push2="119.USDKRW"),
 ]
 COMMODITY = [
     Spec("GOLD", "commodity", None, "黄金", unit="USD/oz", yahoo="GC=F", stooq="xauusd", sina="hf_GC", push2="101.GC00Y"),
@@ -453,20 +453,34 @@ def _parse_sina_line(code: str, raw: str) -> dict[str, Any] | None:
         pct = _f(parts[2])
         prev = (value - chg) if (value is not None and chg is not None) else None
         return _mk_quote(value, prev, chg_pct=pct, session_date=_session_from(parts[3]) if len(parts) > 3 else None)
+    if code.startswith("b_"):
+        # name(0), value(1), chg(2), chg_pct(3), time12(4), time24(5), date(6), ..., open(8), prev_close(9)
+        if len(parts) < 4 or parts[1] == "":
+            return None
+        value = _f(parts[1])
+        chg = _f(parts[2])
+        pct = _f(parts[3])
+        prev = _f(parts[9]) if len(parts) > 9 else None
+        if prev is None and value is not None and chg is not None:
+            prev = value - chg
+        sdate = _session_from(parts[6]) if len(parts) > 6 else None
+        if sdate is None and len(parts) > 5:
+            sdate = _session_from(parts[5])
+        return _mk_quote(value, prev, chg_pct=pct, session_date=sdate)
     if code.startswith("int_"):
         # name, value, chg, chg_pct
         if len(parts) < 4 or parts[1] == "":
             return None
         return _mk_quote(_f(parts[1]), None, chg_pct=_f(parts[3]))
     if code.startswith("fx_"):
-        # time, ..., value(idx 8), name(9), chg(10), chg_pct(11)...
+        # time, bid, ask, prev, ..., value(idx 8), name(9), chg_pct(10), chg(11)...
         if len(parts) < 10 or parts[8] == "":
             return None
         return {
             "value": _r(_f(parts[8]), 4),
             "prev_close": None,
-            "chg": _r(_f(parts[10]), 4),
-            "chg_pct": _r(_f(parts[11]), 2),
+            "chg": _r(_f(parts[11]), 4) if len(parts) > 11 else None,
+            "chg_pct": _r(_f(parts[10]), 2) if len(parts) > 10 else None,
             "session_date": _session_from(parts[-1]) or _now_iso()[:10],
         }
     if code.startswith("hf_"):
