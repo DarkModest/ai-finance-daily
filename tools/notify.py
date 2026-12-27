@@ -56,9 +56,9 @@ def format_success_card(
 
     indices = {i["code"]: i for i in (data.get("a_share") or {}).get("indices") or []}
     sh = indices.get("000001") or {}
-    sz = indices.get("399001") or {}
+    kc = indices.get("000680") or {}
     cy = indices.get("399006") or {}
-    line2 = f"上证 {_fmt_num(sh.get('value'))} {_fmt_pct(sh.get('chg_pct'))} ｜ 深成 {_fmt_num(sz.get('value'))} {_fmt_pct(sz.get('chg_pct'))} ｜ 创业板 {_fmt_num(cy.get('value'))} {_fmt_pct(cy.get('chg_pct'))}"
+    line2 = f"上证 {_fmt_num(sh.get('value'))} {_fmt_pct(sh.get('chg_pct'))} ｜ 科创综指 {_fmt_num(kc.get('value'))} {_fmt_pct(kc.get('chg_pct'))} ｜ 创业板 {_fmt_num(cy.get('value'))} {_fmt_pct(cy.get('chg_pct'))}"
 
     ov = data.get("overview") or {}
     t_yi = ov.get("turnover_total_yi")

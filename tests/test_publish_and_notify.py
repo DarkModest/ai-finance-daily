@@ -25,6 +25,8 @@ def test_publish_whitelist_and_commit_message():
 def test_notify_card_formats_and_redaction(sample_data):
     ok_card = format_success_card(sample_data)
     assert len(ok_card.splitlines()) == 6
+    assert "科创综指 1450.00 +0.21%" in ok_card
+    assert "深成" not in ok_card
     assert check_card_lines(ok_card)
 
     deg_card = format_success_card(sample_data, degraded_hint="yfinance 429 降级")
