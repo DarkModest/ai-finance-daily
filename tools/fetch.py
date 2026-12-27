@@ -72,6 +72,22 @@ def _prov(source: str, status: str, attempts: int = 1, latency_ms: int = 0, reas
     return entry
 
 
+def _attach_sub_provenance(entry: dict[str, Any] | None, adapters: Any, key: str) -> None:
+    if not isinstance(entry, dict):
+        return
+    sub_all = getattr(adapters, "LAST_SUB_PROVENANCE", None)
+    sub = sub_all.get(key) if isinstance(sub_all, dict) else None
+    if isinstance(sub, dict) and sub:
+        entry["sub_sources"] = dict(sub)
+
+
+# Exact industry board names that cannot sit in config.yaml watchlist.alias
+# because substring matching would pollute news/announcement tags (e.g. bare "证券").
+_WATCHLIST_EXACT_BOARD_ALIASES: dict[str, tuple[str, ...]] = {
+    "券商": ("证券",),
+}
+
+
 def build_watchlist_summary(
     cfg: dict[str, Any],
     sectors: list[dict[str, Any]],
@@ -85,9 +101,11 @@ def build_watchlist_summary(
     out: list[dict[str, Any]] = []
     for sname in wl_cfg.get("sectors") or []:
         aliases = [sname] + list(alias_map.get(sname) or [])
+        exact_boards = set(_WATCHLIST_EXACT_BOARD_ALIASES.get(sname) or ())
         matched = [
             s for s in sectors
             if any(a in s.get("name", "") for a in aliases)
+            or str(s.get("name") or "").strip() in exact_boards
         ]
         chgs = [s["chg_pct"] for s in matched if s.get("chg_pct") is not None]
         avg_chg = round(sum(chgs) / len(chgs), 2) if chgs else None
@@ -96,7 +114,9 @@ def build_watchlist_summary(
             1 for item in all_news
             if sname in (item.get("tags") or [])
         )
-        in_ml = any(a in mainline_names for a in aliases)
+        in_ml = any(a in mainline_names for a in aliases) or any(
+            str(m.get("name") or "").strip() in exact_boards for m in mainlines
+        )
         out.append(
             {
                 "id": SECTOR_ID_MAP.get(sname, sname),
@@ -314,7 +334,7 @@ def run_fetch(
         idx_chain = (
             ("akshare.index_zh_spot_em", lambda: adapters.fetch_indices_akshare(date_str)),
             ("easyquotation.sina", lambda: adapters.fetch_indices_easyquotation(date_str)),
-            ("akshare.stock_zh_index_daily_em", lambda: adapters.fetch_indices_akshare_daily(date_str)),
+            ("akshare.index_zh_daily_em", lambda: adapters.fetch_indices_akshare_daily(date_str)),
         )
         for prov_name, fn in idx_chain:
             try:
@@ -340,6 +360,7 @@ def run_fetch(
                 "akshare", lambda: _sector_fn(), retries=1, backoff=backoff, breaker=breaker, sleep_fn=sleep
             )
             provenance["a_share.sectors"] = _prov("adapters.fetch_sectors_full", "ok", attempts, lat)
+            _attach_sub_provenance(provenance["a_share.sectors"], adapters, "sectors")
             logger.emit(stage="fetch", event="sectors", provider="akshare", attempt=attempts, duration_ms=lat, counts={"sectors": len(sectors)})
         except Exception as exc:
             provenance["a_share.sectors"] = _prov("akshare.stock_board_industry_summary_ths", "unavailable", 1, 0, reason=str(exc))
@@ -442,6 +463,8 @@ def run_fetch(
                     "em_news": "akshare.stock_news_global_em",
                 }[prov_name]
                 provenance["news.flash"] = _prov(_label, news_status, attempts, lat)
+                if prov_name == "news_multi":
+                    _attach_sub_provenance(provenance["news.flash"], adapters, "news")
                 logger.emit(stage="fetch", event="news", provider=prov_name, attempt=attempts, duration_ms=lat, counts={"raw": len(raw_news)})
                 break
             except Exception as exc:
@@ -456,9 +479,16 @@ def run_fetch(
                 if ann_rows:
                     raw_news.extend(ann_rows)
                     provenance["news.company"] = _prov("cninfo+em_notice", "ok", 1, 0)
+                    _attach_sub_provenance(provenance["news.company"], adapters, "announcements")
                     logger.emit(stage="fetch", event="announcements", provider="cninfo+em", counts={"announcements": len(ann_rows)})
+                else:
+                    ann_sub = (getattr(adapters, "LAST_SUB_PROVENANCE", None) or {}).get("announcements")
+                    if isinstance(ann_sub, dict) and ann_sub:
+                        provenance["news.company"] = _prov("cninfo+em_notice", "unavailable", 1, 0, reason="no announcements returned")
+                        provenance["news.company"]["sub_sources"] = dict(ann_sub)
             except Exception as exc:
                 provenance["news.company"] = _prov("cninfo+em_notice", "unavailable", 1, 0, reason=str(exc))
+                _attach_sub_provenance(provenance["news.company"], adapters, "announcements")
                 logger.emit(level="WARN", stage="fetch", event="announcements_fail", provider="cninfo+em", outcome="error", message=str(exc))
 
         cleaned_news, dropped_dups = dedupe_and_clean_news(raw_news, max_items=max(len(raw_news), 300))
@@ -543,6 +573,9 @@ def run_fetch(
                 status = "ok" if prov_name in ("multi_source", "yfinance") else "fallback"
                 provenance["us"] = _prov(prov_name, status if us_obj else "unavailable", attempts, lat)
                 provenance["jpkr"] = _prov(prov_name, status if jpkr_obj else "unavailable", attempts, lat)
+                if prov_name == "multi_source":
+                    _attach_sub_provenance(provenance["us"], adapters, "overseas")
+                    _attach_sub_provenance(provenance["jpkr"], adapters, "overseas")
                 logger.emit(stage="fetch", event="overseas", provider=prov_name, attempt=attempts, duration_ms=lat, outcome=status, counts={"us": len((us_obj or {}).get("indices") or []), "has_jpkr": bool(jpkr_obj)})
                 break
             except Exception as exc:
@@ -582,18 +615,56 @@ def run_fetch(
         total_yi = round(sh_amt + sz_amt, 1) if (sh_amt is not None and sz_amt is not None) else None
         turnover = {"total_yi": total_yi, "prev_yi": None, "chg_pct": None, "scope": "sh_sz"}
         # Previous trading day SH+SZ turnover: Eastmoney klines, official exchange fallback.
-        # Any failure leaves prev_yi/chg_pct as None — never fake a comparison.
+        # On closed days / pre-open quotes, index session_date equals cal.prev_trading_day(issue_date),
+        # so shift prev_td strictly before current_session_date to avoid same-day cross-caliber diffs.
+        # Any failure or remaining same-day conflict leaves prev_yi/chg_pct as None — never fake a diff.
+        current_session_date: date | None = None
+        for sd_raw in [by_code.get("000001", {}).get("session_date")] + [i.get("session_date") for i in indices]:
+            if not sd_raw:
+                continue
+            try:
+                current_session_date = date.fromisoformat(str(sd_raw)[:10])
+                break
+            except ValueError:
+                continue
         prev_td = cal.prev_trading_day(issue_date)
+        shift_note: str | None = None
+        if current_session_date is not None and prev_td is not None and current_session_date == prev_td:
+            strict_prev = cal.prev_trading_day(current_session_date)
+            if strict_prev is not None:
+                shift_note = (
+                    f"current turnover session_date={current_session_date.isoformat()} matched "
+                    f"prev_td={prev_td.isoformat()}; shifted to {strict_prev.isoformat()}"
+                )
+            else:
+                shift_note = (
+                    f"same-day conflict: current turnover session_date={current_session_date.isoformat()} "
+                    f"equals prev_td={prev_td.isoformat()} and no strictly preceding trading day available"
+                )
+            prev_td = strict_prev
         try:
-            attach_prev_turnover(turnover, prev_td)
-            if turnover.get("prev_yi") is not None:
+            if prev_td is not None:
+                attach_prev_turnover(turnover, prev_td)
+            if current_session_date is not None and turnover.get("prev_date") == current_session_date.isoformat():
+                conflict_reason = (
+                    f"same-day cross-caliber conflict suppressed: turnover session_date="
+                    f"{current_session_date.isoformat()} equals prev_date={turnover.get('prev_date')}"
+                )
+                turnover["prev_yi"] = None
+                turnover["chg_pct"] = None
+                turnover.pop("prev_date", None)
+                turnover.pop("prev_source", None)
                 provenance["a_share.turnover_prev"] = _prov(
-                    str(turnover.get("prev_source") or "prev_turnover"), "ok", 1, 0
+                    "eastmoney_kline+sse_szse", "unavailable", 1, 0, reason=conflict_reason
+                )
+            elif turnover.get("prev_yi") is not None:
+                provenance["a_share.turnover_prev"] = _prov(
+                    str(turnover.get("prev_source") or "prev_turnover"), "ok", 1, 0, reason=shift_note
                 )
             else:
                 provenance["a_share.turnover_prev"] = _prov(
                     "eastmoney_kline+sse_szse", "unavailable", 1, 0,
-                    reason=f"prev turnover unavailable for {prev_td.isoformat() if prev_td else 'n/a'}",
+                    reason=shift_note or f"prev turnover unavailable for {prev_td.isoformat() if prev_td else 'n/a'}",
                 )
         except Exception as exc:
             provenance["a_share.turnover_prev"] = _prov("eastmoney_kline+sse_szse", "unavailable", 1, 0, reason=str(exc))
@@ -645,9 +716,17 @@ def run_fetch(
         except Exception as exc:
             market_extras = {}
             logger.emit(level="WARN", stage="fetch", event="market_extras_fail", outcome="error", message=str(exc))
+        extras_sub = (getattr(adapters, "LAST_SUB_PROVENANCE", None) or {}).get("market_extras")
+        if isinstance(extras_sub, dict) and extras_sub:
+            statuses = {v.get("status") for v in extras_sub.values() if isinstance(v, dict)}
+            me_status = "ok" if "ok" in statuses else ("fallback" if "fallback" in statuses else "unavailable")
+            me_entry = _prov("market_cn_extra", me_status, 1, 0)
+            me_entry["sub_sources"] = dict(extras_sub)
+            me_entry["best_effort"] = True
+            provenance["a_share.market_extras"] = me_entry
 
         # Determine overall data_status
-        prov_statuses = {v.get("status") for v in provenance.values()}
+        prov_statuses = {v.get("status") for v in provenance.values() if not v.get("best_effort")}
         if "unavailable" in prov_statuses or "stale" in prov_statuses or not has_indices or news_obj_status != "ok":
             data_status = "partial"
             exit_code = EXIT_PARTIAL

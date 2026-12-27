@@ -162,3 +162,69 @@ def test_fund_extras_tolerates_one_failure(monkeypatch):
     assert data["margin"].get("sse")
     assert prov["lhb"]["status"] == "ok"
     assert prov["dt_pool"]["status"] != "ok"
+
+
+# --------------------------------------------------------------------------- #
+# 5. SZSE margin lookback + 亿元 unit guard
+# --------------------------------------------------------------------------- #
+def test_margin_szse_lookback_and_units(monkeypatch):
+    class _FixedDate(date):
+        @classmethod
+        def today(cls):
+            return cls(2026, 12, 27)  # Sunday
+
+    calls: list[str] = []
+
+    def fake_szse(date=None):
+        calls.append(date)
+        if date in ("20261227", "20261225"):
+            raise ValueError("Length mismatch: Expected axis has 0 elements, new values have 6 elements")
+        if date == "20261224":
+            return pd.DataFrame(
+                [{"融资买入额": 527.53, "融资余额": 10307.24, "融券卖出量": 0.26, "融券余量": 12.66, "融券余额": 107.3, "融资融券余额": 10414.55}]
+            )
+        return pd.DataFrame()
+
+    monkeypatch.setattr(mce, "date", _FixedDate)
+    monkeypatch.setattr("akshare.stock_fund_flow_industry_ths", lambda *a, **k: pd.DataFrame())
+    monkeypatch.setattr("akshare.stock_lhb_detail_em", lambda *a, **k: pd.DataFrame())
+    monkeypatch.setattr("akshare.stock_zt_pool_dtgc_em", lambda *a, **k: pd.DataFrame())
+    monkeypatch.setattr("akshare.stock_margin_sse", lambda *a, **k: pd.DataFrame())
+    monkeypatch.setattr("akshare.stock_margin_szse", fake_szse)
+
+    data, prov = mce.fetch_fund_extras()
+    assert calls == ["20261227", "20261225", "20261224"]
+    sz = data["margin"]["szse"]
+    assert sz["date"] == "2026-12-24"
+    assert sz["fin_balance_yi"] == 10307.24
+    assert sz["fin_buy_yi"] == 527.53
+    assert sz["total_balance_yi"] == 10414.55
+    assert prov["margin"]["status"] == "ok"
+    assert prov["margin"]["count"] == 1
+    assert prov["margin"]["reason"] is None
+
+
+def test_margin_szse_all_fail_records_reason_and_stops(monkeypatch):
+    class _FixedDate(date):
+        @classmethod
+        def today(cls):
+            return cls(2026, 12, 27)
+
+    calls: list[str] = []
+
+    def always_mismatch(date=None):
+        calls.append(date)
+        raise ValueError("Length mismatch: Expected axis has 0 elements, new values have 6 elements")
+
+    monkeypatch.setattr(mce, "date", _FixedDate)
+    monkeypatch.setattr("akshare.stock_fund_flow_industry_ths", lambda *a, **k: pd.DataFrame())
+    monkeypatch.setattr("akshare.stock_lhb_detail_em", lambda *a, **k: pd.DataFrame())
+    monkeypatch.setattr("akshare.stock_zt_pool_dtgc_em", lambda *a, **k: pd.DataFrame())
+    monkeypatch.setattr("akshare.stock_margin_sse", lambda *a, **k: pd.DataFrame())
+    monkeypatch.setattr("akshare.stock_margin_szse", always_mismatch)
+
+    data, prov = mce.fetch_fund_extras()
+    assert len(calls) == 6
+    assert data["margin"]["szse"] == {}
+    assert prov["margin"]["status"] == "unavailable"
+    assert "ValueError" in (prov["margin"]["reason"] or "")

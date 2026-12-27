@@ -607,16 +607,58 @@ def fetch_fund_extras() -> tuple[dict, dict[str, dict]]:
     except Exception as exc:  # noqa: BLE001
         margin_err = str(exc)[:160]
     try:
-        szse = ak.stock_margin_szse(date=date.today().strftime("%Y%m%d"))
-        margin["szse"] = {} if szse is None or len(szse) == 0 else {
-            "fin_balance_yi": _round(_to_float(_pick(szse.iloc[0], "融资余额")) / 1e8 if _to_float(_pick(szse.iloc[0], "融资余额")) is not None else None, 2),
-            "fin_buy_yi": _round(_to_float(_pick(szse.iloc[0], "融资买入额")) / 1e8 if _to_float(_pick(szse.iloc[0], "融资买入额")) is not None else None, 2),
-            "total_balance_yi": _round(_to_float(_pick(szse.iloc[0], "融资融券余额")) / 1e8 if _to_float(_pick(szse.iloc[0], "融资融券余额")) is not None else None, 2),
-        }
-        if margin["szse"]:
+        szse_row = None
+        szse_date: str | None = None
+        szse_err: str | None = None
+        today = date.today()
+        checked = 0
+        # Look back up to 6 trading days (matching dt_pool style) so weekends and
+        # unreleased evening dates resolve cleanly instead of failing on empty table.
+        for back in range(0, 12):
+            d = today - timedelta(days=back)
+            if back > 0 and d.weekday() >= 5:
+                continue
+            checked += 1
+            ds = d.strftime("%Y%m%d")
+            try:
+                szse = ak.stock_margin_szse(date=ds)
+            except Exception as exc:  # noqa: BLE001
+                szse_err = f"{type(exc).__name__}: {str(exc)[:140]}"
+                if checked >= 6:
+                    break
+                continue
+            if szse is not None and len(szse) > 0:
+                row = szse.iloc[0]
+                if any(_to_float(_pick(row, k)) is not None for k in ("融资余额", "融资买入额", "融资融券余额")):
+                    szse_row = row
+                    szse_date = d.isoformat()
+                    break
+            szse_err = f"empty szse margin for {d.isoformat()}"
+            if checked >= 6:
+                break
+
+        def _szse_to_yi(val: Any) -> float | None:
+            num = _to_float(val)
+            if num is None:
+                return None
+            # SZSE API reports 亿元 directly (unlike SSE which reports 元); guard >1e6 for raw 元.
+            return _round(num / 1e8 if abs(num) > 1e6 else num, 2)
+
+        if szse_row is not None:
+            margin["szse"] = {
+                "date": szse_date,
+                "fin_balance_yi": _szse_to_yi(_pick(szse_row, "融资余额")),
+                "fin_buy_yi": _szse_to_yi(_pick(szse_row, "融资买入额")),
+                "total_balance_yi": _szse_to_yi(_pick(szse_row, "融资融券余额")),
+            }
             margin_count += 1
+        else:
+            margin["szse"] = {}
+            if szse_err:
+                margin_err = (margin_err + " | " if margin_err else "") + szse_err
     except Exception as exc:  # noqa: BLE001
-        margin_err = (margin_err + " | " if margin_err else "") + str(exc)[:160]
+        margin["szse"] = {}
+        margin_err = (margin_err + " | " if margin_err else "") + f"{type(exc).__name__}: {str(exc)[:140]}"
     data["margin"] = margin
     provenance["margin"] = _prov("ok" if margin_count else "unavailable", margin_count, margin_err, _elapsed_ms(start))
 

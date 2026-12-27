@@ -119,3 +119,125 @@ def test_market_extras_and_overseas_extras_keys_present(tmp_path, cfg):
     code, data, out = _run(_fake(), tmp_path, cfg)
     assert "market_extras" in data
     assert "overseas_extras" in data
+
+
+def test_broker_watchlist_matches_exact_board_without_loosening_news(cfg):
+    from tools.fetch import build_watchlist_summary
+    from tools.lib.fetch_policy import match_watchlist_tags
+
+    sectors = [
+        {"name": "证券", "chg_pct": 0.24, "leader_name": "中信证券", "leader_chg_pct": 1.2},
+        {"name": "证券服务", "chg_pct": 9.99, "leader_name": "无关股", "leader_chg_pct": 9.9},
+        {"name": "半导体", "chg_pct": 1.5, "leader_name": "北方华创", "leader_chg_pct": 3.0},
+    ]
+    mainlines = [{"name": "证券"}]
+    news_by_cat = {"policy": [], "macro": [], "company": [], "flash": []}
+    wl = build_watchlist_summary(cfg, sectors, mainlines, news_by_cat)
+    broker = next(w for w in wl if w["id"] == "broker")
+    assert broker["matched_boards"] == ["证券"]
+    assert broker["chg_pct"] == 0.24
+    assert broker["leader_name"] == "中信证券"
+    assert broker["in_mainlines"] is True
+
+    # News/announcement keyword matching must stay strict: bare "证券" must NOT match 券商.
+    ann_text = "某公司关于华泰证券保荐核查意见的公告"
+    assert "券商" not in match_watchlist_tags(ann_text, cfg["watchlist"])
+
+
+def test_turnover_same_day_conflict_shifts_or_suppresses(tmp_path, cfg):
+    from unittest.mock import patch
+
+    cal = calendar_from_holidays_file()
+    # Sunday 2025-06-15: indices carry Friday 2025-06-13 session_date (equals cal.prev_trading_day(Sun)).
+    seen_dates: list[date] = []
+
+    def _shift_prev(turnover, prev_td):
+        seen_dates.append(prev_td)
+        turnover["prev_yi"] = 10000.0
+        turnover["chg_pct"] = round((turnover["total_yi"] - 10000.0) / 10000.0 * 100.0, 1)
+        turnover["prev_date"] = prev_td.isoformat()
+        turnover["prev_source"] = "eastmoney_kline"
+
+    with patch("tools.fetch.attach_prev_turnover", _shift_prev):
+        code, data = run_fetch(
+            issue_date=date(2025, 6, 15),
+            edition="single",
+            cfg=cfg,
+            cal=cal,
+            now=datetime(2025, 6, 15, 18, 2, tzinfo=TZ_SHANGHAI),
+            out_path=tmp_path / "shifted.json",
+            log_dir=tmp_path / "logs",
+            lock_dir=tmp_path / "locks",
+            adapters=_fake(),
+            backoff=(0.0,),
+            sleep_fn=lambda _: None,
+        )
+    assert code == EXIT_OK
+    assert seen_dates == [date(2025, 6, 12)]
+    assert data["a_share"]["turnover"]["prev_date"] == "2025-06-12"
+    assert "shifted to 2025-06-12" in (data["meta"]["provenance"]["a_share.turnover_prev"].get("reason") or "")
+
+    # If prev_turnover still returns the same session_date, suppress DoD diff cleanly.
+    def _conflict_prev(turnover, prev_td):
+        turnover["prev_yi"] = 11050.0
+        turnover["chg_pct"] = -0.5
+        turnover["prev_date"] = "2025-06-13"
+        turnover["prev_source"] = "sse_szse"
+
+    with patch("tools.fetch.attach_prev_turnover", _conflict_prev):
+        code2, data2 = run_fetch(
+            issue_date=date(2025, 6, 15),
+            edition="single",
+            cfg=cfg,
+            cal=cal,
+            now=datetime(2025, 6, 15, 18, 2, tzinfo=TZ_SHANGHAI),
+            out_path=tmp_path / "conflict.json",
+            log_dir=tmp_path / "logs",
+            lock_dir=tmp_path / "locks",
+            adapters=_fake(),
+            backoff=(0.0,),
+            sleep_fn=lambda _: None,
+        )
+    assert code2 == EXIT_PARTIAL
+    t2 = data2["a_share"]["turnover"]
+    assert t2["prev_yi"] is None and t2["chg_pct"] is None
+    assert "prev_date" not in t2
+    tp = data2["meta"]["provenance"]["a_share.turnover_prev"]
+    assert tp["status"] == "unavailable"
+    assert "same-day cross-caliber conflict" in (tp.get("reason") or "")
+
+
+def test_sub_source_provenance_surfaced_without_breaking_status(tmp_path, cfg):
+    sub_prov = {
+        "sectors": {
+            "industry_ths": {"status": "ok", "count": 42, "reason": None, "latency_ms": 12},
+            "industry_em": {"status": "blocked", "count": 0, "reason": "rate limit", "latency_ms": 5},
+        },
+        "news": {
+            "财联社": {"status": "ok", "count": 20, "reason": None, "latency_ms": 10},
+            "澎湃新闻": {"status": "blocked", "count": 0, "reason": "403", "latency_ms": 3},
+        },
+        "announcements": {
+            "em_notice": {"status": "ok", "count": 2, "reason": None, "latency_ms": 8},
+            "cninfo": {"status": "blocked", "count": 0, "reason": "403", "latency_ms": 4},
+        },
+        "overseas": {
+            "yahoo": {"status": "ok", "count": 8, "reason": None, "latency_ms": 15},
+            "stooq": {"status": "unavailable", "count": 0, "reason": "timeout", "latency_ms": 20},
+        },
+        "market_extras": {
+            "concept_em": {"status": "blocked", "count": 0, "reason": "rate limit", "latency_ms": 5},
+            "margin": {"status": "unavailable", "count": 0, "reason": "empty", "latency_ms": 7},
+        },
+    }
+    code, data, _ = _run(_fake(LAST_SUB_PROVENANCE=sub_prov), tmp_path, cfg)
+    assert code == EXIT_OK
+    assert data["meta"]["data_status"] == "ok"
+    prov = data["meta"]["provenance"]
+    assert prov["a_share.sectors"]["sub_sources"]["industry_em"]["status"] == "blocked"
+    assert prov["news.flash"]["sub_sources"]["澎湃新闻"]["reason"] == "403"
+    assert prov["news.company"]["sub_sources"]["cninfo"]["status"] == "blocked"
+    assert prov["us"]["sub_sources"]["stooq"]["status"] == "unavailable"
+    assert prov["jpkr"]["sub_sources"]["yahoo"]["status"] == "ok"
+    assert prov["a_share.market_extras"]["best_effort"] is True
+    assert prov["a_share.market_extras"]["sub_sources"]["concept_em"]["status"] == "blocked"
