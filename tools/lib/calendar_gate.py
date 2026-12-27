@@ -123,6 +123,31 @@ def calendar_from_holidays_file(path: str | Path = DEFAULT_HOLIDAYS_PATH, source
     )
 
 
+def _merge_holidays_fallback(cal: TradingCalendar, holidays_path: str | Path) -> TradingCalendar:
+    """Fill calendar years missing from primary cache using offline holidays_cn.json."""
+    hp = Path(holidays_path)
+    if not hp.is_file():
+        return cal
+    try:
+        fb = calendar_from_holidays_file(hp, source="calendar_fallback")
+    except Exception:
+        return cal
+    missing_years = fb.covered_years - cal.covered_years
+    if not missing_years:
+        return cal
+    merged_days = set(cal.trading_days) | {d for d in fb.trading_days if d.year in missing_years}
+    merged_half = set(cal.half_days) | {d for d in fb.half_days if d.year in missing_years}
+    ordered = sorted(merged_days)
+    return TradingCalendar(
+        trading_days=frozenset(ordered),
+        half_days=frozenset(merged_half),
+        covered_years=cal.covered_years | missing_years,
+        source=f"{cal.source}+calendar_fallback",
+        min_date=ordered[0] if ordered else cal.min_date,
+        max_date=ordered[-1] if ordered else cal.max_date,
+    )
+
+
 def load_calendar(
     cache_path: str | Path = DEFAULT_CALENDAR_CACHE,
     holidays_path: str | Path = DEFAULT_HOLIDAYS_PATH,
@@ -135,11 +160,12 @@ def load_calendar(
             payload = json.loads(cache_file.read_text(encoding="utf-8"))
             dates = payload.get("dates") or []
             if dates:
-                return calendar_from_trade_dates(
+                cal = calendar_from_trade_dates(
                     dates,
                     source=payload.get("source", "akshare"),
                     half_days=payload.get("half_days") or [],
                 )
+                return _merge_holidays_fallback(cal, holidays_path)
         except Exception:
             pass
 
@@ -161,7 +187,8 @@ def load_calendar(
                         "dates": sorted(set(dates)),
                     },
                 )
-                return calendar_from_trade_dates(sorted(set(dates)), source="akshare")
+                cal = calendar_from_trade_dates(sorted(set(dates)), source="akshare")
+                return _merge_holidays_fallback(cal, holidays_path)
         except Exception:
             pass
 

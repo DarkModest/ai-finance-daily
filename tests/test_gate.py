@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from tools.lib.calendar_gate import TradingCalendar, calendar_from_holidays_file, resolve_gate
+from tools.lib.calendar_gate import TradingCalendar, calendar_from_holidays_file, load_calendar, resolve_gate
 from tools.lib.constants import EXIT_CLOCK_WINDOW, EXIT_GATE_SKIP, EXIT_HARD_FAIL, EXIT_OK, TZ_SHANGHAI
 
 
@@ -47,6 +47,13 @@ def test_missing_calendar_fails_closed_with_30(cfg):
     empty_cal = TradingCalendar(frozenset(), frozenset(), frozenset(), source="missing")
     res = resolve_gate(issue_date=date(2025, 6, 13), edition="evening", now=_dt(2025, 6, 13, 17, 30), cal=empty_cal, schedule_cfg=cfg["schedule"])
     assert res.exit_code == EXIT_HARD_FAIL and not res.allowed
+
+
+def test_load_calendar_merges_2027_fallback_for_year_end(cfg):
+    cal = load_calendar(refresh=False)
+    res = resolve_gate(issue_date=date(2026, 12, 31), edition="evening", now=_dt(2026, 12, 31, 17, 30), cal=cal, schedule_cfg=cfg["schedule"])
+    assert res.exit_code == EXIT_OK and res.allowed
+    assert "calendar_fallback" in res.calendar_source
 
 
 def test_early_and_late_windows(cfg):
