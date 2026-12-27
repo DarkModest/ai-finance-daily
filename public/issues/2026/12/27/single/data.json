@@ -9,13 +9,13 @@
     "is_trading_day": false,
     "calendar_source": "calendar_fallback",
     "consecutive_closed_days": 2,
-    "generated_at": "2026-12-27T19:01:42+08:00",
+    "generated_at": "2026-12-27T21:16:35+08:00",
     "timezone": "Asia/Shanghai",
     "window": {
       "from": "2026-12-25T15:00:00+08:00",
       "to": "2026-12-27T18:00:00+08:00"
     },
-    "data_status": "partial",
+    "data_status": "ok",
     "market_session": "closed_holiday",
     "label": null,
     "disclaimer": "本刊内容由程序自动抓取公开信息并整理，仅供研究参考，不构成投资建议。市场有风险，投资需谨慎；任何依据本刊内容作出的决策，其风险由决策者自行承担。所有数据以交易所及官方发布为准；如与官方数据不一致，以官方为准。",
@@ -23,82 +23,450 @@
       "a_share.indices": {
         "source": "easyquotation.sina",
         "status": "fallback",
-        "fetched_at": "2026-12-27T18:59:15+08:00",
+        "fetched_at": "2026-12-27T21:13:50+08:00",
         "attempts": 1,
-        "latency_ms": 603
+        "latency_ms": 602
       },
       "a_share.sectors": {
         "source": "adapters.fetch_sectors_full",
         "status": "ok",
-        "fetched_at": "2026-12-27T18:59:46+08:00",
+        "fetched_at": "2026-12-27T21:14:15+08:00",
         "attempts": 1,
-        "latency_ms": 31374
+        "latency_ms": 25012,
+        "sub_sources": {
+          "industry_ths": {
+            "status": "ok",
+            "count": 90,
+            "reason": null,
+            "latency_ms": 1280
+          },
+          "industry_em": {
+            "status": "blocked",
+            "count": 0,
+            "reason": "东方财富 push2 行情服务器断开了连接，通常是短时间内请求过多，当前 IP 被临时限流。首次限流一般约 5 分钟后恢复，反复触发后可能需要 40 分钟以上；等待期间不要重复调用东方财富的行情接口，否则会延长限流。",
+            "latency_ms": 1487
+          },
+          "industry_sw": {
+            "status": "ok",
+            "count": 124,
+            "reason": null,
+            "latency_ms": 6456
+          },
+          "concept_em": {
+            "status": "blocked",
+            "count": 0,
+            "reason": "东方财富 push2 行情服务器断开了连接，通常是短时间内请求过多，当前 IP 被临时限流。首次限流一般约 5 分钟后恢复，反复触发后可能需要 40 分钟以上；等待期间不要重复调用东方财富的行情接口，否则会延长限流。",
+            "latency_ms": 3856
+          },
+          "concept_ths": {
+            "status": "fallback",
+            "count": 387,
+            "reason": null,
+            "latency_ms": 10558
+          }
+        }
       },
       "a_share.breadth": {
-        "source": "akshare.stock_market_activity_legu",
-        "status": "unavailable",
-        "fetched_at": "2026-12-27T18:59:47+08:00",
+        "source": "legulegu.html",
+        "status": "fallback",
+        "fetched_at": "2026-12-27T21:14:17+08:00",
         "attempts": 1,
-        "latency_ms": 0,
-        "reason": "No tables found"
+        "latency_ms": 1748
       },
       "a_share.sentiment": {
         "source": "akshare.stock_zt_pool_em",
         "status": "ok",
-        "fetched_at": "2026-12-27T18:59:50+08:00",
+        "fetched_at": "2026-12-27T21:14:19+08:00",
         "attempts": 1,
-        "latency_ms": 2839
+        "latency_ms": 2153
       },
       "a_share.capital": {
         "source": "eastmoney.datacenter.RPT_MUTUAL_DEAL_HISTORY(北向成交额, MUTUAL_TYPE=005, 单位百万元)",
         "status": "fallback",
-        "fetched_at": "2026-12-27T18:59:53+08:00",
+        "fetched_at": "2026-12-27T21:14:27+08:00",
         "attempts": 1,
-        "latency_ms": 3247,
+        "latency_ms": 8456,
         "reason": "main flow unavailable: push2 daykline 连接失败: Remote end closed connection without response"
       },
       "news.flash": {
         "source": "news_cn.collect_news",
         "status": "ok",
-        "fetched_at": "2026-12-27T19:00:43+08:00",
+        "fetched_at": "2026-12-27T21:15:29+08:00",
         "attempts": 1,
-        "latency_ms": 49480
+        "latency_ms": 61592,
+        "sub_sources": {
+          "财联社": {
+            "status": "ok",
+            "count": 120,
+            "reason": null,
+            "latency_ms": 7760
+          },
+          "东方财富": {
+            "status": "ok",
+            "count": 200,
+            "reason": null,
+            "latency_ms": 2569
+          },
+          "新浪财经": {
+            "status": "ok",
+            "count": 100,
+            "reason": null,
+            "latency_ms": 2534
+          },
+          "同花顺": {
+            "status": "ok",
+            "count": 20,
+            "reason": null,
+            "latency_ms": 1239
+          },
+          "金十数据": {
+            "status": "ok",
+            "count": 19,
+            "reason": null,
+            "latency_ms": 1291
+          },
+          "第一财经": {
+            "status": "ok",
+            "count": 10,
+            "reason": null,
+            "latency_ms": 909
+          },
+          "澎湃新闻": {
+            "status": "ok",
+            "count": 30,
+            "reason": null,
+            "latency_ms": 1370
+          },
+          "中国证券网": {
+            "status": "ok",
+            "count": 24,
+            "reason": null,
+            "latency_ms": 1220
+          },
+          "中国证券报": {
+            "status": "ok",
+            "count": 30,
+            "reason": null,
+            "latency_ms": 542
+          },
+          "央行": {
+            "status": "ok",
+            "count": 15,
+            "reason": null,
+            "latency_ms": 3191
+          },
+          "证监会": {
+            "status": "ok",
+            "count": 20,
+            "reason": null,
+            "latency_ms": 2083
+          },
+          "财政部": {
+            "status": "ok",
+            "count": 25,
+            "reason": null,
+            "latency_ms": 1072
+          },
+          "统计局": {
+            "status": "ok",
+            "count": 22,
+            "reason": null,
+            "latency_ms": 12895
+          },
+          "发改委": {
+            "status": "ok",
+            "count": 25,
+            "reason": null,
+            "latency_ms": 645
+          },
+          "央视新闻联播": {
+            "status": "ok",
+            "count": 14,
+            "reason": null,
+            "latency_ms": 2720
+          },
+          "华尔街见闻": {
+            "status": "ok",
+            "count": 40,
+            "reason": null,
+            "latency_ms": 530
+          },
+          "中国政府网": {
+            "status": "ok",
+            "count": 8,
+            "reason": null,
+            "latency_ms": 538
+          },
+          "每日经济新闻": {
+            "status": "ok",
+            "count": 40,
+            "reason": null,
+            "latency_ms": 4306
+          },
+          "人民网财经": {
+            "status": "ok",
+            "count": 15,
+            "reason": null,
+            "latency_ms": 261
+          },
+          "北交所公告": {
+            "status": "ok",
+            "count": 40,
+            "reason": null,
+            "latency_ms": 3134
+          },
+          "深交所公告": {
+            "status": "ok",
+            "count": 40,
+            "reason": null,
+            "latency_ms": 8952
+          },
+          "互动易": {
+            "status": "ok",
+            "count": 20,
+            "reason": null,
+            "latency_ms": 1778
+          }
+        }
       },
       "news.company": {
         "source": "cninfo+em_notice",
         "status": "ok",
-        "fetched_at": "2026-12-27T19:00:52+08:00",
+        "fetched_at": "2026-12-27T21:15:37+08:00",
         "attempts": 1,
-        "latency_ms": 0
+        "latency_ms": 0,
+        "sub_sources": {
+          "em_notice": {
+            "status": "ok",
+            "count": 1,
+            "reason": null,
+            "latency_ms": 1160
+          },
+          "cninfo": {
+            "status": "ok",
+            "count": 7,
+            "reason": null,
+            "latency_ms": 7076
+          }
+        }
       },
       "news.finance_gate": {
         "source": "is_finance_relevant",
         "status": "ok",
-        "fetched_at": "2026-12-27T19:00:52+08:00",
+        "fetched_at": "2026-12-27T21:15:37+08:00",
         "attempts": 1,
         "latency_ms": 0,
-        "dropped_nonfinance": 22
+        "dropped_nonfinance": 13
       },
       "us": {
         "source": "multi_source",
         "status": "ok",
-        "fetched_at": "2026-12-27T19:00:54+08:00",
+        "fetched_at": "2026-12-27T21:15:39+08:00",
         "attempts": 1,
-        "latency_ms": 2383
+        "latency_ms": 2295,
+        "sub_sources": {
+          "yahoo": {
+            "status": "ok",
+            "count": 30,
+            "reason": null,
+            "latency_ms": 2226
+          },
+          "stooq": {
+            "status": "unavailable",
+            "count": 0,
+            "reason": null,
+            "latency_ms": 0
+          },
+          "treasury": {
+            "status": "unavailable",
+            "count": 0,
+            "reason": null,
+            "latency_ms": 0
+          },
+          "fred": {
+            "status": "unavailable",
+            "count": 0,
+            "reason": null,
+            "latency_ms": 0
+          },
+          "sina": {
+            "status": "unavailable",
+            "count": 0,
+            "reason": null,
+            "latency_ms": 0
+          },
+          "tencent": {
+            "status": "unavailable",
+            "count": 0,
+            "reason": null,
+            "latency_ms": 0
+          },
+          "akshare": {
+            "status": "unavailable",
+            "count": 0,
+            "reason": null,
+            "latency_ms": 0
+          },
+          "naver": {
+            "status": "unavailable",
+            "count": 0,
+            "reason": null,
+            "latency_ms": 0
+          },
+          "eastmoney_kline": {
+            "status": "unavailable",
+            "count": 0,
+            "reason": null,
+            "latency_ms": 0
+          },
+          "yfinance": {
+            "status": "unavailable",
+            "count": 0,
+            "reason": null,
+            "latency_ms": 0
+          }
+        }
       },
       "jpkr": {
         "source": "multi_source",
         "status": "ok",
-        "fetched_at": "2026-12-27T19:00:54+08:00",
+        "fetched_at": "2026-12-27T21:15:39+08:00",
         "attempts": 1,
-        "latency_ms": 2383
+        "latency_ms": 2295,
+        "sub_sources": {
+          "yahoo": {
+            "status": "ok",
+            "count": 30,
+            "reason": null,
+            "latency_ms": 2226
+          },
+          "stooq": {
+            "status": "unavailable",
+            "count": 0,
+            "reason": null,
+            "latency_ms": 0
+          },
+          "treasury": {
+            "status": "unavailable",
+            "count": 0,
+            "reason": null,
+            "latency_ms": 0
+          },
+          "fred": {
+            "status": "unavailable",
+            "count": 0,
+            "reason": null,
+            "latency_ms": 0
+          },
+          "sina": {
+            "status": "unavailable",
+            "count": 0,
+            "reason": null,
+            "latency_ms": 0
+          },
+          "tencent": {
+            "status": "unavailable",
+            "count": 0,
+            "reason": null,
+            "latency_ms": 0
+          },
+          "akshare": {
+            "status": "unavailable",
+            "count": 0,
+            "reason": null,
+            "latency_ms": 0
+          },
+          "naver": {
+            "status": "unavailable",
+            "count": 0,
+            "reason": null,
+            "latency_ms": 0
+          },
+          "eastmoney_kline": {
+            "status": "unavailable",
+            "count": 0,
+            "reason": null,
+            "latency_ms": 0
+          },
+          "yfinance": {
+            "status": "unavailable",
+            "count": 0,
+            "reason": null,
+            "latency_ms": 0
+          }
+        }
       },
       "a_share.turnover_prev": {
         "source": "sse_szse",
         "status": "ok",
-        "fetched_at": "2026-12-27T19:01:05+08:00",
+        "fetched_at": "2026-12-27T21:15:52+08:00",
         "attempts": 1,
-        "latency_ms": 0
+        "latency_ms": 0,
+        "reason": "current turnover session_date=2026-12-25 matched prev_td=2026-12-25; shifted to 2026-12-24"
+      },
+      "a_share.market_extras": {
+        "source": "market_cn_extra",
+        "status": "ok",
+        "fetched_at": "2026-12-27T21:16:35+08:00",
+        "attempts": 1,
+        "latency_ms": 0,
+        "sub_sources": {
+          "industry_ths": {
+            "status": "ok",
+            "count": 90,
+            "reason": null,
+            "latency_ms": 2543
+          },
+          "industry_em": {
+            "status": "blocked",
+            "count": 0,
+            "reason": "东方财富 push2 行情服务器断开了连接，通常是短时间内请求过多，当前 IP 被临时限流。首次限流一般约 5 分钟后恢复，反复触发后可能需要 40 分钟以上；等待期间不要重复调用东方财富的行情接口，否则会延长限流。",
+            "latency_ms": 1811
+          },
+          "industry_sw": {
+            "status": "ok",
+            "count": 124,
+            "reason": null,
+            "latency_ms": 6061
+          },
+          "concept_em": {
+            "status": "blocked",
+            "count": 0,
+            "reason": "东方财富 push2 行情服务器断开了连接，通常是短时间内请求过多，当前 IP 被临时限流。首次限流一般约 5 分钟后恢复，反复触发后可能需要 40 分钟以上；等待期间不要重复调用东方财富的行情接口，否则会延长限流。",
+            "latency_ms": 6143
+          },
+          "concept_ths": {
+            "status": "fallback",
+            "count": 387,
+            "reason": null,
+            "latency_ms": 4259
+          },
+          "industry_flow": {
+            "status": "ok",
+            "count": 90,
+            "reason": null,
+            "latency_ms": 1251
+          },
+          "lhb": {
+            "status": "ok",
+            "count": 395,
+            "reason": null,
+            "latency_ms": 7087
+          },
+          "dt_pool": {
+            "status": "ok",
+            "count": 66,
+            "reason": null,
+            "latency_ms": 2229
+          },
+          "margin": {
+            "status": "ok",
+            "count": 6,
+            "reason": null,
+            "latency_ms": 11808
+          }
+        },
+        "best_effort": true
       }
     },
     "notes": [
@@ -106,7 +474,7 @@
       "主力净流入口径为东方财富全市场（沪深两市）主力净额（push2 fflow），降级链 push2 直连→akshare→efinance。",
       "2024-08-19 起北向资金不再披露单日净买入额，north_net_yi 标 null/unavailable 不补 0；北向成交额见 north_turnover_yi（非净买入口径）。"
     ],
-    "content_hash": "sha256:add105ab3a71c0ba5d9581c337322d8119b63ded061669da1fe707369a1fa1e8"
+    "content_hash": "sha256:dacce076194e40e11c40828241396617cee200f2652a68a6437f9b219f3c3932"
   },
   "overview": {
     "lead_index": {
@@ -116,13 +484,13 @@
       "chg_pct": -0.73
     },
     "turnover_total_yi": 12265.0,
-    "turnover_chg_pct": -0.2,
+    "turnover_chg_pct": 2.2,
     "breadth": {
-      "up": null,
-      "down": null,
-      "flat": null,
-      "limit_up": null,
-      "limit_down": null
+      "up": 712,
+      "down": 4450,
+      "flat": 55,
+      "limit_up": 29,
+      "limit_down": 94
     },
     "capital": {
       "main_net_yi": null,
@@ -130,7 +498,7 @@
       "north_status": "unavailable"
     },
     "sentiment": {
-      "money_effect_pct": null,
+      "money_effect_pct": 13.6,
       "seal_rate_pct": 61.5,
       "max_streak": 4
     },
@@ -150,7 +518,7 @@
         "low": 3555.59,
         "amount_yi": 5563.9,
         "session_date": "2026-12-25",
-        "asof": "2026-12-27T18:59:15+08:00"
+        "asof": "2026-12-27T21:13:50+08:00"
       },
       {
         "code": "000680",
@@ -164,7 +532,7 @@
         "low": 1408.7,
         "amount_yi": 1895.7,
         "session_date": "2026-12-25",
-        "asof": "2026-12-27T18:59:15+08:00"
+        "asof": "2026-12-27T21:13:50+08:00"
       },
       {
         "code": "399006",
@@ -178,7 +546,7 @@
         "low": 2189.33,
         "amount_yi": 3046.7,
         "session_date": "2026-12-25",
-        "asof": "2026-12-27T18:59:15+08:00"
+        "asof": "2026-12-27T21:13:50+08:00"
       },
       {
         "code": "000688",
@@ -192,7 +560,7 @@
         "low": 1219.84,
         "amount_yi": 726.7,
         "session_date": "2026-12-25",
-        "asof": "2026-12-27T18:59:15+08:00"
+        "asof": "2026-12-27T21:13:50+08:00"
       },
       {
         "code": "899050",
@@ -206,7 +574,7 @@
         "low": 768.51,
         "amount_yi": 86.2,
         "session_date": "2026-12-25",
-        "asof": "2026-12-27T18:59:15+08:00"
+        "asof": "2026-12-27T21:13:50+08:00"
       }
     ],
     "sectors": [
@@ -1203,21 +1571,26 @@
     ],
     "turnover": {
       "total_yi": 12265.0,
-      "prev_yi": 12284.3,
-      "chg_pct": -0.2,
+      "prev_yi": 12002.5,
+      "chg_pct": 2.2,
       "scope": "sh_sz",
-      "prev_date": "2026-12-25",
+      "prev_date": "2026-12-24",
       "prev_source": "sse_szse"
     },
     "breadth": {
-      "up": null,
-      "down": null,
-      "flat": null,
-      "limit_up": null,
-      "limit_down": null,
+      "up": 712,
+      "down": 4450,
+      "flat": 55,
+      "limit_up": 29,
+      "limit_down": 94,
       "limit_broken": 15,
       "limit_up_estimated": false,
-      "total_stocks": null
+      "total_stocks": 5217,
+      "source": "legulegu.html",
+      "paused": 8,
+      "real_limit_up": 23,
+      "real_limit_down": 76,
+      "stat_date": "2026-12-25"
     },
     "capital": {
       "main_net_yi": null,
@@ -1237,8 +1610,7 @@
         },
         {
           "source": "efinance.get_realtime_quotes",
-          "status": "error",
-          "reason": "Expecting value: line 1 column 1 (char 0)"
+          "status": "empty"
         }
       ],
       "north_net_yi": null,
@@ -1252,7 +1624,7 @@
       "north_turnover_date": "2026-12-24"
     },
     "sentiment": {
-      "money_effect_pct": null,
+      "money_effect_pct": 13.6,
       "seal_rate_pct": 61.5,
       "max_streak": 4,
       "limit_up_count": 24,
@@ -1269,7 +1641,7 @@
       "chg_pct": -4.63,
       "leader_name": "羲禾科技",
       "leader_chg_pct": 197.07,
-      "news_count": 6,
+      "news_count": 3,
       "in_mainlines": true
     },
     {
@@ -1294,18 +1666,20 @@
       "chg_pct": -2.51,
       "leader_name": "双成药业",
       "leader_chg_pct": 4.52,
-      "news_count": 3,
+      "news_count": 2,
       "in_mainlines": false
     },
     {
       "id": "broker",
       "name": "券商",
-      "matched_boards": [],
-      "chg_pct": null,
-      "leader_name": null,
-      "leader_chg_pct": null,
-      "news_count": 1,
-      "in_mainlines": false
+      "matched_boards": [
+        "证券"
+      ],
+      "chg_pct": 0.24,
+      "leader_name": "中银证券",
+      "leader_chg_pct": 5.27,
+      "news_count": 0,
+      "in_mainlines": true
     }
   ],
   "mainlines": [
@@ -1324,10 +1698,9 @@
         "半导体"
       ],
       "news_ids": [
-        "n_ad468ad3bc",
-        "n_63b4cf068b",
-        "n_29a9cd42d3",
-        "n_faf6b3a7e4"
+        "n_d80167ceef",
+        "n_5fd8e43606",
+        "n_29a9cd42d3"
       ],
       "evidence": [
         "板块涨跌幅 -4.63%",
@@ -1373,7 +1746,7 @@
       "news_ids": [
         "n_c04b26c504",
         "n_c6b905c709",
-        "n_538d48615d",
+        "n_b1402dcc6d",
         "n_2ff5e59070"
       ],
       "evidence": [
@@ -1416,10 +1789,10 @@
         "证券"
       ],
       "news_ids": [
+        "n_19cfe169f9",
         "n_6d0b07ec50",
         "n_17200cc300",
-        "n_6641b8bd16",
-        "n_819557bf5d"
+        "n_6641b8bd16"
       ],
       "evidence": [
         "板块涨跌幅 +0.24%",
@@ -1437,7 +1810,7 @@
         "chg": 52.49,
         "chg_pct": 0.71,
         "session_date": "2026-12-24",
-        "asof": "2026-12-27T19:00:52+08:00"
+        "asof": "2026-12-27T21:15:37+08:00"
       },
       {
         "code": "IXIC",
@@ -1447,7 +1820,7 @@
         "chg": 158.19,
         "chg_pct": 0.63,
         "session_date": "2026-12-24",
-        "asof": "2026-12-27T19:00:52+08:00"
+        "asof": "2026-12-27T21:15:37+08:00"
       },
       {
         "code": "DJI",
@@ -1457,7 +1830,7 @@
         "chg": 432.69,
         "chg_pct": 0.86,
         "session_date": "2026-12-24",
-        "asof": "2026-12-27T19:00:52+08:00"
+        "asof": "2026-12-27T21:15:37+08:00"
       },
       {
         "code": "SOX",
@@ -1467,7 +1840,7 @@
         "chg": -88.02,
         "chg_pct": -0.9,
         "session_date": "2026-12-24",
-        "asof": "2026-12-27T19:00:52+08:00"
+        "asof": "2026-12-27T21:15:37+08:00"
       }
     ],
     "bond_fx": {
@@ -1475,20 +1848,20 @@
       "us10y_bp": 0,
       "dxy": 106.06,
       "dxy_chg_pct": -0.29,
-      "asof": "2026-12-27T19:00:52+08:00"
+      "asof": "2026-12-27T21:15:37+08:00"
     }
   },
   "jpkr": {
     "nikkei225": 60245.04,
     "nikkei_chg_pct": -0.61,
     "nikkei_session_date": "2026-12-25",
-    "usdjpy": null,
-    "usdjpy_chg_pct": null,
+    "usdjpy": 161.81,
+    "usdjpy_chg_pct": 0.12,
     "kospi": 5246.43,
     "kospi_chg_pct": 0.44,
     "kospi_session_date": "2026-12-24",
-    "usdkrw": null,
-    "asof": "2026-12-27T19:00:52+08:00"
+    "usdkrw": 1332.78,
+    "asof": "2026-12-27T21:15:37+08:00"
   },
   "mapping": [
     {
@@ -1994,17 +2367,6 @@
         "board_type": "concept"
       },
       {
-        "code": "308294",
-        "name": "固态电池",
-        "chg_pct": -1.87,
-        "up_count": null,
-        "down_count": null,
-        "turnover_yi": null,
-        "leader_name": "科恒股份",
-        "leader_chg_pct": 20.03,
-        "board_type": "concept"
-      },
-      {
         "code": "301402",
         "name": "上海国企改革",
         "chg_pct": -1.87,
@@ -2013,6 +2375,17 @@
         "turnover_yi": null,
         "leader_name": "海立股份",
         "leader_chg_pct": 3.01,
+        "board_type": "concept"
+      },
+      {
+        "code": "308294",
+        "name": "固态电池",
+        "chg_pct": -1.87,
+        "up_count": null,
+        "down_count": null,
+        "turnover_yi": null,
+        "leader_name": "科恒股份",
+        "leader_chg_pct": 20.03,
         "board_type": "concept"
       },
       {
@@ -3160,17 +3533,6 @@
         "board_type": "concept"
       },
       {
-        "code": "301632",
-        "name": "农村电商",
-        "chg_pct": -2.86,
-        "up_count": null,
-        "down_count": null,
-        "turnover_yi": null,
-        "leader_name": "芭田股份",
-        "leader_chg_pct": 2.51,
-        "board_type": "concept"
-      },
-      {
         "code": "300419",
         "name": "云计算",
         "chg_pct": -2.86,
@@ -3179,6 +3541,17 @@
         "turnover_yi": null,
         "leader_name": "格尔软件",
         "leader_chg_pct": 10.01,
+        "board_type": "concept"
+      },
+      {
+        "code": "301632",
+        "name": "农村电商",
+        "chg_pct": -2.86,
+        "up_count": null,
+        "down_count": null,
+        "turnover_yi": null,
+        "leader_name": "芭田股份",
+        "leader_chg_pct": 2.51,
         "board_type": "concept"
       },
       {
@@ -3435,17 +3808,6 @@
         "board_type": "concept"
       },
       {
-        "code": "309183",
-        "name": "AI智能体",
-        "chg_pct": -3.05,
-        "up_count": null,
-        "down_count": null,
-        "turnover_yi": null,
-        "leader_name": "格尔软件",
-        "leader_chg_pct": 10.01,
-        "board_type": "concept"
-      },
-      {
         "code": "300836",
         "name": "乡村振兴",
         "chg_pct": -3.05,
@@ -3454,6 +3816,17 @@
         "turnover_yi": null,
         "leader_name": "五矿发展",
         "leader_chg_pct": 10.0,
+        "board_type": "concept"
+      },
+      {
+        "code": "309183",
+        "name": "AI智能体",
+        "chg_pct": -3.05,
+        "up_count": null,
+        "down_count": null,
+        "turnover_yi": null,
+        "leader_name": "格尔软件",
+        "leader_chg_pct": 10.01,
         "board_type": "concept"
       },
       {
@@ -10259,7 +10632,13 @@
           "fin_buy_yi": 761.65,
           "total_balance_yi": 11747.2
         }
-      ]
+      ],
+      "szse": {
+        "date": "2026-12-24",
+        "fin_balance_yi": 10307.24,
+        "fin_buy_yi": 527.53,
+        "total_balance_yi": 10414.55
+      }
     }
   },
   "overseas_extras": {
@@ -10403,46 +10782,56 @@
         "pair": "美元/人民币",
         "value": 6.68,
         "chg_pct": -0.36
+      },
+      {
+        "pair": "美元/日元",
+        "value": 161.81,
+        "chg_pct": 0.12
+      },
+      {
+        "pair": "美元/韩元",
+        "value": 1332.78,
+        "chg_pct": -0.26
       }
     ]
   },
   "news": {
     "policy": [
       {
-        "title": "商务部就对美两起贸易壁垒调查有关情况答记者问",
-        "source": "东方财富",
-        "published_at": "2026-12-27T17:00:07+08:00",
-        "time": "17:00",
-        "url": "https://finance.eastmoney.com/a/202612273965236060.html",
-        "raw": "【商务部新闻发言人就对美两起贸易壁垒调查有关情况答记者问】答：依据《中华人民共和国对外贸易法》和《对外贸易壁垒调查规则》有关规定，针对美相关对华两起301调查，商务部于今年3月27日宣布对等发起两起贸易壁垒调查，并于9月27日延期3个月至12月27日。立案后，商务部依照有关法律规定，公平、公正、公开地开展调查。截至目前，两案调查已如期完成，商务部已依法得出最终调查结论，将适时公布。",
-        "id": "n_f72db39791",
-        "date_offset": 0,
+        "title": "央行：完善资本市场稳市机制 提供充足流动性保障",
+        "source": "中国证券网",
+        "published_at": "2026-12-26T00:00:00+08:00",
+        "time": "00:00",
+        "url": "https://www.cnstock.com/commonDetail/847990",
+        "raw": "央行：完善资本市场稳市机制 提供充足流动性保障",
+        "id": "n_30cf86ca85",
+        "date_offset": -1,
         "tags": [],
         "note": null,
         "importance": 1
       },
       {
-        "title": "ST合力泰：公司股票收盘价首次低于1元，存在可能因股价低于面值被终止上市的风险",
-        "source": "同花顺",
-        "published_at": "2026-12-27T17:23:02+08:00",
-        "time": "17:23",
-        "url": "https://news.10jqka.com.cn/20261227/c683306939.shtml",
-        "raw": "ST合力泰公告，2026年12月25日公司股票收盘价格为0.91元/股，自2026年12月25日起首次低于人民币1元，公司股票存在可能因股价低于面值被终止上市的风险。根据相关规定，在深圳证券交易所仅发行A股股票的上市公司，通过交易系统连续二十个交易日的股票收盘价均低于1元，深圳证券交易所终止其股票上市交易。本公告为公司可能触发面值退市的第一次终止上市风险提示公告。公司控股股东福建省电子信息集团计划自2026年7月3日起6个月内增持公司股份，增持金额不低于5000万元、不超过1亿元；截至目前已累计增持公司股份4500.96万股，占公司总股本的0.60%，增持金额合计5000.16万元。",
-        "id": "n_3c79c03b43",
-        "date_offset": 0,
+        "title": "证监会拟加强资信评级机构备案管理 对现行要求进行细化和完善",
+        "source": "中国证券网",
+        "published_at": "2026-12-26T00:00:00+08:00",
+        "time": "00:00",
+        "url": "https://www.cnstock.com/commonDetail/847988",
+        "raw": "证监会拟加强资信评级机构备案管理 对现行要求进行细化和完善",
+        "id": "n_c7bb5273e7",
+        "date_offset": -1,
         "tags": [],
         "note": null,
         "importance": 1
       },
       {
-        "title": "商务部：对美两起贸易壁垒调查已如期完成",
-        "source": "同花顺",
-        "published_at": "2026-12-27T17:03:23+08:00",
-        "time": "17:03",
-        "url": "https://news.10jqka.com.cn/20261227/c683306865.shtml",
-        "raw": "商务部新闻发言人就对美两起贸易壁垒调查有关情况答记者问。针对美相关对华两起301调查，商务部于今年3月27日宣布对等发起两起贸易壁垒调查，并于9月27日延期3个月至12月27日。立案后，商务部依照有关法律规定，公平、公正、公开地开展调查。截至目前，两案调查已如期完成，商务部已依法得出最终调查结论，将适时公布。(商务部)",
-        "id": "n_bee0fb2a8a",
-        "date_offset": 0,
+        "title": "证监会就资本市场改革发展稳定相关工作与央行、国务院国资委、金融监管总局等交流",
+        "source": "中国证券网",
+        "published_at": "2026-12-26T00:00:00+08:00",
+        "time": "00:00",
+        "url": "https://www.cnstock.com/commonDetail/847987",
+        "raw": "证监会就资本市场改革发展稳定相关工作与央行、国务院国资委、金融监管总局等交流",
+        "id": "n_f1e2f78894",
+        "date_offset": -1,
         "tags": [],
         "note": null,
         "importance": 1
@@ -10474,6 +10863,19 @@
         "importance": 1
       },
       {
+        "title": "中国证监会就资本市场改革发展稳定相关工作与中国人民银行、国务院国资委、金融监管总局等交流",
+        "source": "证监会",
+        "published_at": "2026-12-25T19:10:26+08:00",
+        "time": "19:10",
+        "url": "https://www.csrc.gov.cn/csrc/c100028/c7680206/content.shtml",
+        "raw": "中国证监会就资本市场改革发展稳定相关工作与中国人民银行、国务院国资委、金融监管总局等交流",
+        "id": "n_b1402dcc6d",
+        "date_offset": -2,
+        "tags": [],
+        "note": null,
+        "importance": 1
+      },
+      {
         "title": "国家统计局关于2026年棉花产量的公告",
         "source": "统计局",
         "published_at": "2026-12-25T00:00:00+08:00",
@@ -10483,34 +10885,6 @@
         "id": "n_3c566781a1",
         "date_offset": -2,
         "tags": [],
-        "note": null,
-        "importance": 1
-      },
-      {
-        "title": "今年前11个月 高技术产业引资同比增长26.5%",
-        "source": "央视新闻联播",
-        "published_at": "2026-12-26T19:00:00+08:00",
-        "time": "19:00",
-        "url": null,
-        "raw": "商务部最新数据显示，今年1—11月，全国新设立外商投资企业近6万家，实际使用外资金额6616.3亿元人民币。其中，高技术产业实际使用外资2799.3亿元人民币，同比增长26.5%，占全国实际使用外资的42.3%，较去年同期提升10.4个百分点。其中，航空航天器及设备制造业、计算机及办公设备制造业、科技成果转化服务、电子及通信设备制造业实际使用外资增长较快。",
-        "id": "n_7635e5f9d7",
-        "date_offset": -1,
-        "tags": [],
-        "note": null,
-        "importance": 1
-      },
-      {
-        "title": "我国建立新药首发价格形成机制 让创新药更快惠及百姓",
-        "source": "央视新闻联播",
-        "published_at": "2026-12-26T19:00:00+08:00",
-        "time": "19:00",
-        "url": null,
-        "raw": "国家医保局近日发布通知，建立新药首发价格形成机制，在价格政策、挂网服务上向高质量创新药品倾斜。“首发价格”是药品上市后首次在省级医药采购平台对外公示的挂网价格。新机制设置了企业自评量表，企业从药学基础、临床需求、循证证据三个维度给自己的新药打分，区分高水平创新药、改良新药、通用名药等不同类型，引导企业合理定价。改革后的新机制引导企业更加关注源头创新和差异化创新，减少低水平重复研发，同时通过统一的信息披露要求，接受同行评议和社会监督，为公平竞争奠定基础。为了让创新药更快惠及百姓，新药首发实行“一省办理、全国通行”。国家医保局遴选北京、河北、上海、广东等10个地区的省级医保部门作为新药首发受理单位，药企任选一地申报即可，不用到各省重复提交材料，首发价格全国共享，大幅压缩新药上市落地周期。新规将于2027年1月1日起实施。",
-        "id": "n_94a4ec9e6e",
-        "date_offset": -1,
-        "tags": [
-          "创新药"
-        ],
         "note": null,
         "importance": 1
       },
@@ -10528,43 +10902,28 @@
         "importance": 1
       },
       {
-        "title": "韩国央行年度声明删除有关利率走向的表述",
-        "source": "华尔街见闻",
-        "published_at": "2026-12-27T13:53:07+08:00",
-        "time": "13:53",
-        "url": "https://wallstreetcn.com/livenews/3221299",
-        "raw": "韩国央行表示，将根据通胀、经济增长和金融稳定情况决定明年的利率路径，同时删除了有关可能进一步加息的表述。韩国央行在阐述2027年政策方向的声明中表示：“由于累积的成本压力持续传导，加上需求侧压力逐步加大，预计通胀将在相当长一段时间内保持在目标水平之上。”声明还称，受出口强劲和国内消费复苏支撑，预计经济增长将保持强劲。不过，决策者在最新声明中删除了有关可能进一步加息的表述，而这一措辞曾出现在11月货币政策会议的声明中。",
-        "id": "n_93ecce4083",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 1
-      },
-      {
-        "title": "海关总署、海南省召开署省会商会议，推动海南自贸港高水平开放高质量发展",
-        "source": "华尔街见闻",
-        "published_at": "2026-12-27T13:22:07+08:00",
-        "time": "13:22",
-        "url": "https://wallstreetcn.com/livenews/3221298",
-        "raw": "12月24日，海关总署、海南省召开第十次署省会商会议。海关总署署长孙梅君指出，海关将继续发挥好职能作用，认真落实中央经济工作会议部署，坚持自主推动、安全韧性、合作共赢，着力打造一个“放得开的便利环境、管得好的特殊区域”，积极塑造对外开放新格局，更好服务海南自由贸易港高标准建设、高质量发展。",
-        "id": "n_a736de6b1c",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 1
-      },
-      {
-        "title": "周末重点速递 | 工信部加快建设新一代通信网，积极推进6G创新发展；券商热议AI驱动下网",
+        "title": "商务部：对美两起贸易壁垒调查结论将适时公布；娃哈哈巢湖工厂关停；CX257航班备降成都",
         "source": "每日经济新闻",
         "published_at": "2026-12-27T00:00:00+08:00",
         "time": "00:00",
-        "url": "https://www.nbd.com.cn/articles/2026-12-27/4688268.html",
-        "raw": "周末重点速递 | 工信部加快建设新一代通信网，积极推进6G创新发展；券商热议AI驱动下网",
-        "id": "n_a44b92643a",
+        "url": "https://www.nbd.com.cn/articles/2026-12-27/4688467.html",
+        "raw": "商务部：对美两起贸易壁垒调查结论将适时公布；娃哈哈巢湖工厂关停；CX257航班备降成都",
+        "id": "n_2920d2ad7d",
         "date_offset": 0,
-        "tags": [
-          "券商"
-        ],
+        "tags": [],
+        "note": null,
+        "importance": 1
+      },
+      {
+        "title": "央行例会催生降准预期！市场在寻找阻力最小的方向——道达对话牛博士",
+        "source": "每日经济新闻",
+        "published_at": "2026-12-27T00:00:00+08:00",
+        "time": "00:00",
+        "url": "https://www.nbd.com.cn/articles/2026-12-27/4688421.html",
+        "raw": "央行例会催生降准预期！市场在寻找阻力最小的方向——道达对话牛博士",
+        "id": "n_d53beee5ac",
+        "date_offset": 0,
+        "tags": [],
         "note": null,
         "importance": 1
       },
@@ -10580,285 +10939,10 @@
         "tags": [],
         "note": null,
         "importance": 1
-      },
-      {
-        "title": "中国宏观经济研究院易信：明年“两新”政策将有进有退 持续优化",
-        "source": "财联社",
-        "published_at": "2026-12-27T14:42:55+08:00",
-        "time": "14:42",
-        "url": "https://api3.cls.cn/share/article/2573650?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【中国宏观经济研究院易信：明年“两新”政策将有进有退 持续优化】财联社12月27日电，年终岁末，“两新”政策走向受到社会广泛关注。近日，多位专家表示，“两新”政策自2024年实施以来，对扩消费、稳投资、惠民生、促转型发挥重要支撑作用，随着当前我国消费发展阶段发生深刻变化，“两新”政策也需要动态优化。中国宏观经济研究院经济研究所收入分配与消费研究室主任、研究员易信表示，政策将突出精准化、精细化，有进有退，持续优化，围绕民生改善、绿色低碳、产业升级、安全韧性等领域着力补短板强弱项，在提升居民生活品质、消除安全隐患等方面发挥更好作用。 （央视新闻）",
-        "id": "n_6b1e4ab714",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 1
-      },
-      {
-        "title": "财联社2026年十大海外财经事件",
-        "source": "财联社",
-        "published_at": "2026-12-27T14:28:17+08:00",
-        "time": "14:28",
-        "url": "https://api3.cls.cn/share/article/2573646?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【财联社2026年十大海外财经事件】财联社12月27日电，波澜壮阔的2026年即将结束。这一年，政治版图的重塑、货币政策的急转、地缘烈火的蔓延与技术范式的剧变交织在一起，构成了一幅跌宕起伏的资本市场长卷。我们见证了旧有叙事的猛烈出清，也目睹了新周期在剧烈阵痛中艰难确立。时至岁末，作为记录者，财联社连续第五年推出十大年度海外财经事件，试图从纷繁复杂的市场脉动中，厘清这一年改写全球资产定价与时代走向的核心线索。",
-        "id": "n_e94ceddafd",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 1
       }
     ],
     "macro": [],
     "company": [
-      {
-        "title": "ST合力泰：12月25日收盘价首次低于1元 公司股票可能因股价低于面值被终止上市",
-        "source": "财联社",
-        "published_at": "2026-12-27T17:16:39+08:00",
-        "time": "17:16",
-        "url": "https://api3.cls.cn/share/article/2573699?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【ST合力泰：12月25日收盘价首次低于1元 公司股票可能因股价低于面值被终止上市】财联社12月27日电，ST合力泰(002217.SZ)公告称，公司股票2026年12月25日收盘价为0.91元/股，首次低于1元，存在可能因股价低于面值被终止上市的风险。根据深交所股票上市规则，若公司股票连续二十个交易日收盘价均低于1元，深交所将终止其股票上市交易，且因触及交易类强制退市情形而终止上市的股票不进入退市整理期。公司控股股东福建省电子信息集团计划增持公司股份，增持金额不低于5000万元、不超过1亿元，截至目前已累计增持4500.96万股，增持金额合计5000.16万元。目前公司各项生产经营活动正常。",
-        "id": "n_70960bae9e",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "重庆钢铁：拟以5亿元至10亿元回购A股股份 其中2.5亿元-5亿元用于减少注册资本",
-        "source": "财联社",
-        "published_at": "2026-12-27T17:12:46+08:00",
-        "time": "17:12",
-        "url": "https://api3.cls.cn/share/article/2573698?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【重庆钢铁：拟以5亿元至10亿元回购A股股份 其中2.5亿元-5亿元用于减少注册资本】财联社12月27日电，重庆钢铁(601005.SH)公告称，公司拟以集中竞价交易方式回购A股股份，回购金额不低于5亿元(含)、不超过10亿元(含)，资金来源为自有资金和自筹资金。回购价格不高于1.55元/股(含)。回购用途分为两部分：为维护公司价值及股东权益的回购金额不低于2.5亿元、不超过5亿元，实施期限为董事会审议通过之日起不超过3个月；减少注册资本的回购金额不低于2.5亿元、不超过5亿元，实施期限为股东会审议通过之日起12个月内。回购股份均在履行法定程序后注销。",
-        "id": "n_3279e101eb",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "盛泰集团：“盛泰转债”可选择回售 回售价格100.25元/张",
-        "source": "东方财富",
-        "published_at": "2026-12-27T17:52:00+08:00",
-        "time": "17:52",
-        "url": "https://finance.eastmoney.com/a/202612273965243341.html",
-        "raw": "【盛泰集团：“盛泰转债”可选择回售 回售价格100.25元/张】盛泰集团公告，公司A股股票自2026年11月7日至2026年12月18日连续三十个交易日的收盘价格低于“盛泰转债”当期转股价格的70%，且“盛泰转债”处于最后两个计息年度，触发有条件回售条款。",
-        "id": "n_00b20ae189",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "生益科技：每10股派6.00元 股权登记日为1月4日",
-        "source": "东方财富",
-        "published_at": "2026-12-27T17:52:00+08:00",
-        "time": "17:52",
-        "url": "https://finance.eastmoney.com/a/202612273965243149.html",
-        "raw": "【生益科技：每10股派6.00元，股权登记日为1月4日】生益科技发布2026年前三季度权益分派实施公告，公司拟向全体股东每10股派发现金红利6.00元（含税），即每股派发现金红利0.60元（含税）。",
-        "id": "n_245c27cb4f",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "金海通：向不特定对象发行可转换公司债券 发行总额8.50亿元",
-        "source": "东方财富",
-        "published_at": "2026-12-27T17:52:00+08:00",
-        "time": "17:52",
-        "url": "https://finance.eastmoney.com/a/202612273965243084.html",
-        "raw": "【金海通：向不特定对象发行可转换公司债券 发行总额8.50亿元】金海通公告，公司获中国证监会同意注册，向不特定对象发行可转换公司债券。本次发行总额为8.50亿元，每张面值100.00元，按面值发行。",
-        "id": "n_4d7a5d3a3c",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "十大机构论市：市场蓄势筑底 静待春季攻势",
-        "source": "东方财富",
-        "published_at": "2026-12-27T17:30:59+08:00",
-        "time": "17:30",
-        "url": "https://finance.eastmoney.com/a/202612273965239769.html",
-        "raw": "【十大机构论市：市场蓄势筑底 静待春季攻势】本周沪指下跌1.71%，深证成指下跌3.85%，创业板指下跌6.37%。下周A股将如何运行？我们汇总了各大机构的最新投资策略，供投资者参考。",
-        "id": "n_8cd41a5116",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "中信建投：2027年开年有望呈现“低量筑底后的结构性修复”",
-        "source": "东方财富",
-        "published_at": "2026-12-27T17:26:34+08:00",
-        "time": "17:26",
-        "url": "https://finance.eastmoney.com/a/202612273965239644.html",
-        "raw": "【中信建投：2027年开年有望呈现“低量筑底后的结构性修复”】中信建投研报指出，2027年开年有望呈现“低量筑底后的结构性修复”，但当前美债利率更高、外部约束更强，修复更可能体现为指数震荡与结构分化，而非全面暴涨；若年末继续缩量，则要预防年前弱、年后补跌的可能风险。",
-        "id": "n_7f837ceb4e",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "冀中能源：拟因信披违法被罚300万元",
-        "source": "东方财富",
-        "published_at": "2026-12-27T16:52:21+08:00",
-        "time": "16:52",
-        "url": "https://finance.eastmoney.com/a/202612273965234287.html",
-        "raw": "【冀中能源：拟因信披违法被罚300万元】12月27日，冀中能源公告，公司及股东峰峰集团、相关当事人于2026年12月27日收到中国证监会河北监管局下发的《行政处罚事先告知书》。经查明，2025年1月公司向峰峰集团支付煤炭预付款16.13亿元，形成关联方非经营性资金占用，占最近一期经审计净资产的7.7%，未及时披露且未在2025年半年度报告、2025年年度报告中披露，存在重大遗漏。",
-        "id": "n_258a04331a",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "ST百利：获许昌旭启豁免债务9054.83万元",
-        "source": "东方财富",
-        "published_at": "2026-12-27T16:45:09+08:00",
-        "time": "16:45",
-        "url": "https://finance.eastmoney.com/a/202612273965232957.html",
-        "raw": "【ST百利：获许昌旭启豁免债务9054.83万元】12月27日，ST百利公告称，公司与许昌旭启签署《债务豁免协议》，获豁免债权合计9054.83万元，该豁免为自愿、无偿、单方面、不附条件且不可撤销，相关衍生债权及共同债务人清偿责任一并免除。本次债务豁免已实施完成，系庭外重组积极进展，有利于降低债务规模、优化资产负债结构，相关会计处理尚需年审会计师确认。",
-        "id": "n_7dfd59b33b",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "德明利：增资宏祺芯已完成工商变更登记 公司持股7.05%",
-        "source": "东方财富",
-        "published_at": "2026-12-27T16:43:00+08:00",
-        "time": "16:43",
-        "url": "https://finance.eastmoney.com/a/202612273965232865.html",
-        "raw": "【德明利：增资宏祺芯已完成工商变更登记 公司持股7.05%】德明利(001309)12月27日披露投资进展公告，公司已与深圳市宏祺芯科技有限责任公司（简称“宏祺芯”）签订增资认购协议、战略合作协议；公司关联方杜铁军、深圳市铭宏芯企业管理合伙企业（有限合伙）已与宏祺芯签订增资认购协议。",
-        "id": "n_6e345468b3",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "永泰能源：拟5000万元—1亿元回购公司股份",
-        "source": "东方财富",
-        "published_at": "2026-12-27T16:27:03+08:00",
-        "time": "16:27",
-        "url": "https://finance.eastmoney.com/a/202612273965227597.html",
-        "raw": "【永泰能源：拟5000万元—1亿元回购公司股份】永泰能源(600157)12月27日公告，公司拟以5000万元—1亿元回购股份，用于注销以减少公司注册资本，回购价格不超过1.9元/股。",
-        "id": "n_5e15bac76f",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "长高电气：子公司合计中标2.71亿元国家电网项目",
-        "source": "东方财富",
-        "published_at": "2026-12-27T16:26:00+08:00",
-        "time": "16:26",
-        "url": "https://finance.eastmoney.com/a/202612273965228573.html",
-        "raw": "【长高电气：子公司合计中标2.71亿元国家电网项目】长高电气(002452)12月27日公告，12月25日，国家电网有限公司电子商务平台发布了中标公告，公司全资子公司湖南长高电气有限公司、湖南长高高压开关有限公司、湖南长高成套电器有限公司、湖南长高森源电力设备有限公司分别在组合电器、隔离开关、开关柜三类产品招标中中标。",
-        "id": "n_273ea485d0",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "华峰测控：提示华峰转债转股投资者适当性风险",
-        "source": "新浪财经",
-        "published_at": "2026-12-27T17:28:08+08:00",
-        "time": "17:28",
-        "url": "https://finance.sina.cn/7x24/2026-12-27/detail-inkfqirc5226606.d.html",
-        "raw": "【华峰测控：提示华峰转债转股投资者适当性风险】华峰测控公告称，公司发行的华峰转债自2026年12月29日起可转换为公司股份，转股期限至2032年6月22日止。公司为科创板上市公司，参与可转债转股的投资者应当符合科创板股票投资者适当性管理要求，不符合要求的可转债持有人不能将所持可转债转换为公司股票，敬请相关投资者关注相应风险。",
-        "id": "n_096f172b59",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "重庆钢铁：拟以5亿元-10亿元回购公司A股股份",
-        "source": "同花顺",
-        "published_at": "2026-12-27T17:23:06+08:00",
-        "time": "17:23",
-        "url": "https://news.10jqka.com.cn/20261227/c683306940.shtml",
-        "raw": "重庆钢铁公告，拟以集中竞价交易方式回购公司A股股份，回购资金总额不低于人民币5亿元（含），不超过人民币10亿元（含），回购价格不高于1.55元/股（含），资金来源为自有资金和自筹资金。回购股份用途为：为维护公司价值及股东权益，回购金额不低于人民币2.5亿元、不超过人民币5亿元，回购的股份在履行法定程序后注销；减少注册资本，回购金额不低于人民币2.5亿元、不超过人民币5亿元。按回购价格上限测算，预计回购股份数量约3.23亿股至6.45亿股，约占公司总股本的3.36%至6.71%。",
-        "id": "n_8d5726176f",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "ST晨鸣：获寿光智晨豁免债务15.86亿元",
-        "source": "同花顺",
-        "published_at": "2026-12-27T17:05:11+08:00",
-        "time": "17:05",
-        "url": "https://news.10jqka.com.cn/20261227/c683306875.shtml",
-        "raw": "ST晨鸣公告称，公司获得寿光市财政局下属全资国有企业寿光智晨资产运营有限公司出具的《债务豁免函》，豁免公司对寿光智晨包括借款在内的债务合计人民币15.86亿元。本次债务豁免为单方面、无条件、无对价、不可撤销、不可变更，豁免后寿光智晨不再以任何形式向公司主张前述债权及相关权利。该事项已经公司董事会审议通过，免于提交股东会审议，不构成关联交易及重大资产重组。本次债务豁免金额将计入本年度资本公积，有助于减轻公司债务负担、优化资产负债结构。",
-        "id": "n_0e077e24e6",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "兴发集团：持股5%以上股东浙江金帆达拟增持不低于2亿元、不超过3.5亿元公司股份",
-        "source": "同花顺",
-        "published_at": "2026-12-27T16:29:08+08:00",
-        "time": "16:29",
-        "url": "https://news.10jqka.com.cn/20261227/c683306767.shtml",
-        "raw": "兴发集团公告，持股5%以上股东浙江金帆达生化股份有限公司持有公司股份1.76亿股，持股比例为14.72%，拟自本公告披露之日起6个月内，通过上海证券交易所系统以集中竞价交易方式，使用银行专项贷款及自有资金增持公司A股股份，增持金额不低于2亿元（含本数），不超过3.5亿元（含本数）。本次增持计划不设增持价格区间，浙江金帆达将根据公司股票价格波动情况及资本市场整体走势择机实施。近日，浙江金帆达收到中国银行股份有限公司杭州市分行出具的《贷款承诺函》，该行同意为其本次增持提供专项贷款支持，贷款金额最高不超过人民币3亿元，贷款期限不超过3年。",
-        "id": "n_c2e7b1535d",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "广东鸿图：拟使用不超10亿元闲置自有资金购买银行本金安全型现金管理产品",
-        "source": "同花顺",
-        "published_at": "2026-12-27T16:29:02+08:00",
-        "time": "16:29",
-        "url": "https://news.10jqka.com.cn/20261227/c683306766.shtml",
-        "raw": "广东鸿图公告，公司第九届董事会第十五次会议审议通过《关于使用暂时闲置自有资金购买银行本金安全型现金管理产品的议案》，同意公司及下属子公司在不影响正常经营的情况下，继续使用暂时闲置自有资金在不超过10亿元额度内购买银行本金安全型现金管理产品，额度内资金可循环使用，投资操作期限自董事会审议通过之日起365天内有效。会议同时审议通过《关于变更财务总监代行人员的议案》。",
-        "id": "n_538d48615d",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "永泰能源：拟以5000万元至1亿元回购股份用于注销",
-        "source": "同花顺",
-        "published_at": "2026-12-27T16:28:50+08:00",
-        "time": "16:28",
-        "url": "https://news.10jqka.com.cn/20261227/c683306765.shtml",
-        "raw": "永泰能源公告，公司第十三届董事会第九次会议审议通过回购股份方案，拟使用5000万元至1亿元自有资金及自筹资金，以集中竞价交易方式回购公司已发行的部分人民币普通股（A股）股票，回购价格不超过1.9元/股，用于注销以减少注册资本。该议案需提请公司2027年第一次临时股东会审议，股东会定于2027年1月12日召开。",
-        "id": "n_f82f1eb7d4",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "德明利：宏祺芯已办理完成本轮融资相关工商变更登记手续 公司持股比例为7.05%",
-        "source": "同花顺",
-        "published_at": "2026-12-27T16:15:21+08:00",
-        "time": "16:15",
-        "url": "https://news.10jqka.com.cn/20261227/c683306715.shtml",
-        "raw": "德明利公告，公司已与宏祺芯签订《增资认购协议》《战略合作协议》，公司投资额约4亿元，关联方杜铁军、铭宏芯分别投资约1亿元、1.01亿元。宏祺芯为全球新型存储芯片企业，主营新型存储器及配套选通器件研发设计与产业化。本次投资及战略合作有助于加强双方“主控芯片＋存储晶圆制造”产业链互补优势，推动新型存储器规模化量产及产业化落地。截至公告披露日，宏祺芯已办理完成本轮融资相关工商变更登记手续，公司持股比例为7.054674%。",
-        "id": "n_ad468ad3bc",
-        "date_offset": 0,
-        "tags": [
-          "半导体"
-        ],
-        "note": null,
-        "importance": 2
-      },
       {
         "title": "纬德信息拟收购海晟融创51%股权 构建“安全＋数字化”业务组合",
         "source": "中国证券报",
@@ -10912,6 +10996,19 @@
         "importance": 3
       },
       {
+        "title": "中国证监会就《加强资信评级机构从事证券评级业务备案管理的规定（征求意见稿）》公开征求意见",
+        "source": "证监会",
+        "published_at": "2026-12-25T17:54:23+08:00",
+        "time": "17:54",
+        "url": "https://www.csrc.gov.cn/csrc/c100028/c7680149/content.shtml",
+        "raw": "中国证监会就《加强资信评级机构从事证券评级业务备案管理的规定（征求意见稿）》公开征求意见",
+        "id": "n_19cfe169f9",
+        "date_offset": -2,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
         "title": "重庆钢铁：拟以集中竞价方式回购A股，金额不低于5亿元不超过10亿元",
         "source": "华尔街见闻",
         "published_at": "2026-12-27T17:14:23+08:00",
@@ -10925,13 +11022,26 @@
         "importance": 3
       },
       {
-        "title": "陈茂波：香港今年经济表现胜于预期",
-        "source": "华尔街见闻",
-        "published_at": "2026-12-27T14:14:28+08:00",
-        "time": "14:14",
-        "url": "https://wallstreetcn.com/livenews/3221300",
-        "raw": "香港特区政府财政司司长陈茂波今日（27日）表示，在中央坚实支持、特区政府与社会各界齐心打拼下，香港今年的经济表现胜于预期。陈茂波指出，香港今年前三季度实质本地生产总值按年增长5.1%，是5年来同期最快；全年增长预测亦上调至4.8%。全球对人工智能相关电子产品的殷切需求，带动贸易强劲增长，内部需求及投资亦表现稳健。",
-        "id": "n_15eb77d468",
+        "title": "3200万股解禁当日大跌近17%！视涯科技，实控人火速提议斥资最高2亿元回购",
+        "source": "每日经济新闻",
+        "published_at": "2026-12-27T00:00:00+08:00",
+        "time": "00:00",
+        "url": "https://www.nbd.com.cn/articles/2026-12-27/4688472.html",
+        "raw": "3200万股解禁当日大跌近17%！视涯科技，实控人火速提议斥资最高2亿元回购",
+        "id": "n_f84a62bfef",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "二度跌破1元！重庆钢铁退市警报再响，董事会通过10亿元回购方案",
+        "source": "每日经济新闻",
+        "published_at": "2026-12-27T00:00:00+08:00",
+        "time": "00:00",
+        "url": "https://www.nbd.com.cn/articles/2026-12-27/4688449.html",
+        "raw": "二度跌破1元！重庆钢铁退市警报再响，董事会通过10亿元回购方案",
+        "id": "n_1731937e6b",
         "date_offset": 0,
         "tags": [],
         "note": null,
@@ -10945,32 +11055,6 @@
         "url": "https://www.nbd.com.cn/articles/2026-12-27/4688389.html",
         "raw": "周一复牌！*ST西旅3.46亿股转增落地，除权参考价5.20元，退市风险仍压顶",
         "id": "n_ab27853358",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "000826，明日起停牌，已锁定退市",
-        "source": "每日经济新闻",
-        "published_at": "2026-12-27T00:00:00+08:00",
-        "time": "00:00",
-        "url": "https://www.nbd.com.cn/articles/2026-12-27/4688324.html",
-        "raw": "000826，明日起停牌，已锁定退市",
-        "id": "n_b3084419c3",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "宗馥莉：“大女主”没有爽文剧本",
-        "source": "每日经济新闻",
-        "published_at": "2026-12-27T00:00:00+08:00",
-        "time": "00:00",
-        "url": "https://www.nbd.com.cn/articles/2026-12-27/4688318.html",
-        "raw": "宗馥莉：“大女主”没有爽文剧本",
-        "id": "n_692f0e05b2",
         "date_offset": 0,
         "tags": [],
         "note": null,
@@ -11198,38 +11282,6 @@
         "importance": 3
       },
       {
-        "title": "*ST同辉:公司章程",
-        "source": "北交所公告",
-        "published_at": "2026-12-25T00:00:00+08:00",
-        "time": "00:00",
-        "url": "https://www.bse.cn/disclosure/2026/2026-12-25/4259d6ae35db492b995df20939c1d122.pdf",
-        "raw": "[临时公告]*ST同辉:公司章程",
-        "code": "920090",
-        "name": "*ST同辉",
-        "ann_id": "4259d6ae35db492b995df20939c1d122",
-        "id": "n_202d130637",
-        "date_offset": -2,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "天广实:中国国际金融股份有限公司关于北京天广实生物技术股份有限公司调整募集资金投资项目拟投入募集资金金额的核查意见",
-        "source": "北交所公告",
-        "published_at": "2026-12-25T00:00:00+08:00",
-        "time": "00:00",
-        "url": "https://www.bse.cn/disclosure/2026/2026-12-25/adecbf1011694205ae17138b12782254.pdf",
-        "raw": "[临时公告]天广实:中国国际金融股份有限公司关于北京天广实生物技术股份有限公司调整募集资金投资项目拟投入募集资金金额的核查意见",
-        "code": "920319",
-        "name": "天广实",
-        "ann_id": "adecbf1011694205ae17138b12782254",
-        "id": "n_7bb9971be9",
-        "date_offset": -2,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
         "title": "ST合力泰：关于公司股票存在可能因股价低于面值被终止上市的风险提示公告",
         "source": "深交所公告",
         "published_at": "2026-12-26T00:00:00+08:00",
@@ -11438,38 +11490,6 @@
         "importance": 3
       },
       {
-        "title": "天能重工：独立董事候选人声明与承诺（宋晓华）",
-        "source": "深交所公告",
-        "published_at": "2026-12-26T00:00:00+08:00",
-        "time": "00:00",
-        "url": "https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-12-26/2a0962cb-3245-409a-a1a8-e6bcb3fb9d7d.PDF",
-        "raw": "天能重工：独立董事候选人声明与承诺（宋晓华）",
-        "code": "300569",
-        "name": "天能重工",
-        "ann_id": "1225747697",
-        "id": "n_afb3cf7ddc",
-        "date_offset": -1,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "天能重工：关于召开2027年第一次临时股东会的通知",
-        "source": "深交所公告",
-        "published_at": "2026-12-26T00:00:00+08:00",
-        "time": "00:00",
-        "url": "https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-12-26/137a7b2e-3af1-427d-afac-854fca17518a.PDF",
-        "raw": "天能重工：关于召开2027年第一次临时股东会的通知",
-        "code": "300569",
-        "name": "天能重工",
-        "ann_id": "1225747696",
-        "id": "n_7e99f0a7ef",
-        "date_offset": -1,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
         "title": "联诚精密：请问公司回购计划，目前什么进展",
         "source": "互动易",
         "published_at": "2026-12-25T20:46:03+08:00",
@@ -11654,29 +11674,27 @@
         "importance": 3
       },
       {
-        "title": "信维通信：OpenAi近期推出端侧AI产品，据贵公司公告里明确四季度已经新增北美客户端侧AI批量量产，请问除了之前AI眼镜、AI头盔明确供应Meta以外，这次新增批量生产的端侧AI公司是否是Openai，如果贵司遵守供应链保密条款，如果不是",
-        "source": "互动易",
-        "published_at": "2026-12-25T20:46:03+08:00",
-        "time": "20:46",
-        "url": "https://irm.cninfo.com.cn/ircs/question/questionDetail?questionId=2430642475554873344",
-        "raw": "问：OpenAi近期推出端侧AI产品，据贵公司公告里明确四季度已经新增北美客户端侧AI批量量产，请问除了之前AI眼镜、AI头盔明确供应Meta以外，这次新增批量生产的端侧AI公司是否是Openai，如果贵司遵守供应链保密条款，如果不是Openai可以明确澄清不是，如果是则可以继续沿用之前的模糊说法！请公司本着对投资者负责的态度，明确澄清说明！ 答：尊敬的投资者，您好！公司此前持续拓展端侧AI、智能硬件方面的业务合作，即将迎来对北美新客户的新品交付。公司为客户多款终端产品都有提供包括天线、精密结构件等产品。后续，公司将紧密围绕客户需求，继续积极投入资源进行研发和业务合作，争取为客户提供更多高价值解决方案。感谢您的关注！",
-        "code": "300136",
-        "id": "n_7e92a3d362",
-        "date_offset": -2,
+        "title": "ST合力泰：12月25日收盘价首次低于1元 公司股票可能因股价低于面值被终止上市",
+        "source": "财联社",
+        "published_at": "2026-12-27T17:16:39+08:00",
+        "time": "17:16",
+        "url": "https://api3.cls.cn/share/article/2573699?os=web&sv=8.4.6&app=CailianpressWeb",
+        "raw": "【ST合力泰：12月25日收盘价首次低于1元 公司股票可能因股价低于面值被终止上市】财联社12月27日电，ST合力泰(002217.SZ)公告称，公司股票2026年12月25日收盘价为0.91元/股，首次低于1元，存在可能因股价低于面值被终止上市的风险。根据深交所股票上市规则，若公司股票连续二十个交易日收盘价均低于1元，深交所将终止其股票上市交易，且因触及交易类强制退市情形而终止上市的股票不进入退市整理期。公司控股股东福建省电子信息集团计划增持公司股份，增持金额不低于5000万元、不超过1亿元，截至目前已累计增持4500.96万股，增持金额合计5000.16万元。目前公司各项生产经营活动正常。",
+        "id": "n_70960bae9e",
+        "date_offset": 0,
         "tags": [],
         "note": null,
         "importance": 3
       },
       {
-        "title": "红相股份：董秘请回答:公司公告显示前三季度亏损及经营现金流为负，请问四季度改善措施",
-        "source": "互动易",
-        "published_at": "2026-12-25T20:46:03+08:00",
-        "time": "20:46",
-        "url": "https://irm.cninfo.com.cn/ircs/question/questionDetail?questionId=2430143134844821504",
-        "raw": "问：董秘请回答:公司公告显示前三季度亏损及经营现金流为负，请问四季度改善措施。谢谢。 答：您好！公司2026年前三季度归母净利润及经营现金流为负主要受部分业务板块新签订单及交付节奏放缓、计提应收款项信用减值损失、政府补助减少等因素综合影响。针对该些情况，公司已采取的应对措施包括：（1）在保障现有客户订单需求、深化与现有客户合作的同时，积极拓展新的市场渠道，努力争取扩大订单来源。（2）加强产品质量与成本管控、优化人员与薪酬结构。（3）加大应收账款催收频次和力度，优化公司整体账龄结构，减少坏账损失。公司生产经营正常，各项工作有序开展。四季度具体经营情况及全年业绩请以公司后续披露的定期报告为准。",
-        "code": "300427",
-        "id": "n_1abb2f78af",
-        "date_offset": -2,
+        "title": "重庆钢铁：拟以5亿元至10亿元回购A股股份 其中2.5亿元-5亿元用于减少注册资本",
+        "source": "财联社",
+        "published_at": "2026-12-27T17:12:46+08:00",
+        "time": "17:12",
+        "url": "https://api3.cls.cn/share/article/2573698?os=web&sv=8.4.6&app=CailianpressWeb",
+        "raw": "【重庆钢铁：拟以5亿元至10亿元回购A股股份 其中2.5亿元-5亿元用于减少注册资本】财联社12月27日电，重庆钢铁(601005.SH)公告称，公司拟以集中竞价交易方式回购A股股份，回购金额不低于5亿元(含)、不超过10亿元(含)，资金来源为自有资金和自筹资金。回购价格不高于1.55元/股(含)。回购用途分为两部分：为维护公司价值及股东权益的回购金额不低于2.5亿元、不超过5亿元，实施期限为董事会审议通过之日起不超过3个月；减少注册资本的回购金额不低于2.5亿元、不超过5亿元，实施期限为股东会审议通过之日起12个月内。回购股份均在履行法定程序后注销。",
+        "id": "n_3279e101eb",
+        "date_offset": 0,
         "tags": [],
         "note": null,
         "importance": 3
@@ -11693,127 +11711,6 @@
         "tags": [],
         "note": null,
         "importance": 3
-      },
-      {
-        "title": "益方生物：签订诺美昔替尼商业化合作协议 获2.5亿元首付款及最高12.45亿元里程碑款项",
-        "source": "财联社",
-        "published_at": "2026-12-27T16:49:12+08:00",
-        "time": "16:49",
-        "url": "https://api3.cls.cn/share/article/2573693?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【益方生物：签订诺美昔替尼商业化合作协议 获2.5亿元首付款及最高12.45亿元里程碑款项】财联社12月27日电，益方生物(688382.SH)公告称，公司近日与江苏先声药业签订《D-2570商业权益合作协议》，授予其在中国大陆地区商业化诺美昔替尼(D-2570)的独家权益，公司将获得2.50亿元首付款，以及合计不超过12.45亿元的研发里程碑、技术转移里程碑及销售里程碑款项。同时，公司与先声药业签订《独家许可和合作协议》，独家许可其在香港、澳门及台湾地区开发、制造、商业化诺美昔替尼(D-2570)，公司将获得5,000万元首付款及阶梯式特许权使用费。诺美昔替尼(D-2570)为公司自主研发的靶向TYK2口服选择性抑制剂，用于治疗银屑病等自身免疫性疾病，目前正在进行注册性三期临床研究。本次交易不构成关联交易及重大资产重组。",
-        "id": "n_5f0b959e10",
-        "date_offset": 0,
-        "tags": [
-          "创新药"
-        ],
-        "note": null,
-        "importance": 2
-      },
-      {
-        "title": "视涯科技：实控人顾铁提议1亿元-2亿元回购公司股份",
-        "source": "财联社",
-        "published_at": "2026-12-27T15:42:00+08:00",
-        "time": "15:42",
-        "url": "https://api3.cls.cn/share/article/2573675?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【视涯科技：实控人顾铁提议1亿元-2亿元回购公司股份】财联社12月27日电，视涯科技(688781.SH)公告称，公司实际控制人、董事长顾铁提议公司以自有资金或自筹资金通过集中竞价交易方式回购公司已发行的部分A股股份，回购资金总额不低于1亿元(含)，不超过2亿元(含)，回购股份将用于员工持股计划或股权激励，回购价格不高于董事会审议通过回购方案前30个交易日公司股票交易均价的150%，回购期限为自董事会审议通过回购方案之日起12个月内。",
-        "id": "n_fca2b5d479",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "ST棕榈：中豫产投拟以1.30元/股部分要约收购5%股份",
-        "source": "财联社",
-        "published_at": "2026-12-27T15:38:23+08:00",
-        "time": "15:38",
-        "url": "https://api3.cls.cn/share/article/2573671?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【ST棕榈：中豫产投拟以1.30元/股部分要约收购5%股份】财联社12月27日电，ST棕榈(002431.SZ)公告称，公司收到中豫产投出具的要约收购报告书，中豫产投拟向除收购人及其一致行动人以外的公司全体股东发出部分要约，预定收购公司股份90,120,300股，占公司总股本的5.00%，要约收购价格为1.30元/股，所需资金总额预计不超过1.17亿元。本次要约收购基于对上市公司价值的认可，不以终止上市地位为目的。收购人一致行动人豫资保障房现持有公司29.99%股份，为控股股东，拟将所持5.00%股份无偿划转至中豫产投。要约收购完成后，收购人及其一致行动人合计最多持有公司34.99%股份。",
-        "id": "n_c7b9bd222e",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "迪安诊断：拟变更公司证券简称为迪安健康",
-        "source": "财联社",
-        "published_at": "2026-12-27T15:36:29+08:00",
-        "time": "15:36",
-        "url": "https://api3.cls.cn/share/article/2573670?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【迪安诊断：拟变更公司证券简称为迪安健康】财联社12月27日电，迪安诊断(300244.SZ)公告称，公司拟变更公司名称为迪安健康科技集团股份有限公司，证券简称变更为迪安健康，证券代码保持不变。同时拟变更经营范围，新增互联网数据服务、大数据服务、软件开发、健康咨询服务等经营项目，并修订《公司章程》，拟增设副董事长一职。本次变更基于公司主营业务延伸发展与战略升级需要，不涉及主营业务调整，尚需提交股东会审议。",
-        "id": "n_6897cd8c65",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "*ST西旅：重整计划资本公积金转增股本实施完成 股票12月28日复牌",
-        "source": "财联社",
-        "published_at": "2026-12-27T15:35:26+08:00",
-        "time": "15:35",
-        "url": "https://api3.cls.cn/share/article/2573668?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【*ST西旅：重整计划资本公积金转增股本实施完成 股票12月28日复牌】财联社12月27日电，*ST西旅(000610.SZ)公告称，公司重整计划资本公积金转增股本已实施完成，以现有总股本2.37亿股为基数，按每10股转增14.6股的比例共转增3.46亿股，公司总股本增至5.82亿股。转增股份已全部登记至管理人破产企业财产处置专用账户。经申请，公司股票将于12月28日开市起复牌，复牌开盘参考价调整为5.20元/股。公司提示，重整计划执行期间如不执行或不能执行将被宣告破产，股票面临终止上市风险；若2026年度出现相关规则规定情形，深交所将决定终止公司股票上市。",
-        "id": "n_cc77d4a501",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "马斯克：首次股票发放后认领特朗普账户的美国儿童 SpaceX将会尽快发放2股股票",
-        "source": "财联社",
-        "published_at": "2026-12-27T15:15:54+08:00",
-        "time": "15:15",
-        "url": "https://api3.cls.cn/share/article/2573661?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【马斯克：首次股票发放后认领特朗普账户的美国儿童 SpaceX将会尽快发放2股股票】财联社12月27日电，12月27日，马斯克在社交平台发文称，对于上周首批股票发放后完成账户认领的美国儿童，SpaceX将尽快向每人发放2股公司股票。据报道，按照SpaceX最近一个交易日155.15美元的收盘价计算，这2股股票价值约310美元（约合人民币2080元）。",
-        "id": "n_41dc5dc29e",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "陈茂波：香港前三季度经济增速近5年最快 今年经济表现胜于预期",
-        "source": "财联社",
-        "published_at": "2026-12-27T14:17:24+08:00",
-        "time": "14:17",
-        "url": "https://api3.cls.cn/share/article/2573645?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【陈茂波：香港前三季度经济增速近5年最快 今年经济表现胜于预期】财联社12月27日电，香港特区政府财政司司长陈茂波今日（27日）表示，在中央坚实支持、特区政府与社会各界齐心打拼下，香港今年的经济表现胜于预期。陈茂波指出，香港今年前三季度实质本地生产总值按年增长5.1%，是5年来同期最快；全年增长预测亦上调至4.8%。全球对人工智能相关电子产品的殷切需求，带动贸易强劲增长，内部需求及投资亦表现稳健。展望2027年，陈茂波认为，外围环境仍充满变数，特区政府会以底线思维做好准备，管理风险，与社会各界携手把握机遇，在积极融入和服务国家发展大局的同时，为香港发展开启新篇章。 （大湾区之声）",
-        "id": "n_4ad1c54f81",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "普京：确保经济稳定是俄政府今年最主要成绩",
-        "source": "财联社",
-        "published_at": "2026-12-27T14:03:49+08:00",
-        "time": "14:03",
-        "url": "https://api3.cls.cn/share/article/2573639?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【普京：确保经济稳定是俄政府今年最主要成绩】财联社12月27日电，俄罗斯总统普京25日在会见俄联邦政府各部门负责人时表示，今年以来，俄联邦和地方政府经受住了诸多挑战和考验，取得的最主要成绩是确保了俄经济稳定。未来俄经济增长的根基是发展国内市场、扩大国内需求。",
-        "id": "n_873c4298cb",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "银河证券：港股建议关注物理AI与机器人、AI应用端和算力硬件等",
-        "source": "财联社",
-        "published_at": "2026-12-27T13:49:37+08:00",
-        "time": "13:49",
-        "url": "https://api3.cls.cn/share/article/2573637?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【银河证券：港股建议关注物理AI与机器人、AI应用端和算力硬件等】财联社12月27日电，银河证券研报指出，港股跨年“躁动”的基础并不牢固，更可能呈现区间整固、结构分化的格局。下周港股投资主线大概率维持震荡筑底格局，结构性行情以红利防御与超跌反弹的轮动为主，核心约束来自美联储1月加息的高确定性压制，以及科技板块解禁压力与业绩真空期的叠加。建议关注：（1）防御资产的高低切换与红利底仓。在利率高位、风险偏好收缩的环境下，运营商、公用事业、高股息必选消费的防御价值延续。（2）物理AI与机器人。受OpenAI发布GPT-Ada、英伟达SuperSONIC等物理AI模型迭代及机器人产业催化驱动。（3）AI应用端和算力硬件。AI应用和互联网估值处于历史极低分位，但右侧信号未现；算力硬件投资的方向集中在国产替代与供给瓶颈两条主线，国产AI芯片、先进封装、半导体设备受益于自主可控逻辑，光模块与PCB受益于2",
-        "id": "n_63b4cf068b",
-        "date_offset": 0,
-        "tags": [
-          "半导体"
-        ],
-        "note": null,
-        "importance": 2
       },
       {
         "title": "8-1发行人及中介机构关于首轮审核问询函的回复(英韧科技股份有限公司)",
@@ -11909,39 +11806,52 @@
     ],
     "flash": [
       {
-        "title": "广东清花高速今天正式开通运行",
-        "source": "财联社",
-        "published_at": "2026-12-27T17:43:50+08:00",
-        "time": "17:43",
-        "url": "https://api3.cls.cn/share/article/2573704?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【广东清花高速今天正式开通运行】财联社12月27日电，今天（12月27日），连接广东省广州市和清远市的一条新通道——清花高速正式开通运行。清花高速通车后，清远市清新区至广州市花都区通行时间缩短约20分钟，粤港澳大湾区对清远的辐射带动作用进一步增强，为沿线产业联动、城乡融合和文旅发展打开新空间。 （央视新闻）",
-        "id": "n_71d5910ab5",
+        "title": "习近平主席促进中外人民友好事业谱新篇",
+        "source": "中国证券网",
+        "published_at": "2026-12-26T00:00:00+08:00",
+        "time": "00:00",
+        "url": "https://www.cnstock.com/commonDetail/848023",
+        "raw": "习近平主席促进中外人民友好事业谱新篇",
+        "id": "n_b86e39ab20",
+        "date_offset": -1,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "1—11月份全国规模以上工业企业利润增长14.8%",
+        "source": "中国证券网",
+        "published_at": "2026-12-27T10:14:46+08:00",
+        "time": "10:14",
+        "url": "https://www.cnstock.com/commonDetail/848042",
+        "raw": "1—11月份全国规模以上工业企业利润增长14.8%",
+        "id": "n_e69f156d54",
         "date_offset": 0,
         "tags": [],
         "note": null,
         "importance": 3
       },
       {
-        "title": "上海多区发布低温、霜冻预警",
-        "source": "财联社",
-        "published_at": "2026-12-27T17:42:18+08:00",
-        "time": "17:42",
-        "url": "https://api3.cls.cn/share/article/2573703?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【上海多区发布低温、霜冻预警】财联社12月27日电，上海市气象台2026年12月27日17时00分发布中心城区低温蓝色预警信号：预计明天早晨中心城区大部最低气温将降至0℃以下，请敏感人群做好防寒保暖措施。金山区、崇明区、奉贤区、青浦区、松江区、嘉定区、闵行区、宝山区先后发布低温黄色和霜冻黄色预警信号。浦东新区发布低温蓝色预警信号。",
-        "id": "n_c5204c86cf",
+        "title": "SK海力士：HBM4E，提前启动量产",
+        "source": "中国证券网",
+        "published_at": "2026-12-27T10:14:46+08:00",
+        "time": "10:14",
+        "url": "https://www.cnstock.com/commonDetail/848046",
+        "raw": "SK海力士：HBM4E，提前启动量产",
+        "id": "n_3335606906",
         "date_offset": 0,
         "tags": [],
         "note": null,
         "importance": 3
       },
       {
-        "title": "风口研报·公司 公司人形机器人丝杠已具备规模化量产条件，正积极开展头部机器人客户样件开发与送样，有望逐步上量并打造第二增长曲线；另有公司多款光模块设备份额位列全球前二",
-        "source": "财联社",
-        "published_at": "2026-12-27T17:35:11+08:00",
-        "time": "17:35",
-        "url": "https://api3.cls.cn/share/article/2573684?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "①公司人形机器人丝杠已具备规模化量产条件，正积极开展头部机器人客户样件开发与送样，有望逐步上量并打造第二增长曲线；\n②公司多款光模块设备份额位列全球前二，并积极推进半导体设备布局，未来业绩可见度与发展潜力均充足。",
-        "id": "n_29a9cd42d3",
+        "title": "688652，11.55亿元加码半导体设备产能",
+        "source": "中国证券网",
+        "published_at": "2026-12-27T13:14:46+08:00",
+        "time": "13:14",
+        "url": "https://www.cnstock.com/commonDetail/848049",
+        "raw": "688652，11.55亿元加码半导体设备产能",
+        "id": "n_d80167ceef",
         "date_offset": 0,
         "tags": [
           "半导体"
@@ -11950,45 +11860,82 @@
         "importance": 2
       },
       {
-        "title": "机构论后市丨春季躁动行情仍值得期待 关注“杠铃”策略",
-        "source": "东方财富",
-        "published_at": "2026-12-27T17:55:10+08:00",
-        "time": "17:55",
-        "url": "https://finance.eastmoney.com/a/202612273965243476.html",
-        "raw": "【机构论后市丨春季躁动行情仍值得期待；关注“杠铃”策略】沪指本周累计跌1.71%，深成指累计跌3.85%，创业板指累计跌6.37%，科创综指累计跌7.36%。A股后市怎么走？看看机构怎么说。",
-        "id": "n_be82037bef",
+        "title": "法国雷诺因起火风险要求逾千辆电动汽车停驶",
+        "source": "中国证券网",
+        "published_at": "2026-12-27T13:14:46+08:00",
+        "time": "13:14",
+        "url": "https://www.cnstock.com/commonDetail/848051",
+        "raw": "法国雷诺因起火风险要求逾千辆电动汽车停驶",
+        "id": "n_a013fb8aee",
         "date_offset": 0,
         "tags": [],
         "note": null,
         "importance": 3
       },
       {
-        "title": "看好中国资产！外资密集开展调研",
-        "source": "新浪财经",
-        "published_at": "2026-12-27T17:49:06+08:00",
-        "time": "17:49",
-        "url": "https://finance.sina.cn/7x24/2026-12-27/detail-inkfqirc5234200.d.html",
-        "raw": "【看好中国资产！外资密集开展调研】Wind数据显示，从7月1日至12月27日，下半年已有601家外资机构出现在A股上市公司调研名单中，累计调研A股公司4572次，覆盖849只股票，参与机构数量和调研频次均较上半年有所增加，显示出外资机构对中国公司的关注度在上升。（中证金牛座）",
-        "id": "n_6b790ac763",
-        "date_offset": 0,
+        "title": "A股高股息红利股持续活跃 机构：春季行情有望成为全年重要布局窗口",
+        "source": "中国证券网",
+        "published_at": "2026-12-26T00:00:00+08:00",
+        "time": "00:00",
+        "url": "https://www.cnstock.com/commonDetail/847995",
+        "raw": "A股高股息红利股持续活跃 机构：春季行情有望成为全年重要布局窗口",
+        "id": "n_d61d6468b8",
+        "date_offset": -1,
         "tags": [],
         "note": null,
         "importance": 3
       },
       {
-        "title": "全国首条8英寸硅光量产线落地苏州",
-        "source": "同花顺",
-        "published_at": "2026-12-27T15:55:27+08:00",
-        "time": "15:55",
-        "url": "https://news.10jqka.com.cn/20261227/c683306653.shtml",
-        "raw": "据苏州高新区发布，12月26日，太湖光谷集成光路重大平台——星钥光子8英寸硅光量产线正式通线。据悉，从今年3月开工到正式通线，耗时仅9个月。据介绍，这条采用8英寸90nm制程的产线，布局了低损耗氮化硅波导、锗/锗硅外延生长等关键工艺，投用后可提供多材料体系的先进硅光制造代工服务，年产6万片硅光芯片。（人民财讯）",
-        "id": "n_faf6b3a7e4",
-        "date_offset": 0,
-        "tags": [
-          "半导体"
-        ],
+        "title": "消费主题基金逆势反弹 谁在买入消费股",
+        "source": "中国证券网",
+        "published_at": "2026-12-26T00:00:00+08:00",
+        "time": "00:00",
+        "url": "https://www.cnstock.com/commonDetail/847994",
+        "raw": "消费主题基金逆势反弹 谁在买入消费股",
+        "id": "n_bc56d120dc",
+        "date_offset": -1,
+        "tags": [],
         "note": null,
-        "importance": 2
+        "importance": 3
+      },
+      {
+        "title": "年末债券型ETF资金面分化 万亿元“关口”反复拉锯",
+        "source": "中国证券网",
+        "published_at": "2026-12-26T00:00:00+08:00",
+        "time": "00:00",
+        "url": "https://www.cnstock.com/commonDetail/847992",
+        "raw": "年末债券型ETF资金面分化 万亿元“关口”反复拉锯",
+        "id": "n_5e951ef9f1",
+        "date_offset": -1,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "伊拉克武装组织称袭击美军驻科威特基地",
+        "source": "中国证券网",
+        "published_at": "2026-12-26T00:00:00+08:00",
+        "time": "00:00",
+        "url": "https://www.cnstock.com/commonDetail/847985",
+        "raw": "伊拉克武装组织称袭击美军驻科威特基地",
+        "id": "n_6fd3ed0fa6",
+        "date_offset": -1,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "从“争规模”到“重回报”——2026公募基金行业“破局之年”",
+        "source": "中国证券网",
+        "published_at": "2026-12-26T00:00:00+08:00",
+        "time": "00:00",
+        "url": "https://www.cnstock.com/topicDetail/844463",
+        "raw": "从“争规模”到“重回报”——2026公募基金行业“破局之年”",
+        "id": "n_4cdef21141",
+        "date_offset": -1,
+        "tags": [],
+        "note": null,
+        "importance": 3
       },
       {
         "title": "西安奕材启动武汉、合肥双基地扩产",
@@ -12110,73 +12057,6 @@
         "importance": 3
       },
       {
-        "title": "今年以来全国省际贸易持续向好",
-        "source": "央视新闻联播",
-        "published_at": "2026-12-26T19:00:00+08:00",
-        "time": "19:00",
-        "url": null,
-        "raw": "国家税务总局发布的最新发票数据显示，今年以来，全国省际贸易持续向好，国内区域间商品要素流动更加顺畅，全国统一大市场建设稳步推进。前11个月，省际贸易销售额占全部销售额的比重为41.4%，同比提高0.3个百分点。其中，先进制造业省际贸易增长较快，集成电路、锂离子电池、电子专用材料省际销售额同比分别增长57.8%、43.1%和71.3%。同时，跨省异地销售经营主体户数较快增长。前11个月，全国跨省异地销售的涉税经营主体户数同比增长10%，占发生销售行为总户数的比重为58.7%，较去年同期提高1.8个百分点。交通物流省际运输也在稳步增长。前11个月，交通运输仓储和邮政业省际销售额同比增长9.1%，快于同行业销售额总体增速0.7个百分点。",
-        "id": "n_f064107410",
-        "date_offset": -1,
-        "tags": [
-          "半导体"
-        ],
-        "note": null,
-        "importance": 2
-      },
-      {
-        "title": "各地有序推进高标准农田建设",
-        "source": "央视新闻联播",
-        "published_at": "2026-12-26T19:00:00+08:00",
-        "time": "19:00",
-        "url": null,
-        "raw": "各地利用冬闲期，因地制宜加紧推进高标准农田建设，为来年农业丰收夯实基础。持续扩大高标准农田覆盖面。四川南充地处川中丘陵，当地针对坡地进行削坡平整、回填夯实、田埂修筑，今年计划将40多万亩零散坡田改造成田面规整的水平梯田。不断巩固提升粮食生产能力。在辽宁朝阳，当地将高标准农田建设与玉米单产提升工程有机结合。今年实施建设的73万亩高标准农田，在具备灌溉条件的基础上，将配套水肥精准调控设施，预计明年玉米“吨粮田”面积将大幅提升。内蒙古着力提升农业用水效率。今年新开工建设的709万亩高标准农田，依据当地用水条件，以旱能灌、涝能排、渠相通为标准做好配套。在通辽科尔沁区，管沟开挖等工作稳步推进，确保高效节水灌溉设施在春播前全面投用。江西统筹做好高标准农田的建设和管护，眼下正组织4.3万多名管护人员，对3180多万亩高标准农田的机耕道破损、排灌设施故障等进行巡查，已清淤、清杂沟渠超12万公里，修复各类设",
-        "id": "n_278016da44",
-        "date_offset": -1,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "探索“深蓝” 我国海洋装备创新能力持续增强",
-        "source": "央视新闻联播",
-        "published_at": "2026-12-26T19:00:00+08:00",
-        "time": "19:00",
-        "url": null,
-        "raw": "今年以来，我国深入实施深海工程，感知深海、探索深海的装备越来越丰富，推动海洋资源开发能力同步提升。现在您看到的这个“庞然大物”就是我国首个海上注碳增气技术示范应用工程的中心平台，它重达1.7万吨，高度相当于28层楼，甲板面积超过1万平方米。它不仅能够采集海底的天然气，还能捕捉生产过程中的二氧化碳，回注到地下。封存进海底的二氧化碳还能把地层里难采的天然气给“挤”出来，让整个气田的采收率提升12%。这背后，是我国海洋装备研发制造水平的整体提升。这个月，我国深海装备接连刷新纪录：近日，“海牛Ⅲ号”海底钻机系统完成海试，将世界深海地质钻探最大作业水深推进到7742.5米；深海遥控潜水器“海马”号完成第1000次下潜，作业范围已可覆盖全球98%的海域。今年以来，我国持续加强海洋科技创新，强化海洋战略科技力量，谋划实施深海、极地等国家科技重大项目，为海洋装备研发提供有力支撑。数据显示，今年前三季度，我",
-        "id": "n_f6162d6159",
-        "date_offset": -1,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "新场景新业态 北方冰雪游持续升温",
-        "source": "央视新闻联播",
-        "published_at": "2026-12-26T19:00:00+08:00",
-        "time": "19:00",
-        "url": null,
-        "raw": "入冬以来，北方多地持续打造新场景、新业态，带动冰雪旅游持续升温。近日，多项高规格冰雪赛事在河北崇礼举行。专业运动员的精彩对决，引来不少滑雪爱好者一边观赛、一边体验滑雪。这个新雪季，崇礼依托9座高标准滑雪场，围绕各类雪上赛事，不断丰富业态、提升服务，带动酒店民宿、餐饮零售、雪具租赁等配套消费同步走高。今年冬天，吉林投放3000万元冰雪旅游消费券，覆盖滑雪场、A级景区、温泉商家等消费场景，同时整合全省漂流、冰浮等特色玩法，引导游客多地游览、多天停留。黑龙江双鸭山挖掘满族剪纸、赫哲族渔猎文化等本土非遗资源，推动非遗与冰雪场景融合，丰富大家游玩体验。山西太原的滑雪场不断完善设施，延长开放时间，上线夜滑项目，满足游客错峰滑雪需求。最近，新疆多地义务教育阶段学校错峰放“雪假”，各大滑雪场推出“冰雪+研学”“冰雪+亲子”等多元融合业态，同步还有雪具租赁、教练指导等优惠，吸引了不少家庭走进雪场，体验冰雪运",
-        "id": "n_d4dbd99d6e",
-        "date_offset": -1,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "超强厄尔尼诺持续 拉美和非洲多国遭遇洪水等灾害",
-        "source": "央视新闻联播",
-        "published_at": "2026-12-26T19:00:00+08:00",
-        "time": "19:00",
-        "url": null,
-        "raw": "超强厄尔尼诺持续影响拉美国家。厄瓜多尔基础设施和交通部25日表示，该国沿海省份埃斯梅拉达斯日前遭遇强降雨及山体滑坡等灾害，造成至少17人死亡。该省多处河流泛滥，部分基础设施临时关闭。据厄瓜多尔国家风险管理秘书处25日公布的最新数据，自该国8月29日宣布进入厄尔尼诺现象红色警报状态以来，相关死亡人数已达101人，累计受影响人数超过37万人。在巴拉圭，强降雨导致该国河流水位不断上涨。巴拉圭国家航运与港口管理局的最新监测数据显示，巴拉圭河亚松森港河段水位25日升至9.03米，创下历史最高纪录。为应对超强厄尔尼诺带来的灾害，巴拉圭已宣布进入120天的气候灾害状态。非洲多国也受到超强厄尔尼诺影响。刚果（金）首都金沙萨近日因强降雨引发洪灾，已造成115人死亡。该国气象部门表示，金沙萨及南部地区降雨量呈现高于正常水平的趋势，这种情况可能持续至2027年3月。莫桑比克部分地区近日则出现严重干旱，当地农民生",
-        "id": "n_7078564788",
-        "date_offset": -1,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
         "title": "阿尔茨海默病重磅新药启用",
         "source": "华尔街见闻",
         "published_at": "2026-12-27T16:41:03+08:00",
@@ -12184,84 +12064,6 @@
         "url": "https://wallstreetcn.com/livenews/3221317",
         "raw": "12月27日，治疗阿尔茨海默病的仑卡奈单抗皮下自动注射笔在国家神经疾病医学中心、首都医科大学宣武医院神经疾病高创中心开出全国首张处方，这标志着该皮下剂型在先行先试、国家药监局正式获批之后，进入了常规医疗服务体系。首批20余名经过严格筛选的早期阿尔茨海默病患者将陆续在宣武医院门诊治疗中心接受该剂型治疗。（北京日报）",
         "id": "n_29a5369268",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "全国体育系统足球工作会议明确中国足球未来五大工作重点",
-        "source": "华尔街见闻",
-        "published_at": "2026-12-27T16:30:49+08:00",
-        "time": "16:30",
-        "url": "https://wallstreetcn.com/livenews/3221315",
-        "raw": "27日，2026年全国体育系统足球工作会议在重庆召开。会议强调，2026年中国足球呈现多点突破、总体向好的发展态势，未来将在青训中心扩容提质、大国家队体系建设、职业联赛改革、规范社会足球发展、持之以恒正风肃纪反腐等五个方面发力，持续夯实中国足球发展根基。（新华社）",
-        "id": "n_39d92613c5",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "以军提高在黎南部“安全区”戒备状态",
-        "source": "华尔街见闻",
-        "published_at": "2026-12-27T16:18:11+08:00",
-        "time": "16:18",
-        "url": "https://wallstreetcn.com/livenews/3221314",
-        "raw": "据以色列方面27日消息，在对黎巴嫩真主党高级官员发动袭击后，以军已下令提高其驻黎巴嫩南部所谓“安全区”部队的战备与戒备状态。以色列国防军阿拉伯语发言人当天通过社交媒体发表声明，向黎巴嫩东部的纳比希特地区发布撤离警告，称以军将对当地的黎巴嫩真主党军事基础设施发动打击。声明要求该地区以军标注的相关建筑及邻近建筑内人员立即撤离。（央视）",
-        "id": "n_066a498c2e",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "欧安组织拟定轮值主席国安排，暂免“政治瘫痪”",
-        "source": "华尔街见闻",
-        "published_at": "2026-12-27T15:54:44+08:00",
-        "time": "15:54",
-        "url": "https://wallstreetcn.com/livenews/3221311",
-        "raw": "瑞士外交部长伊尼亚齐奥·卡西斯26日晚在社交平台X上宣布，欧洲安全与合作组织（欧安组织）已就未来4年轮值主席国安排方案达成共识。该协议在欧安组织现任轮值主席国瑞士一年任期临近结束前达成，只要在截至12月31日的5天“沉默期”内无成员反对，即视为通过，打破了威胁该组织正常运行乃至未来存续的僵局。（央视）",
-        "id": "n_a9dc95dc4c",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "全球首个核能石化耦合项目迎来新进展",
-        "source": "华尔街见闻",
-        "published_at": "2026-12-27T15:45:38+08:00",
-        "time": "15:45",
-        "url": "https://wallstreetcn.com/livenews/3221310",
-        "raw": "今天（27日），中核集团江苏徐圩核能供热发电厂一期工程2号机组核岛建设全面启动，标志着该项目正式迈入双堆型、多机组并行建设新阶段。江苏徐圩核能供热发电厂是全球首个核能与石化产业大规模耦合项目，一期工程规划建设2台“华龙一号”压水堆和1台“炽龙一号”高温气冷堆，1号机组、3号机组已先后于今年启动主体工程建设。（央视）",
-        "id": "n_916553f4c4",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "三星会长李在镕将举行新年CEO晚宴，研讨AI、机器人等业务方向",
-        "source": "华尔街见闻",
-        "published_at": "2026-12-27T15:05:04+08:00",
-        "time": "15:05",
-        "url": "https://wallstreetcn.com/livenews/3221302",
-        "raw": "据业界12月27日消息，三星电子会长李在镕将与三星集团旗下所有子公司首席执行官举行新年首场晚宴，研讨2027年经营战略。参会人员包括三星电子设备解决方案（DS）部门副董事长兼负责人全永铉、设备体验（DX）部门负责人卢泰文、三星SDI社长崔周善、三星电机社长张德贤、三星显示社长李忠等。这场新年CEO晚宴将作为交流平台，敲定人工智能、人形机器人等未来增长业务方向，以及新一年经营计划。（新浪财经）",
-        "id": "n_c0f0066435",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "塞尔维亚举行总统选举",
-        "source": "华尔街见闻",
-        "published_at": "2026-12-27T14:34:10+08:00",
-        "time": "14:34",
-        "url": "https://wallstreetcn.com/livenews/3221301",
-        "raw": "当地时间12月27日，塞尔维亚举行总统选举。投票于当天7时开始，将于20时结束。此次总统选举共有3名候选人，分别为“学生再次获胜”公民团体推举的贝尔格莱德大学化学教授拉多米尔·萨伊契奇、塞尔维亚社会党主席伊维察·达契奇和塞尔维亚力量运动领导人博戈柳布·卡里奇。塞前总统武契奇所属的塞尔维亚前进党此前宣布不参加此次总统选举。（央视）",
-        "id": "n_665c82688c",
         "date_offset": 0,
         "tags": [],
         "note": null,
@@ -12276,6 +12078,19 @@
         "raw": "引领创新 为世界经济开辟更广阔发展空间——深入学习领会习近平主席二十国集团领导人峰会重要讲话述评之三",
         "id": "n_3db6d1c473",
         "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "今年以来全国省际贸易持续向好",
+        "source": "中国政府网",
+        "published_at": "2026-12-26T00:00:00+08:00",
+        "time": "00:00",
+        "url": "https://www.gov.cn/yaowen/liebiao/202612/content_7089785.htm",
+        "raw": "今年以来全国省际贸易持续向好",
+        "id": "n_f064107410",
+        "date_offset": -1,
         "tags": [],
         "note": null,
         "importance": 3
@@ -12302,6 +12117,60 @@
         "raw": "坚持统筹近中远 一体贯通谋发展——学习领会中央经济工作会议精神述评之六",
         "id": "n_6d25f77989",
         "date_offset": -1,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "官方通报“员工脚踩传送带上已洗净的胡萝卜”：涉事批次胡萝卜已全部封存，作无害化处",
+        "source": "每日经济新闻",
+        "published_at": "2026-12-27T00:00:00+08:00",
+        "time": "00:00",
+        "url": "https://www.nbd.com.cn/articles/2026-12-27/4688533.html",
+        "raw": "官方通报“员工脚踩传送带上已洗净的胡萝卜”：涉事批次胡萝卜已全部封存，作无害化处",
+        "id": "n_c80f2f33e4",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "拟不超11亿元上海买房！国内静脉麻醉药龙头海思科，欲大手笔建设研发中心，押注创新药",
+        "source": "每日经济新闻",
+        "published_at": "2026-12-27T00:00:00+08:00",
+        "time": "00:00",
+        "url": "https://www.nbd.com.cn/articles/2026-12-27/4688464.html",
+        "raw": "拟不超11亿元上海买房！国内静脉麻醉药龙头海思科，欲大手笔建设研发中心，押注创新药",
+        "id": "n_5a6b01742d",
+        "date_offset": 0,
+        "tags": [
+          "创新药"
+        ],
+        "note": null,
+        "importance": 2
+      },
+      {
+        "title": "一架香港飞伦敦航班突然折返备降成都，网友拍到疑似高空放油视频，同一航班7月曾在罗马",
+        "source": "每日经济新闻",
+        "published_at": "2026-12-27T00:00:00+08:00",
+        "time": "00:00",
+        "url": "https://www.nbd.com.cn/articles/2026-12-27/4688448.html",
+        "raw": "一架香港飞伦敦航班突然折返备降成都，网友拍到疑似高空放油视频，同一航班7月曾在罗马",
+        "id": "n_0ccafa100e",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "巨额罚单来了！冀中能源16亿元关联方资金占用未及时披露，公司及股东峰峰集团拟各受罚",
+        "source": "每日经济新闻",
+        "published_at": "2026-12-27T00:00:00+08:00",
+        "time": "00:00",
+        "url": "https://www.nbd.com.cn/articles/2026-12-27/4688425.html",
+        "raw": "巨额罚单来了！冀中能源16亿元关联方资金占用未及时披露，公司及股东峰峰集团拟各受罚",
+        "id": "n_d4675c2b3d",
+        "date_offset": 0,
         "tags": [],
         "note": null,
         "importance": 3
@@ -12359,97 +12228,6 @@
         "importance": 3
       },
       {
-        "title": "逆市反弹！ 每经品牌100指数周涨2.27%",
-        "source": "每日经济新闻",
-        "published_at": "2026-12-27T00:00:00+08:00",
-        "time": "00:00",
-        "url": "https://www.nbd.com.cn/articles/2026-12-27/4688334.html",
-        "raw": "逆市反弹！ 每经品牌100指数周涨2.27%",
-        "id": "n_6aa0d19828",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "基础计提5%、激励包最高8%，茅台细化2027年渠道激励规则",
-        "source": "每日经济新闻",
-        "published_at": "2026-12-27T00:00:00+08:00",
-        "time": "00:00",
-        "url": "https://www.nbd.com.cn/articles/2026-12-27/4688393.html",
-        "raw": "基础计提5%、激励包最高8%，茅台细化2027年渠道激励规则",
-        "id": "n_7be7f36e94",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "前11月规上工业企业利润同比增长14.8%，医疗细分赛道高速增长、采矿业利润增长38.3%",
-        "source": "每日经济新闻",
-        "published_at": "2026-12-27T00:00:00+08:00",
-        "time": "00:00",
-        "url": "https://www.nbd.com.cn/articles/2026-12-27/4688335.html",
-        "raw": "前11月规上工业企业利润同比增长14.8%，医疗细分赛道高速增长、采矿业利润增长38.3%",
-        "id": "n_919f5ca368",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "笃行2026·企业家画像⑥|宗馥莉：“大女主”没有爽文剧本",
-        "source": "每日经济新闻",
-        "published_at": "2026-12-27T00:00:00+08:00",
-        "time": "00:00",
-        "url": "https://www.nbd.com.cn/articles/2026-12-27/4688309.html",
-        "raw": "笃行2026·企业家画像⑥|宗馥莉：“大女主”没有爽文剧本",
-        "id": "n_f276d28404",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "今年最后4个交易日，A股会怎样收官？最新研判来了",
-        "source": "每日经济新闻",
-        "published_at": "2026-12-27T00:00:00+08:00",
-        "time": "00:00",
-        "url": "https://www.nbd.com.cn/articles/2026-12-27/4688306.html",
-        "raw": "今年最后4个交易日，A股会怎样收官？最新研判来了",
-        "id": "n_62aedbaabb",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "太罕见！主动ETF连续两天获资金净流入，什么信号？| 主动ETF周报",
-        "source": "每日经济新闻",
-        "published_at": "2026-12-27T00:00:00+08:00",
-        "time": "00:00",
-        "url": "https://www.nbd.com.cn/articles/2026-12-27/4688308.html",
-        "raw": "太罕见！主动ETF连续两天获资金净流入，什么信号？| 主动ETF周报",
-        "id": "n_edc0912672",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "笃行2026·企业家画像⑥｜宗馥莉：“大女主”没有爽文剧本",
-        "source": "每日经济新闻",
-        "published_at": "2026-12-27T00:00:00+08:00",
-        "time": "00:00",
-        "url": "https://www.nbd.com.cn/articles/2026-12-27/4688285.html",
-        "raw": "笃行2026·企业家画像⑥｜宗馥莉：“大女主”没有爽文剧本",
-        "id": "n_56f6327412",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
         "title": "财米油盐｜鱼油涨价近八成背后，超强厄尔尼诺还会影响什么？",
         "source": "人民网财经",
         "published_at": "2026-12-27T00:00:00+08:00",
@@ -12463,6 +12241,34 @@
         "importance": 3
       },
       {
+        "title": "上海多区发布低温、霜冻预警",
+        "source": "财联社",
+        "published_at": "2026-12-27T17:42:18+08:00",
+        "time": "17:42",
+        "url": "https://api3.cls.cn/share/article/2573703?os=web&sv=8.4.6&app=CailianpressWeb",
+        "raw": "【上海多区发布低温、霜冻预警】财联社12月27日电，上海市气象台2026年12月27日17时00分发布中心城区低温蓝色预警信号：预计明天早晨中心城区大部最低气温将降至0℃以下，请敏感人群做好防寒保暖措施。金山区、崇明区、奉贤区、青浦区、松江区、嘉定区、闵行区、宝山区先后发布低温黄色和霜冻黄色预警信号。浦东新区发布低温蓝色预警信号。",
+        "id": "n_c5204c86cf",
+        "date_offset": 0,
+        "tags": [],
+        "note": null,
+        "importance": 3
+      },
+      {
+        "title": "风口研报·公司 公司人形机器人丝杠已具备规模化量产条件，正积极开展头部机器人客户样件开发与送样，有望逐步上量并打造第二增长曲线；另有公司多款光模块设备份额位列全球前二",
+        "source": "财联社",
+        "published_at": "2026-12-27T17:35:11+08:00",
+        "time": "17:35",
+        "url": "https://api3.cls.cn/share/article/2573684?os=web&sv=8.4.6&app=CailianpressWeb",
+        "raw": "①公司人形机器人丝杠已具备规模化量产条件，正积极开展头部机器人客户样件开发与送样，有望逐步上量并打造第二增长曲线；\n②公司多款光模块设备份额位列全球前二，并积极推进半导体设备布局，未来业绩可见度与发展潜力均充足。",
+        "id": "n_29a9cd42d3",
+        "date_offset": 0,
+        "tags": [
+          "半导体"
+        ],
+        "note": null,
+        "importance": 2
+      },
+      {
         "title": "英韧科技股份有限公司上交所科创板IPO审核状态变更为已问询",
         "source": "财联社",
         "published_at": "2026-12-27T17:09:37+08:00",
@@ -12474,222 +12280,14 @@
         "tags": [],
         "note": null,
         "importance": 3
-      },
-      {
-        "title": "风口研报·公司 这家公司涂碳箔进入高速放量期，功能性胶膜向高频高速升级、有望向AI服务器及人形机器人领域拓展，技术复用、客户导入与产能扩张共振；厄尔尼诺扰动鱼油供给，这家公司10万吨藻油项目投产在即",
-        "source": "财联社",
-        "published_at": "2026-12-27T16:17:28+08:00",
-        "time": "16:17",
-        "url": "https://api3.cls.cn/share/article/2573654?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "①这家公司涂碳箔进入高速放量期，功能性胶膜向高频高速升级、有望向AI服务器及人形机器人领域拓展，技术复用、客户导入与产能扩张共振；②厄尔尼诺扰动秘鲁鳀鱼捕捞，鱼油供给波动改善藻油替代经济性，这家公司10万吨项目预计2027年二季度前开始陆续投产。",
-        "id": "n_c2afdd5a52",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "明起上海⇌北京更快了 京沪高铁一站直达",
-        "source": "财联社",
-        "published_at": "2026-12-27T16:15:35+08:00",
-        "time": "16:15",
-        "url": "https://api3.cls.cn/share/article/2573686?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【明起上海⇌北京更快了 京沪高铁一站直达】财联社12月27日电，12月28日零时起，全国铁路实施2027年一季度列车运行图。京沪高铁将首次开行北京南至上海虹桥间一站直达列车4列，列车运行时间进一步压缩。12月28日9时20分，G14次复兴号智能动车组将从上海虹桥站始发，中途一站不停，直达北京南站，全程4小时08分。G14次列车车型为复兴号CR400BF-BS型智能动车组，采用17节长编组设计，总定员1347人，最高运行时速350公里。\n\n此次调图后，京沪高铁列车将全部采用复兴号动车组担当并按时速350公里高标运行，平均旅行速度提升3.6%，全部为G字头列车，共安排628列，其中停站少、旅时短的大站快车141列，较调整前增加52列。列车开行数量和品质得到进一步提升。 （央视新闻）",
-        "id": "n_addd7951ee",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "黄河宁夏段出现今冬首次封河",
-        "source": "财联社",
-        "published_at": "2026-12-27T15:52:45+08:00",
-        "time": "15:52",
-        "url": "https://api3.cls.cn/share/article/2573681?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【黄河宁夏段出现今冬首次封河】财联社12月27日电，黄河宁蒙段封河上首进入宁夏境内，麻黄沟（省界断面）以上3公里河段封河。封河上首至永宁县银西铁路桥河段流凌，长度144公里，密度5%～80%。目前，黄河宁夏段凌情总体平稳。 （央视新闻）",
-        "id": "n_2b6c2ed693",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "金饰价格跌了约35% 水贝市场岁末迎“添金热”",
-        "source": "财联社",
-        "published_at": "2026-12-27T15:45:37+08:00",
-        "time": "15:45",
-        "url": "https://api3.cls.cn/share/article/2573678?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【金饰价格跌了约35% 水贝市场岁末迎“添金热”】财联社12月27日电，元旦、春节双节临近，婚庆、礼赠等需求集中释放，叠加金价从高位回落，广东深圳水贝市场的金饰柜台前人气旺盛。数据统计，12月中旬，国内品牌足金饰品价格较年内高点降幅已达约35%。此外，临近春节，返乡送礼、婚庆置办等需求，也激发了购金热潮。其中，部分商户的羊年生肖挂件销量，相比上个月就上涨了两到三成。 （央视财经）",
-        "id": "n_2331330a0b",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "AI办公的效率悖论：干活越来越快 下班却未必更早",
-        "source": "财联社",
-        "published_at": "2026-12-27T15:41:45+08:00",
-        "time": "15:41",
-        "url": "https://api3.cls.cn/share/article/2573674?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【AI办公的效率悖论：干活越来越快 下班却未必更早】财联社12月27日电，美国职场数据分析公司ActivTrak旗下的生产力实验室分析了467家企业共9140名知识型员工的电脑使用记录。研究人员按员工使用AI的频率和时长分组，对比了他们今年4月1日至9月25日的工作情况。研究发现，不使用生成式AI的员工，每天最早和最晚两次办公记录之间平均相隔约7小时35分钟。各组AI用户的平均值则在8小时25分钟至9小时5分钟之间，比前者长约50至90分钟。",
-        "id": "n_5c44a13345",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "英国卫报警示2027全球经济五大风险",
-        "source": "财联社",
-        "published_at": "2026-12-27T15:36:22+08:00",
-        "time": "15:36",
-        "url": "https://api3.cls.cn/share/article/2573669?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【英国卫报警示2027全球经济五大风险】财联社12月27日电，《卫报》指出展望2027年，人工智能市场调整、能源价格波动、法国总统选举、极端天气和网络攻击等因素，可能给全球经济稳定带来新的挑战。\n\n文章认为，人工智能市场已显现调整迹象。纳斯达克指数2026年10月达到峰值后总体震荡下行。凯投宏观首席经济学家尼尔·希林预计，人工智能投资短期内仍将保持增长，但到2027年下半年及以后可能逐步放缓。\n\n文章称，美以伊冲突是2026年全球经济面临的重大负面因素。高盛预测，2027年国际油价平均为每桶88美元，低于2026年大部分时间超过每桶100美元的水平。但国际能源署警告，如果冲突无法解决，油价仍可能面临上涨压力。\n\n报道称，强厄尔尼诺预计将在2026年底至2027年初达到峰值，可能影响巴西、印度和南非等粮食生产国的农业产量。施罗德此前预测，厄尔尼诺可能在2027年引发大宗商品价格推动的通胀浪潮",
-        "id": "n_c88eef4e33",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "特斯拉-SpaceX合并谈判有望重启？分析师预期新年前后或有消息",
-        "source": "财联社",
-        "published_at": "2026-12-27T15:26:38+08:00",
-        "time": "15:26",
-        "url": "https://api3.cls.cn/share/article/2573665?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【特斯拉-SpaceX合并谈判有望重启？分析师预期新年前后或有消息】财联社12月27日电，特斯拉股票本周上涨9%，引燃了市场对该公司与SpaceX重启合并谈判的希望。未来基金管理合伙人Gary Black表示，目前特斯拉与SpaceX的转换比率约为2.5倍，而他认为3倍将会是两家公司达成交易的合理水平，代表着SpaceX以20%的溢价换股特斯拉股票。Black因此乐观预期市场可能在新年前后看到交易谈判重启。",
-        "id": "n_31dbb3e631",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "据报道，黎巴嫩贝鲁特机场宣布恢复正常运营",
-        "source": "财联社",
-        "published_at": "2026-12-27T15:22:25+08:00",
-        "time": "15:22",
-        "url": "https://api3.cls.cn/share/article/2573664?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "财联社12月27日电，据报道，黎巴嫩贝鲁特机场宣布恢复正常运营。",
-        "id": "n_5a64a1a9cb",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "Coinbase遭黑客攻击 “少量”公司资金被盗",
-        "source": "财联社",
-        "published_at": "2026-12-27T15:20:35+08:00",
-        "time": "15:20",
-        "url": "https://api3.cls.cn/share/article/2573662?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【Coinbase遭黑客攻击 “少量”公司资金被盗】财联社12月27日电，Coinbase一位高管表示，黑客利用存款处理漏洞，从该公司盗取了资金。Coinbase的一个客服账号最初于12月25日证实发生了黑客攻击，当时该账号回应了一则帖子，帖子估计约有价值8,000万美元的USDC稳定币被提取。据该客服账号称，事件没有影响Coinbase的公司业务运营，也未波及任何客户资金。",
-        "id": "n_c1b0b3572f",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "韩国延世大学称遭黑客攻击 银行账户等个人信息泄露",
-        "source": "财联社",
-        "published_at": "2026-12-27T15:08:35+08:00",
-        "time": "15:08",
-        "url": "https://api3.cls.cn/share/article/2573659?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【韩国延世大学称遭黑客攻击 银行账户等个人信息泄露】财联社12月27日电，韩国延世大学表示，已请求首尔警方调查一起数据泄露事件，泄露的信息包括居民登记号码、银行账户号码和兵役记录。校方还警告称，可能有人借机实施网络钓鱼攻击，并表示不会就此次数据泄露事件发送包含链接的短信。根据日期为12月24日的声明，该校已隔离服务器、封锁攻击者的IP地址，并加强安全监控。校方表示，已向韩国教育部、个人信息保护委员会和韩国互联网振兴院报告此次数据泄露事件。",
-        "id": "n_cde9a2d27e",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "航行警告 渤海海峡黄海北部执行军事任务",
-        "source": "财联社",
-        "published_at": "2026-12-27T14:58:57+08:00",
-        "time": "14:58",
-        "url": "https://api3.cls.cn/share/article/2573655?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【航行警告 渤海海峡黄海北部执行军事任务】财联社12月27日电，据中国海事局网站消息，大连海事局发布航行警告，2026年12月27日16时至2027年1月10日16时，渤海海峡黄海北部部分海域执行军事任务，禁止驶入。",
-        "id": "n_918beb4b07",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "聚焦商标注册与保护 最高法发布第50批指导性案例",
-        "source": "财联社",
-        "published_at": "2026-12-27T14:40:10+08:00",
-        "time": "14:40",
-        "url": "https://api3.cls.cn/share/article/2573649?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【聚焦商标注册与保护 最高法发布第50批指导性案例】财联社12月27日电，最高人民法院12月27日发布第50批指导性案例。本批指导性案例以商标注册与保护为主题，旨在解决涉商标案件审判实践中的争议问题，明确类案裁判规则，统一法律适用，引导形成良好的商标注册、使用秩序。本次发布的6件指导性案例，回应了商标侵权中“容易导致混淆”的认定、驰名商标跨类保护规则的认定、商标法中“在先权利”范围的认定、注册商标显著特征的认定等司法实践中的重要问题。",
-        "id": "n_9d28ca8b73",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "马来西亚巫统主席称将留任副总理一职",
-        "source": "财联社",
-        "published_at": "2026-12-27T14:29:18+08:00",
-        "time": "14:29",
-        "url": "https://api3.cls.cn/share/article/2573647?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【马来西亚巫统主席称将留任副总理一职】财联社12月27日电，当地时间12月27日，马来西亚马来民族统一机构（巫统）主席扎希德在社交媒体发文称，他当天与马最高元首易卜拉欣举行会面。根据最高元首要求，扎希德及国民阵线（国阵）成员将继续留任联邦政府副总理、部长及副部长职务，维持原有分工。扎希德表示，巫统此前决定不再支持现任团结政府，是为了维护政党尊严，并无意推翻现政府。扎希德同时表示，现政府仍获得国会多数支持，并支持最高元首提出的第16届全国大选最迟于2027年6月举行的安排。 （央视新闻）",
-        "id": "n_6b7060d742",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "Omdia：明年HBM供应价格预计将比今年高出50%至90% 英伟达市场份额预计降至43%",
-        "source": "财联社",
-        "published_at": "2026-12-27T14:13:50+08:00",
-        "time": "14:13",
-        "url": "https://api3.cls.cn/share/article/2573643?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【Omdia：明年HBM供应价格预计将比今年高出50%至90% 英伟达市场份额预计降至43%】财联社12月27日电，市场研究公司Omdia报告预测，英伟达在HBM总需求中的份额将从去年的71%下降至今年的57%，明年将进一步降至43%，两年内下降28个百分点。近期围绕英伟达管理层的动荡加剧了市场对人工智能行业增长速度的不确定性。分析还显示，2026年至2027年的HBM市场已经通过长期供应协议得到保障，这意味着即使订单下降，短期内供货商的收入也不太可能受到冲击。Omdia还在报告中指出，明年的HBM供应价格已预计将比今年高出50%至90%，不过，英伟达的需求不确定性可能会从2028年开始对价格构成下行压力。",
-        "id": "n_af5b0ac8ae",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "MiniMax本周获南向资金净买入金额超13亿港元",
-        "source": "财联社",
-        "published_at": "2026-12-27T14:05:07+08:00",
-        "time": "14:05",
-        "url": "https://api3.cls.cn/share/article/2573640?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "【MiniMax本周获南向资金净买入金额超13亿港元】财联社12月27日电，本周（12月21日至12月24日）港股市场主要股指全线上涨。据统计，本周南向资金合计净卖出13.17亿港元。从本周上榜成交活跃股名单来看，本周共有23只个股上榜，Minimax-W本周港股通合计买卖总额最高，达到258.54亿港元；智谱紧随其后，为243.02亿港元；其他还有腾讯控股、中芯国际本周港股通买卖总额超过100亿港元。从成交净买入金额来看，本周上榜的成交活跃股获南向资金买卖不一，Minimax-W获南向资金净买入13.11亿港元居首，建设银行、汇丰控股紧随其后，分别获净买入7亿港元、3.73亿港元。互联网龙头多数遭到净卖出，腾讯控股被净卖出16.18亿港元。",
-        "id": "n_9b32859ff4",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
-      },
-      {
-        "title": "马来西亚巫统主席扎希德表示，该党已同意重返内阁",
-        "source": "财联社",
-        "published_at": "2026-12-27T13:36:38+08:00",
-        "time": "13:36",
-        "url": "https://api3.cls.cn/share/article/2573632?os=web&sv=8.4.6&app=CailianpressWeb",
-        "raw": "财联社12月27日电，马来西亚巫统主席扎希德表示，该党已同意重返内阁。",
-        "id": "n_1fe58d33fb",
-        "date_offset": 0,
-        "tags": [],
-        "note": null,
-        "importance": 3
       }
     ],
     "counts": {
-      "policy": 15,
+      "policy": 11,
       "macro": 0,
-      "company": 91,
-      "flash": 59,
-      "total": 165
+      "company": 59,
+      "flash": 36,
+      "total": 106
     },
     "status": "ok",
     "window": {
@@ -12697,8 +12295,8 @@
       "to": "2026-12-27T18:00:00+08:00"
     },
     "dropped_duplicates": 2,
-    "dropped_nonfinance": 22,
-    "dropped_out_of_window": 119
+    "dropped_nonfinance": 13,
+    "dropped_out_of_window": 187
   },
   "archive": {
     "prev_issue": null,
@@ -12710,78 +12308,62 @@
       {
         "rank": 1,
         "category": "基本面",
-        "headline": "益方生物：签订诺美昔替尼商业化合作协议",
-        "summary": "【益方生物：签订诺美昔替尼商业化合作协议 获2.5亿元首付款及最高12.45亿元里程碑款项】财联社12月27日电，益方生物(688382.SH)公告称，公司近日与江苏先声药业签订《…",
-        "reason": "规则评分 59（并购重组，降级模式）",
-        "score": 59,
+        "headline": "央行货币政策委员会召开四季度例会",
+        "summary": "中国人民银行货币政策委员会召开2026年第四季度例会。",
+        "reason": "央行货币政策例会属政策信号，但原文未披露具体措施。",
+        "score": 65,
         "ids": [
-          "n_5f0b959e10"
+          "n_c04b26c504"
         ],
-        "sectors": [],
+        "sectors": [
+          "银行",
+          "非银金融"
+        ],
         "sources": [
-          "财联社"
+          "央行"
         ],
         "direction": "中性",
         "key_numbers": [
-          "2.5",
-          "12.45",
-          "12",
-          "27",
-          "688382"
+          "2026年第四季度"
         ]
       },
       {
         "rank": 2,
         "category": "基本面",
-        "headline": "华仁药业：感谢回复",
-        "summary": "问：感谢回复。想请教：公司及子公司是否设有科技伦理审查机构（如伦理委员会）？若有，能否告知名称和设立时间？若无，涉及人体样本或实验动物研究的项目由哪方审查？",
-        "reason": "规则评分 56（重大政策，降级模式）",
-        "score": 56,
+        "headline": "ST合力泰收盘价首次低于1元面临退市风险",
+        "summary": "ST合力泰2026年12月25日收盘价0.91元/股，首次低于1元，存在因股价低于面值被终止上市风险。",
+        "reason": "面值退市风险属重大公司事件，影响投资者预期。",
+        "score": 62,
         "ids": [
-          "n_257c163bbe",
-          "n_f20fe02505"
+          "n_70960bae9e"
         ],
-        "sectors": [],
+        "sectors": [
+          "电子",
+          "ST板块"
+        ],
         "sources": [
-          "互动易"
+          "财联社"
         ],
-        "direction": "中性",
-        "key_numbers": []
-      },
-      {
-        "rank": 3,
-        "category": "基本面",
-        "headline": "纬德信息拟收购海晟融创51%股权",
-        "summary": "纬德信息拟收购海晟融创51%股权",
-        "reason": "规则评分 56（并购重组，降级模式）",
-        "score": 56,
-        "ids": [
-          "n_594a4db77b"
-        ],
-        "sectors": [],
-        "sources": [
-          "中国证券报"
-        ],
-        "direction": "中性",
+        "direction": "利空",
         "key_numbers": [
-          "51"
+          "2026年12月25日",
+          "0.91元/股",
+          "1元",
+          "二十个交易日"
         ]
       }
     ],
-    "generated_at": "2026-12-27T19:01:42+08:00",
-    "count": 3,
-    "mode": "rule_fallback",
-    "llm_available": false,
+    "generated_at": "2026-12-27T21:16:35+08:00",
+    "count": 2,
+    "mode": "llm",
+    "llm_available": true,
     "status": "ok",
     "model": "deepseek-v4.1-flash-1017",
     "provider": "openai_compatible",
-    "base_url": "https://cf.a6api.net/v1",
-    "fallback_reason": "missing_api_key"
+    "base_url": "https://cf.a6api.net/v1"
   },
   "news_rank_ids": [
-    "n_5f0b959e10",
-    "n_257c163bbe",
-    "n_f20fe02505",
-    "n_594a4db77b"
+    "n_c04b26c504",
+    "n_70960bae9e"
   ]
 }
