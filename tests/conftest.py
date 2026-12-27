@@ -12,9 +12,17 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools.lib.config import load_config
+from tools.lib.fetch_policy import reset_push2_breaker
 from tools.lib.io_utils import compute_data_hash
 
 FIXTURE_PATH = ROOT / "tests" / "fixtures" / "evening_2025_06_13.json"
+
+
+@pytest.fixture(autouse=True)
+def _reset_shared_push2_breaker():
+    reset_push2_breaker()
+    yield
+    reset_push2_breaker()
 
 
 @pytest.fixture

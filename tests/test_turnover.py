@@ -94,23 +94,42 @@ def test_render_shows_yesterday_and_change(sample_data, cfg, tmp_path):
     assert '<span data-quote-turnover-yest-full>10341.6 亿</span>' in stat_html
 
     # 昨日同期/涨跌幅/昨日全天缺失时只显示可用部分，不残留多余分隔符或假百分比
-    for same, chg, prev, expect_same in (
-        (None, 12.0, 10000.0, False),
-        (10000.0, None, 10000.0, True),
-        (10000.0, 2.5, None, True),
+    for same, total, prev, chg, prev_date, expect_same in (
+        (None, 12265.0, 12002.5, 2.2, "2026-12-24", False),
+        (None, 9850.0, 10000.0, -1.5, "2026-12-24", False),
+        (None, 11200.0, 10000.0, None, None, False),
+        (10000.0, 11200.0, 10000.0, None, None, True),
+        (10000.0, 10250.0, None, 2.5, None, True),
     ):
         d2 = json.loads(json.dumps(sample_data, ensure_ascii=False))
         t2 = d2["a_share"]["turnover"]
-        t2["yest_same_yi"], t2["chg_pct"], t2["prev_yi"] = same, chg, prev
-        data_file2 = tmp_path / f"data_{same}_{chg}_{prev}.json"
+        t2["yest_same_yi"], t2["total_yi"], t2["prev_yi"], t2["chg_pct"] = same, total, prev, chg
+        d2["overview"]["turnover_total_yi"] = total
+        d2["overview"]["turnover_chg_pct"] = chg
+        if prev_date is not None:
+            t2["prev_date"] = prev_date
+        else:
+            t2.pop("prev_date", None)
+        d2["a_share"]["capital"]["south_net_yi"] = 6.6
+        tag = f"{same}_{chg}_{prev}"
+        data_file2 = tmp_path / f"data_{tag}.json"
         data_file2.write_text(json.dumps(d2, ensure_ascii=False), encoding="utf-8")
-        code2, _ = render_site(data_path=data_file2, public_dir=tmp_path / f"pub_{same}_{chg}_{prev}", content_dir=tmp_path / "content", cfg=cfg)
+        code2, _ = render_site(data_path=data_file2, public_dir=tmp_path / f"pub_{tag}", content_dir=tmp_path / "content", cfg=cfg)
         assert code2 == 0
-        html2 = (tmp_path / f"pub_{same}_{chg}_{prev}" / "index.html").read_text(encoding="utf-8")
+        html2 = (tmp_path / f"pub_{tag}" / "index.html").read_text(encoding="utf-8")
         stat = html2.split("stat stat-turnover", 1)[1].split('stat-k meta">资金', 1)[0]
+        fund_html = html2.split('stat-k meta">资金', 1)[1].split("</aside>", 1)[0]
+        assert "南向净买入" not in fund_html
         assert ('<span class="turnover-same">' in stat) is expect_same
         assert ('<span class="turnover-sep">' in stat) is expect_same
-        if same is None:
+        if same is None and chg is not None:
+            assert '<span class="turnover-empty" hidden>—</span>' in stat
+            cls = "up" if chg > 0 else ("down" if chg < 0 else "flat")
+            assert f'<span class="turnover-prev-chg {cls}"' in stat
+            assert f'<span data-quote-turnover-prev-chg>{chg:+.1f}%</span>' in stat
+            assert "较前日" in stat
+            assert f'title="对比前交易日 {prev_date}"' in stat
+        elif same is None:
             assert '<span class="turnover-empty">—</span>' in stat
             assert "%" not in stat
         elif chg is None:
@@ -121,4 +140,42 @@ def test_render_shows_yesterday_and_change(sample_data, cfg, tmp_path):
         if prev is None:
             assert '<span data-quote-turnover-yest-full>—</span>' in stat
         else:
-            assert '<span data-quote-turnover-yest-full>10000.0 亿</span>' in stat
+            assert f'<span data-quote-turnover-yest-full>{prev:.1f} 亿</span>' in stat
+
+
+def test_turnover_push2_breaker_skips_http_and_curl(monkeypatch):
+    from tools.lib.fetch_policy import is_push2_blocked, mark_push2_blocked, reset_push2_breaker
+
+    reset_push2_breaker()
+    called = {"get": 0, "curl": 0}
+
+    class _Resp429:
+        status_code = 429
+        text = "too many requests"
+
+    def fake_get(*a, **k):
+        called["get"] += 1
+        return _Resp429()
+
+    def fake_run(*a, **k):
+        called["curl"] += 1
+        raise AssertionError("curl fallback must be skipped on 429 or blocked breaker")
+
+    monkeypatch.setattr(tv.requests, "get", fake_get)
+    monkeypatch.setattr(tv.shutil, "which", lambda name: "/usr/bin/curl")
+    monkeypatch.setattr(tv.subprocess, "run", fake_run)
+
+    # First 429 marks push2_blocked, skips curl, and avoids querying sz secid.
+    assert tv._fetch_eastmoney(date(2026, 12, 24)) is None
+    assert is_push2_blocked() is True
+    assert called == {"get": 1, "curl": 0}
+
+    # Subsequent call while blocked skips requests.get and curl completely.
+    assert tv._fetch_eastmoney(date(2026, 12, 24)) is None
+    assert called == {"get": 1, "curl": 0}
+
+    # Pre-blocked breaker skips on first call.
+    reset_push2_breaker()
+    mark_push2_blocked("earlier push2 failure")
+    assert tv._em_text({"secid": "1.000001"}) is None
+    assert called == {"get": 1, "curl": 0}

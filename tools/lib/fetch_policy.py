@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import threading
 import time
 from typing import Any, Callable, TypeVar
 
@@ -244,6 +245,72 @@ class ProviderCircuitBreaker:
         self._failures[provider] = count
         if trip_immediately or count >= self.failure_threshold:
             self._open_reasons[provider] = reason
+
+
+# Shared per-run Eastmoney push2/push2his circuit breaker.
+_PUSH2_LOCK = threading.Lock()
+_PUSH2_BLOCKED = False
+_PUSH2_BLOCK_REASON = ""
+_PUSH2_BLOCK_MARKERS = (
+    "remote disconnected",
+    "remote end closed connection",
+    "connection reset",
+    "connection aborted",
+    "connection refused",
+    "timed out",
+    "timeout",
+    "429",
+    "too many requests",
+    "rate limit",
+    "限流",
+    "断开",
+    "访问受限",
+    "风控",
+    "forbidden",
+    "blocked",
+    "403",
+)
+
+
+def reset_push2_breaker() -> None:
+    """Clear the shared per-run Eastmoney push2/push2his circuit breaker."""
+    global _PUSH2_BLOCKED, _PUSH2_BLOCK_REASON
+    with _PUSH2_LOCK:
+        _PUSH2_BLOCKED = False
+        _PUSH2_BLOCK_REASON = ""
+
+
+def is_push2_blocked() -> bool:
+    """Return True if Eastmoney push2/push2his was marked blocked during this run."""
+    with _PUSH2_LOCK:
+        return _PUSH2_BLOCKED
+
+
+def push2_blocked_reason() -> str:
+    """Return the first reason recorded when push2/push2his tripped, or empty string."""
+    with _PUSH2_LOCK:
+        return _PUSH2_BLOCK_REASON
+
+
+def mark_push2_blocked(reason: str) -> None:
+    """Trip the shared per-run push2/push2his breaker (keeps the first reason)."""
+    global _PUSH2_BLOCKED, _PUSH2_BLOCK_REASON
+    text = str(reason or "push2 blocked")[:200]
+    with _PUSH2_LOCK:
+        if not _PUSH2_BLOCKED:
+            _PUSH2_BLOCKED = True
+            _PUSH2_BLOCK_REASON = text
+
+
+def is_push2_block_error(exc: Exception | str) -> bool:
+    """Return True for push2/push2his throttle, disconnect, timeout, 429, or block errors."""
+    if isinstance(exc, (CaptchaError, TimeoutError, ConnectionError)):
+        return True
+    msg = str(exc)
+    if is_captcha_or_block(msg):
+        return True
+    lowered = msg.lower()
+    return any(m in lowered for m in _PUSH2_BLOCK_MARKERS)
 
 
 def call_with_retry(

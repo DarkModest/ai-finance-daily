@@ -17,6 +17,13 @@ from urllib.parse import urlencode
 
 import requests
 
+from tools.lib.fetch_policy import (
+    is_push2_block_error,
+    is_push2_blocked,
+    mark_push2_blocked,
+    push2_blocked_reason,
+)
+
 log = logging.getLogger(__name__)
 
 EM_KLINE_URL = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
@@ -28,16 +35,27 @@ SINA_HQ_HEADERS = {"Referer": "https://finance.sina.com.cn", "User-Agent": UA}
 
 
 def _em_text(params: dict[str, str]) -> str | None:
+    if is_push2_blocked():
+        log.info("turnover eastmoney skipped: push2_blocked (%s)", push2_blocked_reason())
+        return None
     url = f"{EM_KLINE_URL}?{urlencode(params)}"
     try:
         r = requests.get(EM_KLINE_URL, params=params, headers={"User-Agent": UA, "Referer": "https://quote.eastmoney.com/"}, timeout=TIMEOUT)
         if r.status_code == 200 and r.text.strip():
             return r.text
         log.warning("turnover eastmoney HTTP %s", r.status_code)
+        if r.status_code in (403, 429):
+            mark_push2_blocked(f"turnover push2his HTTP {r.status_code}")
+            return None
     except requests.RequestException as exc:
         log.warning("turnover eastmoney requests failed: %s", exc)
+        if is_push2_blocked():
+            return None
+    if is_push2_blocked():
+        return None
     curl = shutil.which("curl")
     if not curl:
+        mark_push2_blocked("turnover push2his requests failed (no curl)")
         return None
     try:
         cp = subprocess.run(
@@ -47,8 +65,12 @@ def _em_text(params: dict[str, str]) -> str | None:
         if cp.returncode == 0 and cp.stdout.strip():
             return cp.stdout
         log.warning("turnover eastmoney curl rc=%s stderr=%s", cp.returncode, (cp.stderr or "")[:160])
+        if cp.returncode != 0 or not cp.stdout.strip():
+            mark_push2_blocked(f"turnover push2his curl rc={cp.returncode}")
     except (subprocess.SubprocessError, OSError) as exc:
         log.warning("turnover eastmoney curl failed: %s", exc)
+        if is_push2_block_error(exc):
+            mark_push2_blocked(f"turnover push2his curl: {exc}")
     return None
 
 
@@ -82,10 +104,14 @@ def _em_amount_for_date(secid: str, day: str) -> float | None:
 
 
 def _fetch_eastmoney(prev_date: date) -> dict[str, Any] | None:
+    if is_push2_blocked():
+        return None
     day = prev_date.isoformat()
     sh = _em_amount_for_date(SECIDS["sh"], day)
+    if sh is None or sh <= 0 or is_push2_blocked():
+        return None
     sz = _em_amount_for_date(SECIDS["sz"], day)
-    if sh is None or sz is None or sh <= 0 or sz <= 0:
+    if sz is None or sz <= 0:
         return None
     return {"prev_yi": round(sh + sz, 1), "sh_yi": sh, "sz_yi": sz, "source": "eastmoney_kline"}
 
