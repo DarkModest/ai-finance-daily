@@ -56,6 +56,19 @@ def test_load_calendar_merges_2027_fallback_for_year_end(cfg):
     assert "calendar_fallback" in res.calendar_source
 
 
+def test_2027_official_holidays_and_makeup_weekends_closed(cfg):
+    cal = _cal()
+    td_2027 = [d for d in cal.trading_days if d.year == 2027]
+    assert len(td_2027) == 243
+    # 国务院调休上班周末 A 股仍休市
+    for d in (date(2027, 1, 31), date(2027, 2, 14), date(2027, 5, 8), date(2027, 9, 26), date(2027, 10, 9)):
+        assert not cal.is_trading_day(d)
+    # 2027-02-04 节前最后交易日 -> 正常开市；2027-02-05 除夕休市；2027-02-14 复市前最后休市日 -> single 出刊
+    assert resolve_gate(issue_date=date(2027, 2, 4), edition="evening", now=_dt(2027, 2, 4, 17, 30), cal=cal, schedule_cfg=cfg["schedule"]).exit_code == EXIT_OK
+    assert resolve_gate(issue_date=date(2027, 2, 5), edition="morning", now=_dt(2027, 2, 5, 8, 15), cal=cal, schedule_cfg=cfg["schedule"]).exit_code == EXIT_GATE_SKIP
+    assert resolve_gate(issue_date=date(2027, 2, 14), edition="single", now=_dt(2027, 2, 14, 18, 0), cal=cal, schedule_cfg=cfg["schedule"]).exit_code == EXIT_OK
+
+
 def test_early_and_late_windows(cfg):
     cal = _cal()
     early_ok = resolve_gate(issue_date=date(2025, 6, 13), edition="evening", now=_dt(2025, 6, 13, 17, 29, 0), cal=cal, schedule_cfg=cfg["schedule"])
