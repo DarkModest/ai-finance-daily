@@ -101,8 +101,12 @@ def validate_config(cfg: dict[str, Any]) -> None:
 
     watchlist = _mapping(cfg.get("watchlist"), "watchlist")
     sectors = watchlist.get("sectors") or []
-    if not isinstance(sectors, list) or len(sectors) < 1:
-        raise ConfigError("watchlist.sectors must be non-empty")
+    if (
+        not isinstance(sectors, list)
+        or len(sectors) < 1
+        or not all(isinstance(s, str) and s.strip() for s in sectors)
+    ):
+        raise ConfigError("watchlist.sectors must be a non-empty list of non-empty strings")
 
     schedule = _mapping(cfg.get("schedule"), "schedule")
     for key in ("morning", "evening", "weekend"):
@@ -114,6 +118,16 @@ def validate_config(cfg: dict[str, Any]) -> None:
     retention = archive.get("retention_days")
     if not _is_strict_int(retention) or not (30 <= retention <= 730):
         raise ConfigError("archive.retention_days must be an int in [30, 730]")
+    min_keep = archive.get("min_keep_issues")
+    if min_keep is not None:
+        if isinstance(min_keep, bool):
+            raise ConfigError("archive.min_keep_issues must be a positive integer")
+        if isinstance(min_keep, str):
+            if not re.fullmatch(r"\d+", min_keep.strip()):
+                raise ConfigError("archive.min_keep_issues must be a positive integer")
+            min_keep = int(min_keep.strip())
+        if not _is_strict_int(min_keep) or min_keep < 1:
+            raise ConfigError("archive.min_keep_issues must be a positive integer")
 
     mainlines = _mapping(cfg.get("mainlines"), "mainlines")
     allow = mainlines.get("allow") or []
@@ -146,6 +160,8 @@ def validate_config(cfg: dict[str, Any]) -> None:
             if not isinstance(llm.get(key), str) or not llm.get(key, "").strip():
                 raise ConfigError(f"llm.{key} is required")
         _check_positive_timeout(llm, "timeout_sec", "llm")
+        if "temperature" in llm and not (_is_number(llm["temperature"]) and 0.0 <= llm["temperature"] <= 2.0):
+            raise ConfigError("llm.temperature must be a number in [0, 2]")
 
     news_rank = cfg.get("news_rank")
     if news_rank is not None:
@@ -166,6 +182,10 @@ def validate_config(cfg: dict[str, Any]) -> None:
             for wk, wv in news_rank["weights"].items():
                 if not _is_number(wv) or wv < 0:
                     raise ConfigError(f"news_rank.weights.{wk} must be a non-negative number")
+        if news_rank.get("llm_max_candidates") is not None:
+            lmc = news_rank["llm_max_candidates"]
+            if not _is_strict_int(lmc) or lmc <= 0:
+                raise ConfigError("news_rank.llm_max_candidates must be a positive int")
         if news_rank.get("quota") is not None and not isinstance(news_rank["quota"], dict):
             raise ConfigError("news_rank.quota must be a mapping")
         if isinstance(news_rank.get("quota"), dict):

@@ -45,8 +45,6 @@ from tools.lib.news_signals import (
     rule_score,
 )
 
-_NUM_RE = re.compile(r"\d+(?:\.\d+)?")
-
 # Some OpenAI-compatible gateways reject urllib's default User-Agent
 # ("Python-urllib/x.y") at their upstream with 502 "access forbidden".
 _HTTP_USER_AGENT = "ai-finance-daily/1.0"
@@ -60,7 +58,7 @@ _SUMMARY_MAX_LEN = 80
 
 
 _DOTENV_LOADED = False
-_DOTENV_CACHE: tuple[int, dict[str, str]] | None = None
+_DOTENV_CACHE: tuple[str, int, dict[str, str]] | None = None
 
 
 def _load_env_file(path: Path | None = None) -> None:
@@ -73,12 +71,13 @@ def _load_env_file(path: Path | None = None) -> None:
     env_path = Path(path) if path else (Path(__file__).resolve().parents[1] / ".env")
     try:
         mtime_ns = env_path.stat().st_mtime_ns
+        cache_path = str(env_path.resolve())
     except OSError:
         _DOTENV_LOADED = False
         return
     cached = _DOTENV_CACHE
-    if cached is not None and cached[0] == mtime_ns and _DOTENV_LOADED:
-        values = cached[1]
+    if cached is not None and cached[0] == cache_path and cached[1] == mtime_ns and _DOTENV_LOADED:
+        values = cached[2]
     else:
         try:
             lines = env_path.read_text(encoding="utf-8").splitlines()
@@ -100,7 +99,7 @@ def _load_env_file(path: Path | None = None) -> None:
                 val = val[1:-1]
             if key:
                 values[key] = val
-        _DOTENV_CACHE = (mtime_ns, values)
+        _DOTENV_CACHE = (cache_path, mtime_ns, values)
         _DOTENV_LOADED = True
     for key, val in values.items():
         if not os.environ.get(key):
@@ -325,12 +324,53 @@ def _build_prompt(candidates: list[dict[str, Any]], *, text_chars: int = 600) ->
     )
 
 
+_THINK_TAG_RE = re.compile(r"<\s*(/?)\s*think\b[^>]*>", re.IGNORECASE)
+
+
+def _strip_think_blocks(text: str) -> tuple[str, str]:
+    """Return (text outside think blocks, unclosed think tail or '').
+
+    Depth-aware linear pass so nested <think> blocks cannot leak draft JSON.
+    """
+    parts: list[str] = []
+    depth = 0
+    last = 0
+    open_tail_start = -1
+    for m in _THINK_TAG_RE.finditer(text):
+        if depth == 0:
+            parts.append(text[last:m.start()])
+        if m.group(1):
+            if depth > 0:
+                depth -= 1
+        else:
+            if depth == 0:
+                open_tail_start = m.end()
+            depth += 1
+        last = m.end()
+    if depth > 0:
+        return "".join(parts).strip(), text[open_tail_start:]
+    parts.append(text[last:])
+    return "".join(parts).strip(), ""
+
+
 def _parse_llm_json(text: str) -> list[dict[str, Any]] | None:
     if not isinstance(text, str) or not text.strip():
         return None
-    # Strip closed <think>…</think> reasoning blocks and unwrap bare tags.
-    raw = re.sub(r"<think>.*?</think>", "", text, flags=re.S | re.I)
-    raw = re.sub(r"</?think>", "", raw, flags=re.I).strip()
+    raw, unclosed_tail = _strip_think_blocks(text)
+    if unclosed_tail:
+        # Unclosed <think>: never emit draft lists; if envelopes exist, only the
+        # LAST explicit {"items": [...]} response envelope can be the final answer
+        # (earlier ones are reasoning drafts, e.g. draft 99 before final 0).
+        decoder = json.JSONDecoder()
+        last_items: list[dict[str, Any]] | None = None
+        for m in re.finditer(r"\{", unclosed_tail):
+            try:
+                obj, _end = decoder.raw_decode(unclosed_tail, m.start())
+            except ValueError:
+                continue
+            if isinstance(obj, dict) and isinstance(obj.get("items"), list):
+                last_items = [i for i in obj["items"] if isinstance(i, dict)]
+        return last_items
     if raw.startswith("```"):
         raw = re.sub(r"^```[a-zA-Z]*\s*", "", raw)
         raw = re.sub(r"\s*```$", "", raw)
@@ -350,7 +390,7 @@ def _parse_llm_json(text: str) -> list[dict[str, Any]] | None:
         pass
 
     # Balanced decoding at each JSON start position avoids greedy \{.*\} failures
-    # and skips prose/braces (including unclosed leading <think> reasoning text).
+    # and skips surrounding prose/braces outside think blocks.
     decoder = json.JSONDecoder()
     first_list: list[dict[str, Any]] | None = None
     for m in re.finditer(r"[\{\[]", raw):
@@ -447,24 +487,38 @@ def _log_llm_failure(reason: str, *, llm_available: bool, candidates: int) -> No
 # ---------------------------------------------------------------------------
 # Gate + fusion helpers
 # ---------------------------------------------------------------------------
-def _source_numbers(cluster: dict[str, Any]) -> set[str]:
-    text = f"{cluster.get('title', '')} {cluster.get('raw', '')}"
-    return set(_NUM_RE.findall(text))
+_NUM_UNIT_RE = re.compile(
+    r"(?<![\d.])(?P<num>\d+(?:\.\d+)?)"
+    r"(?P<unit>\s*(?:万亿元|万亿|亿元|万元|个百分点|亿|万|元|bp|BP|%))?(?![\d.])"
+)
 
 
-def _num_grounded(tok: str, source_nums: set[str], source_text: str) -> bool:
-    if tok not in source_nums:
+def _num_grounded(num: str, unit: str, source_nums: set[str], source_units: set[tuple[str, str]]) -> bool:
+    if num not in source_nums:
         return False
-    return re.search(rf"(?<![\d.]){re.escape(tok)}(?![\d.])", source_text) is not None
+    return not unit or (num, unit) in source_units
+
+
+def _first_ungrounded(text: str, source_nums: set[str], source_units: set[tuple[str, str]]) -> str | None:
+    for m in _NUM_UNIT_RE.finditer(text):
+        num, unit = m.group("num"), (m.group("unit") or "").strip().lower()
+        if not _num_grounded(num, unit, source_nums, source_units):
+            return f"{num}{unit}"
+    return None
 
 
 def gate_item(item: dict[str, Any], cluster: dict[str, Any]) -> tuple[bool, str]:
     """Strict verifier gate. Returns ``(passed, reason)``."""
     if not isinstance(item, dict) or not isinstance(cluster, dict):
         return False, "条目类型非法"
-    headline = str(item.get("headline") or "")
-    summary = str(item.get("summary") or "")
-    reason = str(item.get("importance_reason") or "")
+    raw_headline = item.get("headline")
+    raw_summary = item.get("summary")
+    if not isinstance(raw_headline, str) or not isinstance(raw_summary, str):
+        return False, "标题或摘要类型非法"
+    headline, summary = raw_headline, raw_summary
+    reason = item.get("importance_reason") or ""
+    if not isinstance(reason, str):
+        return False, "理由类型非法"
     if not headline or not summary:
         return False, "缺少标题或摘要"
     blob = f"{headline} {summary} {reason}"
@@ -474,18 +528,30 @@ def gate_item(item: dict[str, Any], cluster: dict[str, Any]) -> tuple[bool, str]
     if str(item.get("category")) not in _CATEGORIES:
         return False, "类别非法"
     source_text = f"{cluster.get('title', '')} {cluster.get('raw', '')}"
-    source_nums = _source_numbers(cluster)
-    key_numbers = item.get("key_numbers") or []
+    source_nums: set[str] = set()
+    source_units: set[tuple[str, str]] = set()
+    for m in _NUM_UNIT_RE.finditer(source_text):
+        num, unit = m.group("num"), (m.group("unit") or "").strip().lower()
+        source_nums.add(num)
+        if unit:
+            source_units.add((num, unit))
+    key_numbers = item.get("key_numbers")
+    if key_numbers is None:
+        key_numbers = []
     if not isinstance(key_numbers, list):
         return False, "key_numbers 非列表"
     for kn in key_numbers:
-        for tok in _NUM_RE.findall(str(kn)):
-            if not _num_grounded(tok, source_nums, source_text):
-                return False, f"数字未在原文出现:{tok}"
+        if isinstance(kn, bool) or not isinstance(kn, (str, int, float)):
+            return False, "key_numbers 元素类型非法"
+        if isinstance(kn, float) and not math.isfinite(kn):
+            return False, "key_numbers 数值非有限"
+        bad = _first_ungrounded(str(kn), source_nums, source_units)
+        if bad is not None:
+            return False, f"数字未在原文出现:{bad}"
     for field_name, text in (("标题", headline), ("摘要", summary), ("理由", reason)):
-        for tok in _NUM_RE.findall(text):
-            if not _num_grounded(tok, source_nums, source_text):
-                return False, f"{field_name}数字无法核实:{tok}"
+        bad = _first_ungrounded(text, source_nums, source_units)
+        if bad is not None:
+            return False, f"{field_name}数字无法核实:{bad}"
     return True, ""
 
 

@@ -30,14 +30,15 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import time
 from contextvars import ContextVar
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, NavigableString
 
 from tools.lib.config import load_config
 from tools.lib.title_clean import clean_news_title
@@ -447,6 +448,64 @@ def fetch_yicai() -> list[dict]:
 # --------------------------------------------------------------------------- #
 # generic HTML list-page fetcher for policy / regulator sites
 # --------------------------------------------------------------------------- #
+_URL_UNSAFE_RE = re.compile(r"[\s\x00-\x1f\x7f\\]")
+
+
+def _safe_http_url(base: str, raw: Any) -> str:
+    """Resolve ``raw`` against ``base`` and return only safe http(s) URLs (else '')."""
+    if not isinstance(raw, str) or not raw or raw != raw.strip() or _URL_UNSAFE_RE.search(raw):
+        return ""
+    try:
+        if raw.startswith("//"):
+            parts = urlsplit(raw)
+            base_host = (urlsplit(base).hostname or "").lower()
+            if not parts.hostname or parts.hostname.lower() != base_host:
+                return ""
+        full = urljoin(base, raw)
+        fp = urlsplit(full)
+    except ValueError:
+        return ""
+    if fp.scheme.lower() not in ("http", "https") or not fp.netloc or not fp.hostname:
+        return ""
+    if fp.username is not None or fp.password is not None:
+        return ""
+    return full
+
+
+def _brief_row_text(row: Any, max_chars: int = 300) -> str:
+    """Bounded date-context text from a row without descending into nested rows/anchors."""
+    parts: list[str] = []
+    size = 0
+    stack = list(reversed(row.contents))
+    while stack and size < max_chars:
+        node = stack.pop()
+        if isinstance(node, NavigableString):
+            s = str(node).strip()
+            if s:
+                parts.append(s)
+                size += len(s)
+        elif node.name in ("a", "li", "tr"):
+            continue
+        else:
+            stack.extend(reversed(getattr(node, "contents", [])))
+    return " ".join(parts)
+
+
+def _anchor_text(tag: Any) -> str:
+    """Anchor text excluding nested <a> subtrees (linear even on unclosed <a> soup)."""
+    parts: list[str] = []
+    stack = list(reversed(tag.contents))
+    while stack:
+        node = stack.pop()
+        if isinstance(node, NavigableString):
+            s = str(node).strip()
+            if s:
+                parts.append(s)
+        elif getattr(node, "name", None) != "a":
+            stack.extend(reversed(node.contents))
+    return _WS_RE.sub(" ", " ".join(parts)).strip()
+
+
 def _fetch_html_list(url: str, source: str, include_sub: tuple[str, ...] = (),
                      skip_sub: tuple[str, ...] = (), base: str | None = None,
                      min_len: int = 8, limit: int = 40,
@@ -461,7 +520,7 @@ def _fetch_html_list(url: str, source: str, include_sub: tuple[str, ...] = (),
         href = str(tag.get("href") or "").strip()
         if not href:
             continue
-        text = _WS_RE.sub(" ", tag.get_text(" ", strip=True)).strip()
+        text = _anchor_text(tag)
         if len(text) < min_len:
             continue
         if any(w in text for w in _SKIP_TEXT):
@@ -470,14 +529,16 @@ def _fetch_html_list(url: str, source: str, include_sub: tuple[str, ...] = (),
             continue
         if skip_sub and any(s in href for s in skip_sub):
             continue
-        full = urljoin(root, href)
+        full = _safe_http_url(root, href)
+        if not full:
+            continue
         # Real date only: href first, else the adjacent list-row date.  A
         # missing date must never fall back to ``today``.
         dt = _date_from_href(href)
         if dt is None:
             row = tag.find_parent(["li", "tr"])
             if row is not None:
-                dt = _date_from_text(row.get_text(" ", strip=True))
+                dt = _date_from_text(_brief_row_text(row))
             else:
                 parts: list[str] = []
                 for sib in tag.next_siblings:
@@ -540,13 +601,18 @@ def fetch_csrc() -> list[dict]:
             ts = r.get("publishedTime")
             if ts:
                 try:
-                    dt = datetime.fromtimestamp(float(ts) / 1000.0, TZ)
-                except (ValueError, TypeError, OSError):
+                    ts_f = float(ts)
+                    if not math.isfinite(ts_f):
+                        raise ValueError("non-finite timestamp")
+                    dt = datetime.fromtimestamp(ts_f / 1000.0, TZ)
+                except (ValueError, TypeError, OSError, OverflowError):
                     dt = None
         if dt is None or dt.date() > today or dt.date() < min_day:
             continue
         raw_url = str(r.get("url") or "").strip()
-        full_url = urljoin("https://www.csrc.gov.cn/", raw_url) if raw_url else None
+        full_url = _safe_http_url("https://www.csrc.gov.cn/", raw_url) if raw_url else None
+        if raw_url and not full_url:
+            continue
         seen.add(title)
         item = _mk_item(title, "证监会", dt, full_url, title)
         if item:
@@ -725,12 +791,17 @@ def fetch_thepaper(limit: int = 30) -> list[dict]:
             if not ts:
                 continue
             try:
-                dt = datetime.fromtimestamp(float(ts) / 1000.0, TZ)
-            except (ValueError, TypeError, OSError):
+                ts_f = float(ts)
+                if not math.isfinite(ts_f):
+                    continue
+                dt = datetime.fromtimestamp(ts_f / 1000.0, TZ)
+            except (ValueError, TypeError, OSError, OverflowError):
                 continue
             raw_link = str(r.get("link") or "").strip()
             if raw_link:
-                url: str | None = urljoin("https://www.thepaper.cn/", raw_link)
+                url: str | None = _safe_http_url("https://www.thepaper.cn/", raw_link)
+                if not url:
+                    continue
             elif cid:
                 url = f"https://www.thepaper.cn/newsDetail_forward_{cid}"
             else:
@@ -994,8 +1065,10 @@ def fetch_szse(limit: int = 40) -> list[dict]:
     rows = payload.get("data") or []
     if not rows:
         return []
-    day_of = lambda r: str(r.get("publishTime") or "")[:10]
+    day_of = lambda r: _valid_day_str(r.get("publishTime"))
     newest = _latest_day_rows(rows, day_of)
+    if not newest:
+        return []
     items: list[dict] = []
     seen: set[str] = set()
     for r in rows:
@@ -1052,8 +1125,10 @@ def fetch_irm(limit: int = 40) -> list[dict]:
             continue
         ts = r.get("updateDate") or r.get("attachedPubDate") or r.get("pubDate")
         try:
-            dt = datetime.fromtimestamp(int(ts) / 1000, TZ) if ts else _now()
-        except (TypeError, ValueError, OSError):
+            dt = datetime.fromtimestamp(float(ts) / 1000, TZ) if ts else _now()
+        except (TypeError, ValueError, OSError, OverflowError):
+            if ts:
+                continue
             dt = _now()
         url = f"https://irm.cninfo.com.cn/ircs/question/questionDetail?questionId={qid}" if qid else None
         answer = str(r.get("attachedContent") or "").strip()
@@ -1122,7 +1197,7 @@ def _classify_error(exc: Exception) -> tuple[str, str]:
     msg = str(exc) or type(exc).__name__
     low = msg.lower()
     # Strip parser coordinates like "line 1 column 403" before matching HTTP codes.
-    code_scan = re.sub(r"\b(?:line|column|col|offset|position|char)\s*[:=]?\s*\d+\b", " ", low)
+    code_scan = re.sub(r"\b(?:line|column|col|offset|position|pos|byte|index|char)\s*[:=]?\s*\d+\b", " ", low)
     if _HTTP_BLOCK_CODE_RE.search(code_scan) or any(k in low for k in _BLOCK_KW):
         return "blocked", msg[:200]
     if _HTTP_SERVER_CODE_RE.search(code_scan) or "service unavailable" in low or "bad gateway" in low:

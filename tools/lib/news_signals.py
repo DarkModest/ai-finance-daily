@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import math
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Iterable
 
 from tools.lib.constants import TZ_SHANGHAI
@@ -105,16 +105,20 @@ def is_procedural(item: dict[str, Any]) -> tuple[bool, str]:
     blob = title + " " + raw[:200]
     if not _filing_shape(title, item):
         return False, ""
-    # Governance documents are housekeeping even if they name-drop 重组/分红.
+    # Pure "说明" documents stay housekeeping unless tied to a concrete event
+    # (e.g. 重大资产重组进展/收购/中标, not 债务重组的说明).
     for kw in GOVERNANCE_DOC_KW:
         if kw in title:
-            # A genuine "重大资产重组" flash without a governance word survives;
-            # a "…的说明/…管理制度" document does not.
-            if any(k in title for k in ("收购", "中标", "订单", "临床", "获批", "集采")) and kw == "说明":
-                continue
+            if kw == "说明":
+                if any(k in title for k in ("收购", "中标", "订单", "临床", "获批", "集采")) or (
+                    "重组" in title and "债务重组" not in title
+                ):
+                    continue
+                return True, f"程序性公告:{kw}"
+            if any(k in title for k in FUNDAMENTAL_OVERRIDE_KW):
+                return False, ""
             return True, f"程序性公告:{kw}"
     # A genuine fundamental event approved by a board overrides 董事会/决议 etc.
-    # (checked after GOVERNANCE_DOC_KW so pure rules/说明 filings stay procedural).
     if any(kw in title for kw in FUNDAMENTAL_OVERRIDE_KW):
         return False, ""
     for kw in PROCEDURAL_KEYWORDS:
@@ -162,6 +166,19 @@ def _parse_dt(value: Any) -> datetime | None:
     return dt.astimezone(TZ_SHANGHAI)
 
 
+_MIN_UTC = datetime.min.replace(tzinfo=timezone.utc)
+
+
+def _parse_dt_utc(value: Any) -> datetime | None:
+    dt = _parse_dt(value)
+    return dt.astimezone(timezone.utc) if dt is not None else None
+
+
+def _row_sort_key(row: dict[str, Any]) -> tuple[datetime, str]:
+    dt = _parse_dt_utc(row.get("published_at"))
+    return (dt or _MIN_UTC, str(row.get("id") or ""))
+
+
 def _subject_key(item: dict[str, Any]) -> str:
     code = str(item.get("code") or "").strip()
     if code:
@@ -182,8 +199,12 @@ def _category_hint(items: list[dict[str, Any]]) -> str:
 
 
 def _make_cluster(items: list[dict[str, Any]], cid: int) -> dict[str, Any]:
-    items = sorted(items, key=lambda i: (str(i.get("published_at") or ""), str(i.get("id") or "")))
+    items = sorted(items, key=_row_sort_key)
     rep = items[0]
+    ids: list[str] = []
+    for it in items:
+        if it.get("id") and str(it["id"]) not in ids:
+            ids.append(str(it["id"]))
     raws: list[str] = []
     sources: list[str] = []
     codes: list[str] = []
@@ -210,7 +231,7 @@ def _make_cluster(items: list[dict[str, Any]], cid: int) -> dict[str, Any]:
             names.append(n)
     return {
         "cluster_id": cid,
-        "ids": [str(i.get("id")) for i in items if i.get("id")],
+        "ids": ids,
         "items": items,
         "title": str(rep.get("title") or ""),
         "raw": " ".join(raws)[:1200],
@@ -236,7 +257,17 @@ def cluster_events(
     >= ``jaccard_threshold``, OR they name the same subject (company code/name)
     and their publish times are within ``time_gap_min`` minutes.
     """
-    rows = [dict(i) for i in items if i.get("title")]
+    rows: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    for i in items:
+        if not isinstance(i, dict) or not i.get("title"):
+            continue
+        rid = str(i.get("id") or "")
+        if rid and rid in seen_ids:
+            continue
+        if rid:
+            seen_ids.add(rid)
+        rows.append(dict(i))
     if not rows:
         return []
 
@@ -252,10 +283,7 @@ def cluster_events(
 
     groups: list[list[dict[str, Any]]] = []
     for subj in sorted(by_subject):
-        group = sorted(
-            by_subject[subj],
-            key=lambda i: (str(i.get("published_at") or ""), str(i.get("id") or "")),
-        )
+        group = sorted(by_subject[subj], key=_row_sort_key)
         current: list[dict[str, Any]] = []
         prev_dt: datetime | None = None
         for row in group:
@@ -274,7 +302,7 @@ def cluster_events(
             groups.append(current)
 
     # 2) Subject-less rows: greedy title-similarity clustering.
-    rest = sorted(rest, key=lambda i: (str(i.get("published_at") or ""), str(i.get("id") or "")))
+    rest = sorted(rest, key=_row_sort_key)
     greedy: list[list[dict[str, Any]]] = []
     for row in rest:
         placed = False
@@ -288,7 +316,7 @@ def cluster_events(
     groups.extend(greedy)
 
     clusters = [_make_cluster(g, idx) for idx, g in enumerate(groups)]
-    clusters.sort(key=lambda c: (c.get("published_at") or "", c["cluster_id"]))
+    clusters.sort(key=lambda c: (_parse_dt_utc(c.get("published_at")) or _MIN_UTC, c["cluster_id"]))
     for rank, c in enumerate(clusters):
         c["cluster_id"] = rank
     return clusters
