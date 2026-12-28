@@ -267,7 +267,10 @@ def test_r_p3_17_north_turnover_date_displayed(tmp_path, cfg):
     pub, _ = _render_ok(df, tmp_path, cfg)
     html = (pub / "index.html").read_text(encoding="utf-8")
     ov = html.split('id="overview"', 1)[1].split('id="watch"', 1)[0]
-    assert "北向成交额" in ov and "成交额（非净买入）" in ov and "2026-12-24" in ov
+    fund_html = ov.split('data-quote-main-flow', 1)[1].split('</aside>', 1)[0]
+    assert "北向成交额" in fund_html and "主力净流入" in fund_html
+    assert fund_html.index("主力净流入") < fund_html.index("北向成交额")
+    assert "成交额（非净买入）" not in fund_html and "截至 2026-12-24" not in fund_html
     assert "南向" not in ov
 
 

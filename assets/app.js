@@ -853,9 +853,11 @@
   var lastItems = null;
   var lastTurnover = null;
   var lastBreadth = null;
+  var lastMainFlow = null;
   var nodes = [];
   var turnoverCard = null;
   var breadthCard = null;
+  var mainFlowCard = null;
   var statusEl = null;
 
   function warnOnce(msg, err) {
@@ -1133,6 +1135,36 @@
     }
   }
 
+  function updateMainFlow(mf) {
+    if (!mainFlowCard || !mf || typeof mf !== 'object') return;
+    if (!inViewport(mainFlowCard)) return;
+
+    var valueEl = mainFlowCard.querySelector('[data-quote-main-flow-value]');
+    if (valueEl && isFiniteNum(mf.main_net_yi)) {
+      var v = Math.abs(mf.main_net_yi) < 0.05 ? 0 : mf.main_net_yi;
+      valueEl.classList.remove('up', 'down', 'flat');
+      valueEl.classList.add(chgClass(v));
+      valueEl.textContent = (v >= 0 ? '+' : '') + v.toFixed(1) + ' 亿';
+    }
+
+    var tagEl = mainFlowCard.querySelector('[data-quote-main-flow-tag]');
+    if (tagEl && mf.caliber === 'tencent') {
+      tagEl.hidden = false;
+    }
+
+    var rowEl = mainFlowCard.querySelector('[data-quote-main-flow-row]');
+    var staleEl = mainFlowCard.querySelector('[data-quote-main-flow-stale]');
+    if (mf.stale === true) {
+      mainFlowCard.classList.add('is-stale');
+      if (rowEl) rowEl.classList.add('is-stale');
+      if (staleEl) staleEl.hidden = false;
+    } else {
+      mainFlowCard.classList.remove('is-stale');
+      if (rowEl) rowEl.classList.remove('is-stale');
+      if (staleEl) staleEl.hidden = true;
+    }
+  }
+
   function applyVisible() {
     if (lastItems) {
       for (var i = 0; i < nodes.length; i++) {
@@ -1144,6 +1176,7 @@
     }
     if (lastTurnover) updateTurnover(lastTurnover);
     if (lastBreadth) updateBreadth(lastBreadth);
+    if (lastMainFlow) updateMainFlow(lastMainFlow);
   }
 
   function setStatus(payload) {
@@ -1213,6 +1246,9 @@
           if (data.breadth && typeof data.breadth === 'object') {
             lastBreadth = data.breadth;
           }
+          if (data.main_flow && typeof data.main_flow === 'object') {
+            lastMainFlow = data.main_flow;
+          }
           applyVisible();
           setStatus(data);
         })
@@ -1251,7 +1287,8 @@
     nodes = Array.prototype.slice.call(document.querySelectorAll('[data-quote-code]'));
     turnoverCard = document.querySelector('[data-quote-turnover-card]');
     breadthCard = document.querySelector('[data-quote-breadth]');
-    if (!nodes.length && !turnoverCard && !breadthCard) return;
+    mainFlowCard = document.querySelector('[data-quote-main-flow]');
+    if (!nodes.length && !turnoverCard && !breadthCard && !mainFlowCard) return;
     statusEl = document.getElementById('quoteLiveStatus');
     ENDPOINT = statusEl ? (statusEl.getAttribute('data-quote-endpoint') || '').trim() : '';
     if (!ENDPOINT) return;
@@ -1270,6 +1307,10 @@
             if (lastBreadth) updateBreadth(lastBreadth);
             continue;
           }
+          if (el === mainFlowCard) {
+            if (lastMainFlow) updateMainFlow(lastMainFlow);
+            continue;
+          }
           if (!lastItems) continue;
           var code = el.getAttribute('data-quote-code');
           if (code && lastItems[code]) updateNode(el, lastItems[code]);
@@ -1278,6 +1319,7 @@
       for (var i = 0; i < nodes.length; i++) io.observe(nodes[i]);
       if (turnoverCard) io.observe(turnoverCard);
       if (breadthCard) io.observe(breadthCard);
+      if (mainFlowCard) io.observe(mainFlowCard);
     }
 
     document.addEventListener('visibilitychange', function () {
