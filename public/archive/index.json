@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-28T17:32:07+08:00",
+  "generated_at": "2026-12-28T21:49:47+08:00",
   "retention_days": 365,
   "cutoff_date": "2025-12-29",
   "count": 5,
@@ -66,9 +66,9 @@
         "军工装备",
         "电池",
         "元件",
-        "创新药"
+        "券商"
       ],
-      "news_count": 530
+      "news_count": 705
     },
     {
       "id": "2026-12-28.morning",
