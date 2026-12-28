@@ -108,13 +108,12 @@ def test_render_site_does_not_emit_javascript_wire_href(tmp_path, sample_data, c
         content_dir=tmp_path / "content",
         cfg=cfg,
     )
-    if code != 0:
-        # Rejected at the validation gate before rendering.
-        return
-    html = (public_dir / "index.html").read_text(encoding="utf-8")
-    low = html.lower()
-    assert 'href="javascript:' not in low
-    assert "href='javascript:" not in low
+    assert code == 41
+    index_file = public_dir / "index.html"
+    if index_file.exists():
+        low = index_file.read_text(encoding="utf-8").lower()
+        assert 'href="javascript:' not in low
+        assert "href='javascript:" not in low
 
 
 # ---------------------------------------------------------------------------
@@ -346,7 +345,9 @@ def test_rank_news_data_llm_item_bad_affected_sectors_does_not_crash(sample_data
     payload = json.dumps({"items": [_llm_item_for(cands[0]["cluster_id"], 90, affected_sectors=bad_sectors)]})
     nr, _ = rank_news_data(sample_data, c2, llm_caller=lambda _p, _c: payload, write_log=False)
     assert isinstance(nr["items"], list)
-    assert nr["mode"] in ("llm", "failed")
+    assert nr["mode"] == "llm"
+    assert nr["status"] == "ok"
+    assert all(isinstance(s, str) for it in nr["items"] for s in it["sectors"])
 
 
 # ---------------------------------------------------------------------------

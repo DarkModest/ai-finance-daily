@@ -29,6 +29,7 @@
         "window": {
           "type": "object",
           "required": ["from", "to"],
+          "additionalProperties": false,
           "properties": {
             "from": { "type": "string" },
             "to": { "type": "string" }
@@ -66,7 +67,8 @@
                   "additionalProperties": false
                 }
               }
-            }
+            },
+            "additionalProperties": false
           }
         },
         "notes": { "type": "array", "items": { "type": "string" } }
@@ -128,7 +130,8 @@
           "news_ids": { "type": "array" },
           "note": { "type": ["string", "null"] },
           "tags": { "type": "array" }
-        }
+        },
+        "additionalProperties": false
       }
     },
     "us": { "type": ["object", "null"] },
@@ -157,7 +160,8 @@
               "sources": { "type": "array", "items": { "type": "string" } },
               "direction": { "type": ["string", "null"] },
               "key_numbers": { "type": "array" }
-            }
+            },
+            "additionalProperties": false
           }
         },
         "generated_at": { "type": "string" },
@@ -213,7 +217,7 @@
           "published_at": { "type": ["string", "null"] },
           "time": { "type": ["string", "null"] },
           "date_offset": { "type": "integer" },
-          "url": { "type": ["string", "null"], "pattern": "^https?://" },
+          "url": { "type": ["string", "null"], "pattern": "^https?://[^\\s/\\u0000-\\u001f\\u007f]+(?:/[^\\u0000-\\u001f\\u007f\\u2028\\u2029]*)?\\Z" },
           "note": { "type": ["string", "null"] },
           "tags": { "type": "array" },
           "importance": { "type": ["integer", "null"] },
@@ -221,7 +225,8 @@
           "code": { "type": ["string", "null"] },
           "name": { "type": ["string", "null"] },
           "raw": { "type": ["string", "null"] }
-        }
+        },
+        "additionalProperties": false
       }
     }
   }

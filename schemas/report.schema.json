@@ -57,7 +57,8 @@
                 "delta_display": { "type": ["string", "null"] },
                 "tone": { "type": ["string", "null"] },
                 "ref": { "type": ["string", "null"] }
-              }
+              },
+              "additionalProperties": false
             }
           },
           "clues": { "type": "array", "items": { "type": "string" } },
@@ -91,8 +92,9 @@
                 "source": { "type": "string" },
                 "time": { "type": "string" },
                 "tier": { "type": ["string", "null"] },
-                "url": { "type": ["string", "null"], "pattern": "^https?://" }
-              }
+                "url": { "type": ["string", "null"], "pattern": "^https?://[^\\s/\\u0000-\\u001f\\u007f]+(?:/[^\\u0000-\\u001f\\u007f\\u2028\\u2029]*)?\\Z" }
+              },
+              "additionalProperties": false
             }
           },
           "category": { "type": "string", "enum": ["policy", "macro", "company", "flash"] },
@@ -100,7 +102,7 @@
           "region": { "type": ["string", "null"] },
           "prev": { "type": ["object", "string", "null"] },
           "next": { "type": ["object", "string", "null"] },
-          "archive_url": { "type": "string" }
+          "archive_url": { "type": "string", "pattern": "^archive/index\\.html\\Z" }
         },
         "allOf": [
           {

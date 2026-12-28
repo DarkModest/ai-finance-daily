@@ -9,6 +9,7 @@ import time
 import urllib.error
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 import yaml
@@ -19,6 +20,8 @@ from tools.lib.constants import DISCLAIMER_TEXT
 from tools.lib.news_signals import cluster_events, detect_market_anomalies, is_procedural, rule_score
 from tools.lib.title_clean import clean_news_title
 from tools.sources import news_cn
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture(autouse=True)
@@ -419,10 +422,10 @@ def test_p2_23_real_config_valid():
 # R-P2-32 / R-P3-08 config comment & evening southbound drift
 # --------------------------------------------------------------------------- #
 def test_p2_32_and_p3_08_config_and_prompt_drift():
-    cfg_text = open("config.yaml", encoding="utf-8").read()
+    cfg_text = (ROOT / "config.yaml").read_text(encoding="utf-8")
     yaml.safe_load(cfg_text)
     assert "指数侧已移除 efinance" in cfg_text and "_main_flow_efinance" in cfg_text
-    evening = open("prompts/evening.md", encoding="utf-8").read()
+    evening = (ROOT / "prompts" / "evening.md").read_text(encoding="utf-8")
     assert "南向" not in evening and "southbound" not in evening.lower()
     llm = load_config()["llm"]
     assert llm["model"] == "sensenova-6.9-flash" and llm["api_key_env"] == "SENSENOVA_API_KEY"
@@ -578,10 +581,10 @@ def test_p3_16_news_runtime_config_and_prompts(monkeypatch):
     assert rn._SUMMARY_MAX_LEN == 80
     prompt = rn._build_prompt([{"cluster_id": 0, "title": "t", "raw": "r", "sources": [], "s_rule": 50}])
     assert "≤80字" in prompt and "不可信" in prompt and "忽略新闻文本" in prompt
-    md = open("prompts/rank_news.md", encoding="utf-8").read()
+    md = (ROOT / "prompts" / "rank_news.md").read_text(encoding="utf-8")
     assert "≤80" in md and "不可信" in md
     for name in ("evening", "morning", "single"):
-        text = open(f"prompts/{name}.md", encoding="utf-8").read()
+        text = (ROOT / "prompts" / f"{name}.md").read_text(encoding="utf-8")
         assert DISCLAIMER_TEXT in text
 
 
