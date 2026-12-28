@@ -268,7 +268,13 @@ def build_report_from_data(data: dict[str, Any], cfg: dict[str, Any]) -> dict[st
         clues.append(f"南向资金净额 {cap['south_net_yi']:+.1f} 亿，北向净买额以 — 标记。")
     elif data.get("us") and (data["us"].get("bond_fx") or {}).get("us10y_pct") is not None:
         bf = data["us"]["bond_fx"]
-        clues.append(f"美债10Y 收益率 {bf['us10y_pct']:.2f}%（{bf.get('us10y_bp', 0):+d}bp），海外利率波动需跟踪。")
+        bp = bf.get("us10y_bp")
+        if isinstance(bp, bool) or not isinstance(bp, (int, float)):
+            bp = None
+        if bp is None:
+            clues.append(f"美债10Y 收益率 {bf['us10y_pct']:.2f}%，海外利率波动需跟踪。")
+        else:
+            clues.append(f"美债10Y 收益率 {bf['us10y_pct']:.2f}%（{int(bp):+d}bp），海外利率波动需跟踪。")
     while len(clues) < 3:
         # Never fall back to ops/degrade boilerplate; use a real, observable market line.
         clues.append(f"当日行业涨跌分化，关注 {sectors[0]['name'] if sectors else '核心板块'} 与量能的后续配合。")
