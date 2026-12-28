@@ -58,8 +58,10 @@ def test_attach_prev_turnover_computes_chg_and_never_fakes(monkeypatch):
     monkeypatch.setattr(tv, "fetch_prev_turnover", lambda d: {"prev_yi": 13123.5, "date": "2026-12-23", "source": "sse_szse"})
     tv.attach_prev_turnover(t, date(2026, 12, 23))
     assert t["prev_yi"] == pytest.approx(13123.5)
+    assert t["yest_full_yi"] == pytest.approx(13123.5)
     assert t["chg_pct"] == pytest.approx(round((11982.7 - 13123.5) / 13123.5 * 100, 1))
     assert t["prev_source"] == "sse_szse"
+    assert t.get("yest_same_yi") is None
 
     t2 = {"total_yi": 11982.7, "prev_yi": None, "chg_pct": None, "scope": "sh_sz"}
     monkeypatch.setattr(tv, "fetch_prev_turnover", lambda d: None)
@@ -165,17 +167,35 @@ def test_turnover_push2_breaker_skips_http_and_curl(monkeypatch):
     monkeypatch.setattr(tv.shutil, "which", lambda name: "/usr/bin/curl")
     monkeypatch.setattr(tv.subprocess, "run", fake_run)
 
-    # First 429 marks push2_blocked, skips curl, and avoids querying sz secid.
+    # First 429 marks push2his blocked, skips curl, and avoids querying sz secid.
     assert tv._fetch_eastmoney(date(2026, 12, 24)) is None
-    assert is_push2_blocked() is True
+    assert is_push2_blocked("push2his") is True
     assert called == {"get": 1, "curl": 0}
 
     # Subsequent call while blocked skips requests.get and curl completely.
     assert tv._fetch_eastmoney(date(2026, 12, 24)) is None
     assert called == {"get": 1, "curl": 0}
 
-    # Pre-blocked breaker skips on first call.
+    # Pre-blocked push2his breaker skips on first call.
     reset_push2_breaker()
-    mark_push2_blocked("earlier push2 failure")
+    mark_push2_blocked("earlier push2his failure", host="push2his")
     assert tv._em_text({"secid": "1.000001"}) is None
     assert called == {"get": 1, "curl": 0}
+
+    # Blocking only the push2 quote host must NOT skip push2his turnover text.
+    reset_push2_breaker()
+    mark_push2_blocked("only push2 blocked", host="push2")
+    assert is_push2_blocked("push2") is True
+    assert is_push2_blocked("push2his") is False
+
+    class _Resp200:
+        status_code = 200
+        text = '{"data":{"klines":["2026-12-24,3900,3910,541126000000.0"]}}'
+
+    def fake_get_ok(*a, **k):
+        called["get"] += 1
+        return _Resp200()
+
+    monkeypatch.setattr(tv.requests, "get", fake_get_ok)
+    assert tv._em_text({"secid": "1.000001"}) == _Resp200.text
+    assert called == {"get": 2, "curl": 0}
