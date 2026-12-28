@@ -28,8 +28,10 @@ import csv
 import io
 import json
 import logging
+import math
 import shutil
 import subprocess
+import threading
 import time
 from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
@@ -957,6 +959,36 @@ def _has_change(q: dict[str, Any]) -> bool:
     return q.get("chg_pct") is not None or q.get("prev_close") is not None
 
 
+def _run_overseas_source(
+    fn: Callable[[list[Spec]], dict[str, dict[str, Any]]],
+    specs: list[Spec],
+    holder: dict[str, Any],
+    lock: threading.Lock,
+) -> dict[str, dict[str, Any]]:
+    """Run one overseas source in a worker context, sharing push2 breaker state."""
+    with lock:
+        h_blocked = bool(holder.get("blocked"))
+        h_reason = str(holder.get("reason") or "")
+    if h_blocked and not is_push2_blocked():
+        mark_push2_blocked(h_reason or "push2 blocked")
+    try:
+        return fn(specs)
+    finally:
+        if is_push2_blocked():
+            with lock:
+                if not holder.get("blocked"):
+                    holder["blocked"] = True
+                    holder["reason"] = push2_blocked_reason()
+
+
+def _sync_push2_holder_to_parent(holder: dict[str, Any], lock: threading.Lock) -> None:
+    with lock:
+        h_blocked = bool(holder.get("blocked"))
+        h_reason = str(holder.get("reason") or "")
+    if h_blocked and not is_push2_blocked():
+        mark_push2_blocked(h_reason or "push2 blocked")
+
+
 def fetch_overseas_multi(
     symbols_cfg: dict[str, Any] | None = None,
     *,
@@ -985,6 +1017,14 @@ def fetch_overseas_multi(
 
     from concurrent.futures import ThreadPoolExecutor, TimeoutError as _FutTimeout
 
+    # Shared mutable holder bridges the push2 breaker across worker copy_context()
+    # copies (which otherwise discard worker mark_push2_blocked() on exit).
+    push2_lock = threading.Lock()
+    push2_holder: dict[str, Any] = {
+        "blocked": is_push2_blocked(),
+        "reason": push2_blocked_reason(),
+    }
+
     for idx, name in enumerate(SOURCE_ORDER):
         fn: Callable[[list[Spec]], dict[str, dict[str, Any]]] = globals()[f"_fetch_{name}"]
         remaining = [
@@ -1006,7 +1046,7 @@ def fetch_overseas_multi(
                 ctx = contextvars.copy_context()
             finally:
                 _SOURCE_DEADLINE.reset(_dl_token)
-            fut = _ex.submit(ctx.run, fn, remaining)
+            fut = _ex.submit(ctx.run, _run_overseas_source, fn, remaining, push2_holder, push2_lock)
             got = fut.result(timeout=budget) or {}
         except _FutTimeout:
             if fut is not None:
@@ -1029,6 +1069,8 @@ def fetch_overseas_multi(
             entry["latency_ms"] = int((time.monotonic() - t0) * 1000)
             entry["reason"] = f"{type(exc).__name__}: {exc}"[:240]
             continue
+        finally:
+            _sync_push2_holder_to_parent(push2_holder, push2_lock)
         _ex.shutdown(wait=True, cancel_futures=True)
         entry["latency_ms"] = int((time.monotonic() - t0) * 1000)
         won = 0
@@ -1058,6 +1100,8 @@ def fetch_overseas_multi(
         else:
             entry["reason"] = entry.get("reason") or "no valid quotes"
             log.info("overseas source %s returned no valid quotes", name)
+
+    _sync_push2_holder_to_parent(push2_holder, push2_lock)
 
     # Finalise provenance status semantics.
     for entry in provenance.values():
@@ -1165,13 +1209,24 @@ def _build_us_obj(filled: dict[str, dict[str, Any]], asof: str) -> dict[str, Any
         # ^TNX quotes yield in percent*10 (e.g. 42.5 -> 4.25%); normalise value and
         # change with the SAME scale factor so us10y_bp is never 10x too large.
         raw = tnx["value"]
-        scale = 10.0 if raw and raw > 20 else 1.0
-        bond_fx["us10y_pct"] = _r(raw / scale, 2)
+        raw_ok = isinstance(raw, (int, float)) and not isinstance(raw, bool) and math.isfinite(raw)
+        prev = tnx.get("prev_close")
+        prev_ok = (
+            isinstance(prev, (int, float)) and not isinstance(prev, bool)
+            and math.isfinite(prev) and prev > 0
+        )
+        scale = 10.0 if (raw_ok and raw > 20) else 1.0
+        if raw_ok:
+            bond_fx["us10y_pct"] = _r(raw / scale, 2)
         chg = tnx.get("chg")
-        if chg is None and tnx.get("prev_close") is not None and not tnx.get("stale"):
-            chg = raw - tnx["prev_close"]
-        if chg is not None and not tnx.get("stale"):
-            bond_fx["us10y_bp"] = int(round((chg / scale) * 100))
+        chg_ok = isinstance(chg, (int, float)) and not isinstance(chg, bool) and math.isfinite(chg)
+        # Require a positive finite prev_close on the same >20 unit scale as raw;
+        # otherwise bp deltas are bogus (zero baseline or mixed 10x scales).
+        if prev_ok and raw_ok and (raw > 20) == (prev > 20) and not tnx.get("stale"):
+            delta = chg if chg_ok else (raw - prev)
+            bp = (delta / scale) * 100.0
+            if math.isfinite(bp):
+                bond_fx["us10y_bp"] = int(round(bp))
         if tnx.get("stale"):
             bond_fx["us10y_stale"] = True
     dxy = filled.get("DXY")

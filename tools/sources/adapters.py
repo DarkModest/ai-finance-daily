@@ -4,6 +4,7 @@ from __future__ import annotations
 import contextlib
 import contextvars
 import copy
+import inspect
 import json
 import logging
 import math
@@ -12,7 +13,8 @@ import threading
 import time
 import urllib.parse
 import urllib.request
-from datetime import datetime, timedelta
+from collections.abc import MutableMapping
+from datetime import date, datetime, timedelta
 from typing import Any
 
 log = logging.getLogger(__name__)
@@ -42,18 +44,60 @@ _INDUSTRY_BOARDS_CACHE: contextvars.ContextVar[dict[str, tuple[list[dict[str, An
 _PROV_LOCK = threading.RLock()
 
 
+class _ScopedDict(MutableMapping):
+    """Dict-like proxy delegating to a ContextVar dict with a module fallback dict.
+
+    Outside fetch_run_scope() all callers share the fallback dict; inside each
+    fetch_run_scope() context every actor gets its own isolated dict and reset token.
+    """
+
+    def __init__(self, var_name: str) -> None:
+        self._var: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar(var_name, default=None)
+        self._fallback: dict[str, Any] = {}
+
+    def _target(self) -> dict[str, Any]:
+        cur = self._var.get()
+        return self._fallback if cur is None else cur
+
+    def _push(self):
+        return self._var.set({})
+
+    def _pop(self, token) -> None:
+        self._var.reset(token)
+
+    def __getitem__(self, key: Any) -> Any:
+        return self._target()[key]
+
+    def __setitem__(self, key: Any, value: Any) -> None:
+        self._target()[key] = value
+
+    def __delitem__(self, key: Any) -> None:
+        del self._target()[key]
+
+    def __iter__(self):
+        return iter(self._target())
+
+    def __len__(self) -> int:
+        return len(self._target())
+
+    def __repr__(self) -> str:
+        return repr(self._target())
+
+
 @contextlib.contextmanager
 def fetch_run_scope():
     """Activate per-run adapter caches and push2 breaker scope (isolated per context)."""
     token = _INDUSTRY_BOARDS_CACHE.set({})
+    t_prov = LAST_SUB_PROVENANCE._push()
+    t_extras = LAST_OVERSEAS_EXTRAS._push()
+    t_meta = SECTORS_RUN_META._push()
     try:
         with push2_breaker_scope():
-            with _PROV_LOCK:
-                LAST_SUB_PROVENANCE.clear()
-                LAST_OVERSEAS_EXTRAS.clear()
-                SECTORS_RUN_META.clear()
             yield
     finally:
+        SECTORS_RUN_META._pop(t_meta)
+        LAST_OVERSEAS_EXTRAS._pop(t_extras)
+        LAST_SUB_PROVENANCE._pop(t_prov)
         _INDUSTRY_BOARDS_CACHE.reset(token)
 
 
@@ -149,7 +193,15 @@ def _extract_spot_index_items(df: Any, issue_date: str, asof: str) -> dict[str, 
         raise NonRetryableError("akshare index columns drifted")
 
     out: dict[str, dict[str, Any]] = {}
-    lookup = {str(r[code_col]).strip()[-6:]: r for _, r in df.iterrows()}
+    lookup: dict[str, Any] = {}
+    for _, row in df.iterrows():
+        rcode = str(row[code_col]).strip()[-6:]
+        if rcode not in lookup or (
+            _to_float(lookup[rcode].get(val_col)) is None
+            and _to_float(row.get(val_col)) is not None
+        ):
+            # Keep the first valid row for a code; never overwrite valid with NaN/None.
+            lookup[rcode] = row
     for code, default_name, _ in A_SHARE_INDICES:
         r = lookup.get(code)
         if r is None:
@@ -1208,9 +1260,9 @@ def fetch_overseas_akshare() -> tuple[dict[str, Any] | None, dict[str, Any] | No
 # failure degrades gracefully instead of blocking the whole issue.
 # ---------------------------------------------------------------------------
 
-LAST_OVERSEAS_EXTRAS: dict[str, Any] = {}
-LAST_SUB_PROVENANCE: dict[str, dict[str, dict[str, Any]]] = {}
-SECTORS_RUN_META: dict[str, Any] = {}
+LAST_OVERSEAS_EXTRAS: MutableMapping[str, Any] = _ScopedDict("adapters_last_overseas_extras")
+LAST_SUB_PROVENANCE: MutableMapping[str, dict[str, dict[str, Any]]] = _ScopedDict("adapters_last_sub_provenance")
+SECTORS_RUN_META: MutableMapping[str, Any] = _ScopedDict("adapters_sectors_run_meta")
 
 
 def fetch_sectors_full() -> list[dict[str, Any]]:
@@ -1305,7 +1357,10 @@ def fetch_announcements_multi(issue_date: str) -> list[dict[str, Any]]:
     return out
 
 
-def fetch_market_extras() -> dict[str, Any]:
+def fetch_market_extras(
+    issue_date: date | str | None = None,
+    calendar: Any = None,
+) -> dict[str, Any]:
     """Concept boards + fund-flow / 龙虎榜 / 跌停池 / 两融 / news-sector links (best effort)."""
     _set_sub_provenance("market_extras", {})
     try:
@@ -1322,7 +1377,16 @@ def fetch_market_extras() -> dict[str, Any]:
         extras_prov["boards"] = {"status": "unavailable", "count": 0, "reason": f"{type(exc).__name__}: {str(exc)[:180]}", "latency_ms": 0}
         extras["concept_boards"] = []
     try:
-        fund, sub_prov = market_cn_extra.fetch_fund_extras()
+        fkw: dict[str, Any] = {}
+        if issue_date is not None:
+            fkw["issue_date"] = issue_date
+        if calendar is not None:
+            fkw["calendar"] = calendar
+        if fkw:
+            params = inspect.signature(market_cn_extra.fetch_fund_extras).parameters
+            if not any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values()):
+                fkw = {k: v for k, v in fkw.items() if k in params}
+        fund, sub_prov = market_cn_extra.fetch_fund_extras(**fkw)
         extras_prov.update(sub_prov or {})
         extras.update(fund or {})
     except Exception as exc:

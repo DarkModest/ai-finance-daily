@@ -37,12 +37,30 @@ class TradingCalendar:
         if d.year in self.holiday_full_years:
             return date(d.year, 1, 1) <= d <= date(d.year, 12, 31)
         if d.year in self.covered_years:
-            days = [td for td in self.trading_days if td.year == d.year]
+            days = sorted(td for td in self.trading_days if td.year == d.year)
             if not days:
                 return False
-            lo, hi = min(days), max(days)
+            lo, hi = days[0], days[-1]
             pad = timedelta(days=7)
-            return (lo - pad) <= d <= (hi + pad) and date(d.year, 1, 1) <= d <= date(d.year, 12, 31)
+            if not ((lo - pad) <= d <= (hi + pad) and date(d.year, 1, 1) <= d <= date(d.year, 12, 31)):
+                return False
+            # Reject internal holes: unexplained missing weekdays (when offline holiday
+            # config covers this year) or abnormally long gaps between cached sessions.
+            off_weekdays = _holiday_off_weekdays()
+            day_set = set(days)
+            known_off = bool(off_weekdays) and any(
+                off.year == d.year for off in off_weekdays
+            )
+            for a, b in zip(days, days[1:]):
+                if (b - a).days > 21:
+                    return False
+            if known_off:
+                cur = lo
+                while cur <= hi:
+                    if cur.weekday() < 5 and cur not in day_set and cur not in off_weekdays:
+                        return False
+                    cur += timedelta(days=1)
+            return True
         return False
 
     def is_trading_day(self, d: date) -> bool:
@@ -81,6 +99,29 @@ class GateResult:
     consecutive_closed_days: int = 0
     window_from: str = ""
     window_to: str = ""
+
+
+_HOLIDAY_OFF_WEEKDAYS_CACHE: frozenset[date] | None = None
+
+
+def _holiday_off_weekdays() -> frozenset[date]:
+    """Load configured holiday off-weekdays once (empty set if file unreadable)."""
+    global _HOLIDAY_OFF_WEEKDAYS_CACHE
+    if _HOLIDAY_OFF_WEEKDAYS_CACHE is not None:
+        return _HOLIDAY_OFF_WEEKDAYS_CACHE
+    offs: set[date] = set()
+    try:
+        raw = json.loads(DEFAULT_HOLIDAYS_PATH.read_text(encoding="utf-8"))
+        years_cfg = raw.get("years") or {}
+        if not years_cfg and "year" in raw:
+            years_cfg = {str(raw["year"]): raw}
+        for spec in years_cfg.values():
+            for s in spec.get("off_weekdays") or []:
+                offs.add(date.fromisoformat(s))
+    except (OSError, ValueError, TypeError):
+        offs = set()
+    _HOLIDAY_OFF_WEEKDAYS_CACHE = frozenset(offs)
+    return _HOLIDAY_OFF_WEEKDAYS_CACHE
 
 
 def calendar_from_trade_dates(dates: list[str], source: str = "akshare", half_days: list[str] | None = None) -> TradingCalendar:

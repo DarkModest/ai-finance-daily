@@ -253,10 +253,23 @@ class ProviderCircuitBreaker:
 # concurrent runs/threads so one run's block/reset never leaks into another.
 _PUSH2_BLOCKED: contextvars.ContextVar[bool] = contextvars.ContextVar("push2_blocked", default=False)
 _PUSH2_BLOCK_REASON: contextvars.ContextVar[str] = contextvars.ContextVar("push2_block_reason", default="")
-_PUSH2_STATUS_RE = re.compile(r"\b(403|429)\b")
+_PUSH2_STATUS_RE = re.compile(r"\b(403|429)\b|\b10054\b")
+_PUSH2_POS_RE = re.compile(
+    r"(?i)\b(?:row|line|col|column|pos|position|byte|char(?:acter)?|index|id)\s*(?:[:=#]\s*|\s+)(?:index\s+)?\d+\b"
+)
 _PUSH2_BLOCKED_RE = re.compile(r"(?<!un)\bblocked\b", re.I)
+_PUSH2_NEG_BLOCKED_RE = re.compile(r"(?i)\b(?:not|never|isn't|is not|wasn't|no longer)\s+(?:\w+\s+){0,2}blocked\b")
+_PUSH2_RESET_RE = re.compile(
+    r"(?i)(connection\s*reset|reset\s+by\s+peer|remote\s+reset|[\s.]reset(?=\s|$|[(\[,:])|"
+    r"远程主机强迫关闭|连接被重置|连接已重置|连接重置)"
+)
+_PUSH2_BLOCK_EXC_NAMES = frozenset({
+    "ConnectionError", "RemoteDisconnected", "ConnectionResetError", "ConnectionAbortedError",
+})
 _PUSH2_BLOCK_MARKERS = (
     "remote disconnected",
+    "remotedisconnected",
+    "connectionreseterror",
     "remote end closed connection",
     "connection reset",
     "connection aborted",
@@ -316,13 +329,23 @@ def mark_push2_blocked(reason: str) -> None:
 def is_push2_block_error(exc: Exception | str) -> bool:
     """Return True for push2/push2his throttle, disconnect, timeout, 403/429, or block errors.
 
-    Numeric status codes require word boundaries (no match on id=14032 or port
-    54290) and bare ``blocked`` excludes ``unblocked``.
+    Numeric status codes require word boundaries and ignore row/line/col/id/pos
+    prefixes (no match on row 429, line 403, id=14032 or port 54290); ``blocked``
+    excludes ``unblocked`` and negated ``not blocked``.
     """
     if isinstance(exc, (CaptchaError, TimeoutError, ConnectionError)):
         return True
+    if _PUSH2_BLOCK_EXC_NAMES.intersection(cls.__name__ for cls in type(exc).__mro__):
+        return True
+    if isinstance(exc, Exception):
+        reason = getattr(exc, "reason", None)
+        if reason is not None and reason is not exc and is_push2_block_error(reason):
+            return True
     msg = str(exc)
-    if _PUSH2_STATUS_RE.search(msg) or _PUSH2_BLOCKED_RE.search(msg):
+    text = _PUSH2_NEG_BLOCKED_RE.sub(" ", msg)
+    if _PUSH2_BLOCKED_RE.search(text):
+        return True
+    if _PUSH2_STATUS_RE.search(_PUSH2_POS_RE.sub(" ", text)) or _PUSH2_RESET_RE.search(text):
         return True
     if is_captcha_or_block(msg):
         return True

@@ -543,7 +543,10 @@ def _szse_candidate_days(day: date, cal: Any, max_checks: int = 6) -> list[date]
     out: list[date] = []
     cur: date | None = day
     prev_cursor: date | None = None
-    while cur is not None and len(out) < max_checks:
+    steps = 0
+    max_steps = max(max_checks * 15, 30)
+    while cur is not None and len(out) < max_checks and steps < max_steps:
+        steps += 1
         if prev_cursor is not None and cur >= prev_cursor:
             break
         prev_cursor = cur
@@ -640,8 +643,9 @@ def fetch_fund_extras(
     try:
         dt_df = None
         last_err: str | None = None
-        for back in range(0, 6):
-            d = day - timedelta(days=back)
+        # Walk real trading days <= day (calendar trading days when available,
+        # weekdays fallback otherwise) rather than blind calendar dates.
+        for d in _szse_candidate_days(day, cal, max_checks=6):
             try:
                 dt_df = ak.stock_zt_pool_dtgc_em(date=d.strftime("%Y%m%d"))
                 break

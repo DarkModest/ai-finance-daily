@@ -2,9 +2,13 @@
 from __future__ import annotations
 
 import argparse
+import inspect
+import math
 import os
+import re
 import sys
 import uuid
+from collections.abc import Mapping
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -52,7 +56,7 @@ def _iso_now() -> str:
 
 
 _DOTENV_LOADED = False
-_DOTENV_CACHE: tuple[int, dict[str, str]] | None = None
+_DOTENV_CACHE: tuple[str, int, dict[str, str]] | None = None
 
 
 def _load_dotenv(path: Path | None = None) -> None:
@@ -69,9 +73,10 @@ def _load_dotenv(path: Path | None = None) -> None:
     except OSError:
         _DOTENV_LOADED = False
         return
+    env_key = str(env_path.resolve())
     cached = _DOTENV_CACHE
-    if cached is not None and cached[0] == mtime_ns and _DOTENV_LOADED:
-        values = cached[1]
+    if cached is not None and len(cached) == 3 and cached[0] == env_key and cached[1] == mtime_ns and _DOTENV_LOADED:
+        values = cached[2]
     else:
         try:
             lines = env_path.read_text(encoding="utf-8").splitlines()
@@ -93,7 +98,7 @@ def _load_dotenv(path: Path | None = None) -> None:
                 val = val[1:-1]
             if key:
                 values[key] = val
-        _DOTENV_CACHE = (mtime_ns, values)
+        _DOTENV_CACHE = (env_key, mtime_ns, values)
         _DOTENV_LOADED = True
     for key, val in values.items():
         if not os.environ.get(key):
@@ -127,7 +132,7 @@ def _attach_sub_provenance(entry: dict[str, Any] | None, adapters: Any, key: str
     if not isinstance(entry, dict):
         return
     sub_all = getattr(adapters, "LAST_SUB_PROVENANCE", None)
-    sub = sub_all.get(key) if isinstance(sub_all, dict) else None
+    sub = sub_all.get(key) if isinstance(sub_all, Mapping) else None
     if isinstance(sub, dict) and sub:
         entry["sub_sources"] = dict(sub)
 
@@ -422,7 +427,7 @@ def run_fetch(
                 "ths", lambda: _sector_fn(), retries=1, backoff=backoff, breaker=breaker, sleep_fn=sleep
             )
             sec_meta = getattr(adapters, "SECTORS_RUN_META", None)
-            sec_status = sec_meta.get("status", "ok") if isinstance(sec_meta, dict) else "ok"
+            sec_status = sec_meta.get("status", "ok") if isinstance(sec_meta, Mapping) else "ok"
             if sec_status not in ("ok", "fallback"):
                 sec_status = "ok"
             provenance["a_share.sectors"] = _prov("adapters.fetch_sectors_full", sec_status, attempts, lat)
@@ -678,7 +683,10 @@ def run_fetch(
                         sh_amt = got_amt.get("sh_yi")
                     if sz_amt is None:
                         sz_amt = got_amt.get("sz_yi")
-        total_yi = round(sh_amt + sz_amt, 1) if (sh_amt is not None and sz_amt is not None) else None
+        def _pos_finite_amt(v: Any) -> bool:
+            return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0
+
+        total_yi = round(sh_amt + sz_amt, 1) if (_pos_finite_amt(sh_amt) and _pos_finite_amt(sz_amt)) else None
         turnover = {"total_yi": total_yi, "prev_yi": None, "chg_pct": None, "scope": "sh_sz"}
         # Previous trading day SH+SZ turnover: Eastmoney klines, official exchange fallback.
         # On closed days / pre-open quotes, index session_date equals cal.prev_trading_day(issue_date),
@@ -715,10 +723,15 @@ def run_fetch(
             prev_date_raw = turnover.get("prev_date")
             stale_prev = False
             if prev_date_raw and prev_td is not None:
-                try:
-                    stale_prev = date.fromisoformat(str(prev_date_raw)[:10]) < prev_td
-                except ValueError:
+                raw_s = str(prev_date_raw).strip()
+                if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", raw_s):
                     stale_prev = True
+                else:
+                    try:
+                        prev_d = date.fromisoformat(raw_s)
+                        stale_prev = prev_d < prev_td or prev_d > issue_date
+                    except ValueError:
+                        stale_prev = True
             stale_current = bool(
                 current_session_date is not None
                 and orig_prev_td is not None
@@ -808,7 +821,18 @@ def run_fetch(
 
         # Best-effort extras (concept boards, fund flow, 龙虎榜, 跌停池, 两融). Never blocks.
         try:
-            market_extras = adapters.fetch_market_extras() if hasattr(adapters, "fetch_market_extras") else {}
+            extras_fn = getattr(adapters, "fetch_market_extras", None)
+            if callable(extras_fn):
+                ep = inspect.signature(extras_fn).parameters
+                has_varkw = any(p.kind is inspect.Parameter.VAR_KEYWORD for p in ep.values())
+                ekw: dict[str, Any] = {}
+                if "issue_date" in ep or has_varkw:
+                    ekw["issue_date"] = issue_date
+                if "calendar" in ep or has_varkw:
+                    ekw["calendar"] = cal
+                market_extras = extras_fn(**ekw)
+            else:
+                market_extras = {}
         except Exception as exc:
             market_extras = {}
             logger.emit(level="WARN", stage="fetch", event="market_extras_fail", outcome="error", message=str(exc))
@@ -874,7 +898,7 @@ def run_fetch(
             "jpkr": jpkr_obj,
             "mapping": mapping,
             "market_extras": market_extras,
-            "overseas_extras": getattr(adapters, "LAST_OVERSEAS_EXTRAS", {}) or {},
+            "overseas_extras": dict(getattr(adapters, "LAST_OVERSEAS_EXTRAS", None) or {}),
             "news": {
                 **news_by_cat,
                 "counts": news_counts,

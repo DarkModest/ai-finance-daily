@@ -13,12 +13,13 @@ import math
 import re
 import shutil
 import subprocess
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 from urllib.parse import urlencode
 
 import requests
 
+from tools.lib.constants import TZ_SHANGHAI
 from tools.lib.fetch_policy import (
     is_push2_block_error,
     is_push2_blocked,
@@ -101,6 +102,8 @@ def _em_amount_for_date(secid: str, day: str) -> float | None:
         klines = (json.loads(text).get("data") or {}).get("klines") or []
     except (TypeError, ValueError):
         return None
+    if _parse_iso_day(day) is None:
+        return None
     for line in klines:
         parts = str(line).split(",")
         if len(parts) < 4 or parts[0] != day:
@@ -108,8 +111,10 @@ def _em_amount_for_date(secid: str, day: str) -> float | None:
         try:
             yi = float(parts[3]) / 1e8
         except (TypeError, ValueError):
-            return None
-        return round(yi, 1) if (math.isfinite(yi) and yi > 0) else None
+            continue
+        # Duplicate session rows: skip bad/non-positive amounts and try later rows.
+        if math.isfinite(yi) and yi > 0:
+            return round(yi, 1)
     return None
 
 
@@ -123,7 +128,10 @@ def _fetch_eastmoney(prev_date: date) -> dict[str, Any] | None:
     sz = _em_amount_for_date(SECIDS["sz"], day)
     if sz is None or not (math.isfinite(sz) and sz > 0):
         return None
-    return {"prev_yi": round(sh + sz, 1), "sh_yi": sh, "sz_yi": sz, "source": "eastmoney_kline", "date": day}
+    total = sh + sz
+    if not math.isfinite(total):
+        return None
+    return {"prev_yi": round(total, 1), "sh_yi": sh, "sz_yi": sz, "source": "eastmoney_kline", "date": day}
 
 
 def _fetch_exchange(prev_date: date) -> dict[str, Any] | None:
@@ -146,19 +154,34 @@ def _fetch_exchange(prev_date: date) -> dict[str, Any] | None:
         return None
     if sh is None or sz is None or not (math.isfinite(sh) and sh > 0) or not (math.isfinite(sz) and sz > 0):
         return None
-    return {"prev_yi": round(sh + sz, 1), "sh_yi": round(sh, 1), "sz_yi": round(sz, 1), "source": "sse_szse", "date": prev_date.isoformat()}
+    total = sh + sz
+    if not math.isfinite(total):
+        return None
+    return {"prev_yi": round(total, 1), "sh_yi": round(sh, 1), "sz_yi": round(sz, 1), "source": "sse_szse", "date": prev_date.isoformat()}
 
 
 _SINA_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_ISO_DATE_FULL_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
-def fetch_live_sh_sz_amounts() -> dict[str, Any]:
+def _parse_iso_day(val: Any) -> date | None:
+    s = str(val or "").strip()
+    if not _ISO_DATE_FULL_RE.fullmatch(s):
+        return None
+    try:
+        return date.fromisoformat(s)
+    except ValueError:
+        return None
+
+
+def fetch_live_sh_sz_amounts(target_date: date | None = None) -> dict[str, Any]:
     """Current-session SH (000001) + SZ (399001) turnover in 亿元 from sina hq quotes.
 
     Keeps the 两市成交额 figure available even though 深证成指 left the displayed
     index set. Sina index line fields: [8]=成交量(股), [9]=成交额(元), [30]=date.
     Returns ``{"sh_yi", "sz_yi", "date"}``; invalid (NaN/Inf/<=0) values stay None.
     """
+    target_day = target_date or datetime.now(TZ_SHANGHAI).date()
     out: dict[str, Any] = {"sh_yi": None, "sz_yi": None, "date": None}
     dates: list[str] = []
     try:
@@ -191,8 +214,9 @@ def fetch_live_sh_sz_amounts() -> dict[str, Any]:
             out["sz_yi"] = round(amt, 1)
         else:
             continue
-        if d_str:
-            dates.append(d_str)
+        d_val = _parse_iso_day(d_str) if d_str else None
+        if d_val is not None and d_val <= target_day:
+            dates.append(d_val.isoformat())
     out["date"] = max(dates) if dates else None
     return out
 
@@ -213,15 +237,22 @@ def attach_prev_turnover(turnover: dict[str, Any], prev_date: date | None) -> di
     got = fetch_prev_turnover(prev_date)
     if not got:
         return turnover
-    got_day = str(got.get("date") or "")[:10]
-    if got_day and got_day < prev_date.isoformat():
-        # Upstream returned an older session's turnover instead of requested prev_date.
-        log.warning("turnover stale prev data: got date=%s < requested %s", got_day, prev_date.isoformat())
-        return turnover
+    got_date_raw = got.get("date")
+    if got_date_raw is not None and str(got_date_raw).strip() != "":
+        got_d = _parse_iso_day(got_date_raw)
+        if got_d is None or got_d != prev_date:
+            log.warning(
+                "turnover invalid/mismatched prev date: got=%s target=%s",
+                got_date_raw, prev_date.isoformat(),
+            )
+            return turnover
+        got_day = got_d.isoformat()
+    else:
+        got_day = prev_date.isoformat()
     prev_yi = got.get("prev_yi")
-    if isinstance(prev_yi, (int, float)) and math.isfinite(prev_yi) and prev_yi > 0:
+    if isinstance(prev_yi, (int, float)) and not isinstance(prev_yi, bool) and math.isfinite(prev_yi) and prev_yi > 0:
         turnover["prev_yi"] = prev_yi
         turnover["chg_pct"] = round((total - prev_yi) / prev_yi * 100.0, 1)
-        turnover["prev_date"] = (got_day or prev_date.isoformat())
+        turnover["prev_date"] = got_day
         turnover["prev_source"] = got.get("source")
     return turnover
