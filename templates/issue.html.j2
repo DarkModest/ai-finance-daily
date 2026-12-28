@@ -204,35 +204,47 @@
             <p class="stat-sub meta" data-quote-turnover-sub><span class="turnover-empty"{% if t_yest_same is not none or t_prev_chg is not none %} hidden{% endif %}>—</span><span class="turnover-prev-chg {{ chgcls(disp_prev_chg) }}"{% if t_prev_chg is none %} hidden{% endif %}{% if t_prev_chg is not none and t_prev_date %} title="对比前交易日 {{ t_prev_date }}"{% endif %}>较前日 <span data-quote-turnover-prev-chg>{% if t_prev_chg is not none %}{{ '%+.1f%%'|format(disp_prev_chg) }}{% else %}—{% endif %}</span></span><span class="turnover-same"{% if t_yest_same is none %} hidden{% endif %}>昨日同期 <span data-quote-turnover-yest-same>{% if t_yest_same is not none %}{{ '%.1f'|format(t_yest_same) }} 亿{% else %}—{% endif %}</span></span><span class="turnover-sep"{% if t_yest_same is none %} hidden{% endif %}> · </span><span class="turnover-chg {{ chgcls(disp_chg) }}"{% if t_yest_same is none %} hidden{% endif %}>较昨日同期 <span data-quote-turnover-chg>{% if t_chg is not none %}{{ '%+.2f%%'|format(disp_chg) }}{% else %}—{% endif %}</span></span></p>
             <p class="turnover-full meta">昨日全天 <span data-quote-turnover-yest-full>{% if t_yest_full is not none %}{{ '%.1f'|format(t_yest_full) }} 亿{% else %}—{% endif %}</span></p>
           </div>
+          {% set cap = (data.a_share.capital or {}) if data.a_share else {} %}
+          {% set mny = cap.get('main_net_yi') %}
+          {% set mny_ok = mny is number and mny is not boolean and mny == mny and mny|abs < 1e308 %}
+          {% set mns = (cap.get('main_net_source') or cap.get('main_source') or '')|string|lower %}
+          {% set mny_tencent = 'tencent' in mns or 'gtimg' in mns %}
           <div class="stat">
             <div class="stat-k meta">资金</div>
             <dl class="kv">
               <div><dt>北向成交额</dt><dd>{{ '%.1f 亿'|format(north_turnover_yi) if north_turnover_yi is not none else '—' }}</dd></div>
+              {% if mny_ok %}
+              <div><dt>主力净流入{% if mny_tencent %}<span class="tag" style="margin-left:4px" title="腾讯口径与东财口径不同，不可直接混比">腾讯口径</span>{% endif %}</dt><dd>{{ '%+.1f'|format(mny) }} 亿</dd></div>
+              {% endif %}
             </dl>
             <p class="stat-sub meta">成交额（非净买入）{% if north_turnover_date is defined and north_turnover_date %} · 截至 {{ north_turnover_date }}{% endif %}</p>
           </div>
         </aside>
 
-        {% set br = data.a_share.breadth %}
-        <div class="breadth">
+        {% set br = (data.a_share.breadth or {}) if data.a_share else {} %}
+        {% set br_u = br.get('up') if br.get('up') is number and br.get('up') is not boolean else none %}
+        {% set br_f = br.get('flat') if br.get('flat') is number and br.get('flat') is not boolean else none %}
+        {% set br_d = br.get('down') if br.get('down') is number and br.get('down') is not boolean else none %}
+        {% set br_dist_ok = br_u is not none and br_f is not none and br_d is not none and br_u >= 0 and br_f >= 0 and br_d >= 0 and br_u < 1e9 and br_f < 1e9 and br_d < 1e9 and (br_u + br_f + br_d) > 0 %}
+        {% set br_lu = br.get('limit_up') if br.get('limit_up') is number and br.get('limit_up') is not boolean and br.get('limit_up') >= 0 and br.get('limit_up') < 1e9 else none %}
+        {% set br_ld = br.get('limit_down') if br.get('limit_down') is number and br.get('limit_down') is not boolean and br.get('limit_down') >= 0 and br.get('limit_down') < 1e9 else none %}
+        {% set btot = (br_u + br_f + br_d) if br_dist_ok else 1 %}
+        <div class="breadth" data-quote-breadth>
         <div class="breadth-head">
-          <span class="b-up">涨 {{ br.up if br.up is not none else '—' }}</span>
-          <span class="b-flat">平 {{ br.flat if br.flat is not none else '—' }}</span>
-          <span class="b-down">跌 {{ br.down if br.down is not none else '—' }}</span>
+          <span class="b-up" data-quote-breadth-up>涨 {{ br_u if br_u is not none else '—' }}</span>
+          <span class="b-flat" data-quote-breadth-flat>平 {{ br_f if br_f is not none else '—' }}</span>
+          <span class="b-down" data-quote-breadth-down>跌 {{ br_d if br_d is not none else '—' }}</span>
+          <span class="meta" data-quote-breadth-status hidden></span>
         </div>
-        {% if br.up is not none and br.down is not none and br.flat is not none and (br.up + br.down + br.flat) > 0 %}
-          {% set btot = br.up + br.down + br.flat %}
-          <div class="breadth-bar" role="img" aria-label="涨跌家数分布">
-            <span class="seg up" style="width:{{ '%.2f'|format(br.up / btot * 100) }}%"></span>
-            <span class="seg flat" style="width:{{ '%.2f'|format(br.flat / btot * 100) }}%"></span>
-            <span class="seg down" style="width:{{ '%.2f'|format(br.down / btot * 100) }}%"></span>
-          </div>
-          <div class="breadth-foot meta">
-            <span>涨停 {{ br.limit_up if br.limit_up is not none else '—' }} 家 ｜ 跌停 {{ br.limit_down if br.limit_down is not none else '—' }} 家</span>
-          </div>
-        {% else %}
-          <p class="fine">涨跌家数暂缺（显示为 —）。</p>
-        {% endif %}
+        <div class="breadth-bar" role="img" aria-label="涨跌家数分布"{% if not br_dist_ok %} hidden{% endif %}>
+          <span class="seg up" style="width:{{ '%.2f'|format(br_u / btot * 100) if br_dist_ok else '0.00' }}%"></span>
+          <span class="seg flat" style="width:{{ '%.2f'|format(br_f / btot * 100) if br_dist_ok else '0.00' }}%"></span>
+          <span class="seg down" style="width:{{ '%.2f'|format(br_d / btot * 100) if br_dist_ok else '0.00' }}%"></span>
+        </div>
+        <div class="breadth-foot meta" title="涨停家数含 ST"{% if not br_dist_ok %} hidden{% endif %}>
+          <span>涨停 <span data-quote-breadth-limit-up>{{ br_lu if br_lu is not none else '—' }}</span> 家 ｜ 跌停 <span data-quote-breadth-limit-down>{{ br_ld if br_ld is not none else '—' }}</span> 家</span>
+        </div>
+        <p class="fine" data-quote-breadth-empty{% if br_dist_ok %} hidden{% endif %}>涨跌家数暂缺（显示为 —）。</p>
         </div>
         </div>
       </div>
@@ -561,7 +573,7 @@
             {% for l in group %}
             <article class="leader-card">
               <div class="lc-top"><span class="lc-name">{{ l.name }}</span><span class="lc-code">{{ l.code }}</span></div>
-              <div class="lc-row"><span class="lc-val num">{{ '%.2f'|format(l.value) if l.value is not none else '—' }}</span><span class="lc-chg {{ chgcls(l.chg_pct) }}">{{ pct(l.chg_pct) }}</span></div>
+              <div class="lc-row"><span class="lc-val num">{{ '%.2f'|format(l.value) if l.value is not none else '—' }}</span><span class="lc-chg {{ chgcls(l.chg_pct) }}">{{ pct(l.chg_pct) }}{% if l.stale %}<span class="gl-sub">{{ l.session_date if l.session_date else '延迟' }}</span>{% endif %}</span></div>
             </article>
             {% endfor %}
           </div>
