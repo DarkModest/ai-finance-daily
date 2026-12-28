@@ -968,7 +968,7 @@ def run_fetch(
                 "index_ref": "archive/index.json",
             },
         }
-        # 今日要闻：LLM 精评（失败显式标记 failed，页面显示失败横幅，不回退机械摘要）
+        # 近期要闻：LLM 精评（失败显式标记 failed，页面显示失败横幅，不回退机械摘要）
         try:
             from tools.rank_news import rank_news_data
 

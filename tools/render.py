@@ -33,6 +33,7 @@ from tools.lib.constants import (
     TZ_SHANGHAI,
 )
 from tools.lib.io_utils import atomic_write, atomic_write_json, compute_data_hash
+from tools.lib.recent_news import build_recent_news_items, scan_issue_entries
 from tools.lib.validate_core import validate_data, validate_report
 
 
@@ -168,7 +169,7 @@ def _safe_model_name(val: Any) -> str:
 
 
 def build_news_rank_fail(data: dict[str, Any]) -> dict[str, Any]:
-    """View-only failure flag + sanitized concise reason for the 今日要闻 banner.
+    """View-only failure flag + sanitized concise reason for the 近期要闻 banner.
 
     Never exposes raw error text, stack traces or secrets; ``reason`` is a short
     whitelisted token (e.g. ``missing_api_key``, ``http_503``, ``timeout``).
@@ -180,7 +181,7 @@ def build_news_rank_fail(data: dict[str, Any]) -> dict[str, Any]:
     if nr.get("status") == "disabled" or nr.get("mode") == "disabled":
         return {"failed": False, "reason": "", "model": model}
     llm_avail = nr.get("llm_available")
-    failed = nr.get("mode") == "failed" or (llm_avail is not None and not llm_avail)
+    failed = nr.get("mode") == "failed" or nr.get("status") == "error" or (llm_avail is not None and not llm_avail)
     if not failed:
         return {"failed": False, "reason": "", "model": model}
     raw_reason = str(nr.get("fallback_reason") or "")
@@ -655,6 +656,7 @@ def render_site(
     prune: bool = False,
     apply_prune: bool = False,
     today: date | None = None,
+    homepage_only: bool = False,
 ) -> tuple[int, Path]:
     config = cfg or load_config(ROOT / "config.yaml")
     data = json.loads(data_path.read_text(encoding="utf-8"))
@@ -684,7 +686,8 @@ def render_site(
 
     # Save report.json to content/issues/
     c_target = content_dir / dstr[:4] / dstr[5:7] / f"{dstr}-{ed}.json"
-    atomic_write_json(c_target, report)
+    if not homepage_only:
+        atomic_write_json(c_target, report)
 
     # Ensure public/ skeleton and assets
     public_dir.mkdir(parents=True, exist_ok=True)
@@ -693,11 +696,12 @@ def render_site(
     _copy_assets(public_dir)
 
     issue_dir = public_dir / "issues" / dstr[:4] / dstr[5:7] / dstr[8:10] / ed
-    atomic_write_json(issue_dir / "data.json", data)
-    atomic_write_json(issue_dir / "report.json", report)
+    if not homepage_only:
+        atomic_write_json(issue_dir / "data.json", data)
+        atomic_write_json(issue_dir / "report.json", report)
 
     ref_day = today or date.fromisoformat(dstr)
-    if prune:
+    if prune and not homepage_only:
         prune_archive(
             public_dir,
             today=ref_day,
@@ -723,6 +727,8 @@ def render_site(
     for sec, als in ((config.get("watchlist") or {}).get("alias") or {}).items():
         for a in als:
             alias_rev[a] = sec
+    archive_json_path = public_dir / "archive" / "index.json"
+    prev_archive_bytes = archive_json_path.read_bytes() if (homepage_only and archive_json_path.is_file()) else None
     archive_index = build_archive_index(
         public_dir,
         today=ref_day,
@@ -731,6 +737,8 @@ def render_site(
         watchlist_sectors=wl_sectors,
         generated_at=(data.get("meta") or {}).get("generated_at"),
     )
+    if prev_archive_bytes is not None:
+        atomic_write(archive_json_path, prev_archive_bytes.decode("utf-8"))
 
     # Enrich a copy of mainlines for template watch badge (never mutate caller data)
     watch_set = set(wl_sectors)
@@ -759,9 +767,13 @@ def render_site(
         if isinstance(m, dict) else m
         for m in (data.get("mainlines") or [])
     ]
+    # View-only 近期要闻 10-item sliding window across issues (persisted data.json/latest.json keep per-issue items).
+    recent_items = build_recent_news_items(data, scan_issue_entries(public_dir))
     nr_raw = data.get("news_rank")
     if isinstance(nr_raw, dict):
-        template_data["news_rank"] = dict(nr_raw, items=build_news_rank_items(data))
+        template_data["news_rank"] = dict(nr_raw, items=recent_items)
+    elif recent_items:
+        template_data["news_rank"] = {"items": recent_items, "mode": "llm", "status": "ok", "llm_available": True}
     off_weekdays = _compute_off_weekdays(data)
     common_ctx = {
         "data": template_data,
@@ -787,6 +799,13 @@ def render_site(
         "asset_css_v": _asset_sha256_prefix("app.css"),
         "asset_js_v": _asset_sha256_prefix("app.js"),
     }
+
+    if homepage_only:
+        atomic_write(
+            public_dir / "index.html",
+            issue_tmpl.render(**common_ctx, base_prefix="", is_latest=True),
+        )
+        return EXIT_OK, issue_dir
 
     # Per-issue HTML (depth: issues/YYYY/MM/DD/<edition>/ -> 5 levels up)
     atomic_write(
@@ -830,6 +849,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-latest", action="store_true")
     parser.add_argument("--prune", action="store_true")
     parser.add_argument("--apply-prune", action="store_true")
+    parser.add_argument("--homepage-only", action="store_true", help="Only re-render public/index.html and sync assets (leave issues/, latest.json and archive untouched)")
     args = parser.parse_args(argv)
 
     if args.data:
@@ -853,6 +873,7 @@ def main(argv: list[str] | None = None) -> int:
         set_latest=not args.no_latest,
         prune=args.prune,
         apply_prune=args.apply_prune,
+        homepage_only=args.homepage_only,
     )
     if code == EXIT_OK:
         print(f"[RENDER OK] {out}")

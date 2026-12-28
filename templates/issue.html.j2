@@ -107,7 +107,7 @@
   <!-- ============ 粘性目录 ============ -->
   <nav class="toc" aria-label="页面目录">
     <a href="#overview"><span class="toc-num">01</span><span class="toc-full">盘面总览</span><span class="toc-short">总览</span></a>
-    <a href="#news-rank"><span class="toc-num">02</span><span class="toc-full">今日要闻</span><span class="toc-short">要闻</span></a>
+    <a href="#news-rank"><span class="toc-num">02</span><span class="toc-full">近期要闻</span><span class="toc-short">要闻</span></a>
     <a href="#watch"><span class="toc-num">03</span><span class="toc-full">我的关注</span><span class="toc-short">关注</span></a>
     <a href="#mainlines"><span class="toc-num">04</span><span class="toc-full">动态主线</span><span class="toc-short">主线</span></a>
     <a href="#wire"><span class="toc-num">05</span><span class="toc-full">全量快讯</span><span class="toc-short">快讯</span></a>
@@ -126,7 +126,7 @@
     {% if nr_fail.failed %}
     <div class="llm-fail-banner" role="alert">
       <strong class="llm-fail-badge">LLM 生成失败</strong>
-      <span class="llm-fail-msg">今日要闻大模型生成失败{% if nr_fail.reason %}（<code>{{ nr_fail.reason }}</code>）{% endif %}，未展示机械降级摘要；详见下方「今日要闻」。</span>
+      <span class="llm-fail-msg">近期要闻大模型生成失败（本期未更新）{% if nr_fail.reason %}（<code>{{ nr_fail.reason }}</code>）{% endif %}，未展示机械降级摘要；详见下方「近期要闻」。</span>
     </div>
     {% endif %}
 
@@ -310,25 +310,26 @@
 
     </section>
 
-    <!-- ============ 02 今日要闻 ============ -->
+    <!-- ============ 02 近期要闻 ============ -->
     {% set nr = data.get('news_rank') if data.get('news_rank') is mapping else {} %}
     {% set nr_items = nr.get('items') or [] %}
     {% set nr_sorted = nr_items if nr_items else [] %}
     {% set nr_disabled = nr and (nr.get('status') == 'disabled' or nr.get('mode') == 'disabled') %}
-    {% set nr_fallback = nr and not nr_fail.failed and not nr_disabled and (nr.get('mode') != 'llm' or nr.get('llm_available') == false) %}
+    {% set nr_fallback = nr and not nr_fail.failed and not nr_disabled and (nr.get('mode') not in ('llm', 'empty') or nr.get('llm_available') == false) %}
     {% set rank_ids = data.get('news_rank_ids') or [] %}
     <section class="section news-rank" id="news-rank" aria-labelledby="nr-title">
       <div class="sec-head">
-        <div class="sec-head-main"><span class="sec-no" aria-hidden="true">02</span><div class="sec-title-box"><h2 id="nr-title">今日要闻</h2></div></div>
-        <p class="sec-note">{% if nr_fail.failed %}<span class="nr-fail-tag">LLM 生成失败</span>{% else %}{% if nr_sorted %}{{ nr_sorted|length }} 条{% if nr_fallback %} · {% endif %}{% endif %}{% if nr_fallback %}<span class="nr-mode-tag">算法初筛</span>{% endif %}{% endif %}</p>
+        <div class="sec-head-main"><span class="sec-no" aria-hidden="true">02</span><div class="sec-title-box"><h2 id="nr-title">近期要闻</h2></div></div>
+        <p class="sec-note">{% if nr_fail.failed %}<span class="nr-fail-tag">LLM 生成失败</span>{% if nr_sorted %}<span class="nr-stale-note">本期未更新 · 近期留存 {{ nr_sorted|length }} 条</span>{% endif %}{% else %}{% if nr_sorted %}{{ nr_sorted|length }} 条{% if nr_fallback %} · {% endif %}{% endif %}{% if nr_fallback %}<span class="nr-mode-tag">算法初筛</span>{% endif %}{% endif %}</p>
       </div>
       {% if nr_fail.failed %}
       <div class="nr-fail-box" role="alert">
         <p class="nr-fail-title">LLM 生成失败</p>
         <p class="nr-fail-reason">失败原因：<code class="nr-fail-code">{{ nr_fail.reason or 'llm_error' }}</code>{% if nr_fail.model %}<span class="nr-fail-model">模型：{{ nr_fail.model }}</span>{% endif %}</p>
-        <p class="nr-fail-sub">大模型未成功返回可用要闻，本期不展示机械降级或截断摘要。完整资讯请展开下方「全量快讯」查看。</p>
+        <p class="nr-fail-sub">{% if nr_sorted %}本期近期要闻 LLM 未成功返回可用结果，以下列表本期未更新（继续展示近期留存要闻）；完整资讯请展开下方「全量快讯」查看。{% else %}大模型未成功返回可用要闻，本期不展示机械降级或截断摘要。完整资讯请展开下方「全量快讯」查看。{% endif %}</p>
       </div>
-      {% elif nr_sorted %}
+      {% endif %}
+      {% if nr_sorted %}
       <div class="news-rank-grid">
         {% for item in nr_sorted %}
         {% set cat_cls = {'基本面': 'fund', '盘面': 'mkt', '海外': 'os'}.get(item.category, 'other') %}
@@ -336,6 +337,7 @@
         <article class="nr-card" data-rank="{{ item.rank if rank_ok else loop.index }}">
           <div class="nr-meta">
             <span class="nr-rank">{{ '%02d'|format(item.rank if rank_ok else loop.index) }}</span>
+            {% if item.date_label %}<span class="nr-date">{{ item.date_label }}</span>{% endif %}
             {% if item.category %}<span class="nr-badge nr-cat-{{ cat_cls }}">{{ item.category }}</span>{% endif %}
             {% if item.sources %}<span class="nr-src meta">{{ item.sources|join('、') }}</span>{% endif %}
             {% set safe_item_url = safe_url(item.url)|trim %}{% if safe_item_url %}<a class="wire-url meta nr-url{{ '' if item.sources else ' nr-url-solo' }}" href="{{ safe_item_url }}" rel="noopener noreferrer" target="_blank">原文 ↗</a>{% endif %}
@@ -346,12 +348,12 @@
         </article>
         {% endfor %}
       </div>
-      {% elif data.get('news_rank') is mapping %}
+      {% elif not nr_fail.failed and data.get('news_rank') is mapping %}
       <div class="nr-empty" role="status">
-        <p class="nr-empty-title">今日无重大基本面要闻</p>
+        <p class="nr-empty-title">近期无重大基本面要闻</p>
         <p class="nr-empty-sub">完整资讯请展开下方全量快讯查看</p>
       </div>
-      {% else %}
+      {% elif not nr_fail.failed %}
       <p class="muted-note">本期要闻排序数据暂未生成，完整资讯见下方全量快讯。</p>
       {% endif %}
     </section>

@@ -1494,12 +1494,13 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
 }
 
 /* ============================================================
-   02 今日要闻 + 全量快讯外层折叠（深/浅色徽章高对比）
+   02 近期要闻 + 全量快讯外层折叠（深/浅色徽章高对比）
    ============================================================ */
 .news-rank-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}
 .nr-card{background:var(--paper);border:1px solid var(--rule);border-top:2px solid var(--rule-strong);padding:16px 18px;min-width:0;display:flex;flex-direction:column;}
 .nr-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;}
 .nr-rank{font:italic 700 24px/1 var(--num);color:var(--accent);letter-spacing:0;flex:0 0 auto;}
+.nr-date{font:600 12.5px/1.4 var(--num);color:var(--muted);font-variant-numeric:tabular-nums;flex:0 0 auto;}
 .nr-badge{display:inline-block;padding:2px 8px;border:1px solid currentColor;border-radius:2px;font:700 11.5px/1.45 var(--sans);letter-spacing:.04em;white-space:nowrap;}
 .nr-cat-fund{color:#a81c17;background:#fbeae7;}
 .nr-cat-mkt{color:#0f4c81;background:#e7f0f8;}
@@ -1661,7 +1662,7 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
 [data-quote-main-flow].is-stale [data-quote-main-flow-tag]{opacity:.8}
 #overview .ov-asof{margin:0 0 0 auto;text-align:right;flex:none}
 
-/* ---------- 今日要闻 LLM 失败显式提示（无机械降级） ---------- */
+/* ---------- 近期要闻 LLM 失败显式提示（无机械降级） ---------- */
 .llm-fail-banner{
   display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;
   margin:14px 0 0;padding:12px 16px;
@@ -1679,6 +1680,7 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
   display:inline-block;padding:3px 10px;background:var(--accent);color:var(--on-accent);
   font:700 12px/1.4 var(--sans);letter-spacing:.05em;
 }
+.nr-stale-note{font:500 12px/1.4 var(--sans);color:var(--muted);}
 .nr-fail-box{
   margin-top:4px;padding:22px 22px 20px;
   background:#fbeae8;border:2px solid var(--accent);border-top-width:4px;

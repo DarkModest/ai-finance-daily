@@ -1,4 +1,4 @@
-"""Rule-layer signals for the daily "今日要闻" (today's must-read) ranking.
+"""Rule-layer signals for the daily "近期要闻" (recent must-read) ranking.
 
 Pure standard-library module: no third-party imports. It provides four things:
 

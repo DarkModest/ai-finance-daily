@@ -1,4 +1,4 @@
-"""Fail-state webpage banner + data.json validity for 今日要闻 LLM failure (no fallback)."""
+"""Fail-state webpage banner + data.json validity for 近期要闻 LLM failure (no fallback)."""
 from __future__ import annotations
 
 import copy
@@ -69,7 +69,7 @@ def test_llm_fail_state_valid_and_banner_rendered(tmp_path, sample_data, cfg):
     assert 'role="alert"' in nr_sec
     # Never fall back to fake/truncated snippets or misleading empty-success copy.
     assert '<article class="nr-card"' not in nr_sec
-    assert "今日无重大基本面要闻" not in nr_sec
+    assert "近期无重大基本面要闻" not in nr_sec
     assert "算法初筛" not in nr_sec
     # Secret only existed in `error` (never rendered).
     assert SECRET not in html
