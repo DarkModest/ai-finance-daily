@@ -1,18 +1,20 @@
 """Retry, backoff, circuit breaker, validation, and news normalization policies."""
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import hashlib
 import re
-import threading
 import time
-from typing import Any, Callable, TypeVar
+from typing import Any, Callable, Iterator, TypeVar
 
 from tools.lib.title_clean import _unescape_text, clean_news_title
 
 T = TypeVar("T")
 
 _CAPTCHA_RE = re.compile(
-    r"(?i)(captcha|recaptcha|hcaptcha|turnstile|verify you are human|cloudflare|"
+    r"(?i)(captcha|recaptcha|hcaptcha|turnstile|cf-turnstile|cf-chl|"
+    r"verify you are human|are you a robot|人机验证|验证您是人类|"
     r"验证码|安全验证|访问受限|风控|行为验证|滑块验证)"
 )
 _NON_RETRY_STATUS_RE = re.compile(r"\b(401|403|409)\b")
@@ -247,19 +249,19 @@ class ProviderCircuitBreaker:
             self._open_reasons[provider] = reason
 
 
-# Shared per-run Eastmoney push2/push2his circuit breaker.
-_PUSH2_LOCK = threading.Lock()
-_PUSH2_BLOCKED = False
-_PUSH2_BLOCK_REASON = ""
+# Per-context Eastmoney push2/push2his circuit breaker state. ContextVars isolate
+# concurrent runs/threads so one run's block/reset never leaks into another.
+_PUSH2_BLOCKED: contextvars.ContextVar[bool] = contextvars.ContextVar("push2_blocked", default=False)
+_PUSH2_BLOCK_REASON: contextvars.ContextVar[str] = contextvars.ContextVar("push2_block_reason", default="")
+_PUSH2_STATUS_RE = re.compile(r"\b(403|429)\b")
+_PUSH2_BLOCKED_RE = re.compile(r"(?<!un)\bblocked\b", re.I)
 _PUSH2_BLOCK_MARKERS = (
     "remote disconnected",
     "remote end closed connection",
     "connection reset",
     "connection aborted",
-    "connection refused",
     "timed out",
     "timeout",
-    "429",
     "too many requests",
     "rate limit",
     "限流",
@@ -267,46 +269,61 @@ _PUSH2_BLOCK_MARKERS = (
     "访问受限",
     "风控",
     "forbidden",
-    "blocked",
-    "403",
 )
 
 
+def reset_push2_blocked() -> None:
+    """Clear the push2 block flag/reason in the current context only."""
+    _PUSH2_BLOCKED.set(False)
+    _PUSH2_BLOCK_REASON.set("")
+
+
 def reset_push2_breaker() -> None:
-    """Clear the shared per-run Eastmoney push2/push2his circuit breaker."""
-    global _PUSH2_BLOCKED, _PUSH2_BLOCK_REASON
-    with _PUSH2_LOCK:
-        _PUSH2_BLOCKED = False
-        _PUSH2_BLOCK_REASON = ""
+    """Clear the current context's Eastmoney push2/push2his circuit breaker."""
+    reset_push2_blocked()
+
+
+@contextlib.contextmanager
+def push2_breaker_scope() -> Iterator[None]:
+    """Isolate push2 breaker state inside a fetch run; restore prior state on exit."""
+    t1 = _PUSH2_BLOCKED.set(False)
+    t2 = _PUSH2_BLOCK_REASON.set("")
+    try:
+        yield
+    finally:
+        _PUSH2_BLOCK_REASON.reset(t2)
+        _PUSH2_BLOCKED.reset(t1)
 
 
 def is_push2_blocked() -> bool:
-    """Return True if Eastmoney push2/push2his was marked blocked during this run."""
-    with _PUSH2_LOCK:
-        return _PUSH2_BLOCKED
+    """Return True if Eastmoney push2/push2his was marked blocked in this context."""
+    return _PUSH2_BLOCKED.get()
 
 
 def push2_blocked_reason() -> str:
-    """Return the first reason recorded when push2/push2his tripped, or empty string."""
-    with _PUSH2_LOCK:
-        return _PUSH2_BLOCK_REASON
+    """Return the first reason recorded when push2/push2his tripped in this context."""
+    return _PUSH2_BLOCK_REASON.get()
 
 
 def mark_push2_blocked(reason: str) -> None:
-    """Trip the shared per-run push2/push2his breaker (keeps the first reason)."""
-    global _PUSH2_BLOCKED, _PUSH2_BLOCK_REASON
+    """Trip the current context's push2/push2his breaker (keeps the first reason)."""
     text = str(reason or "push2 blocked")[:200]
-    with _PUSH2_LOCK:
-        if not _PUSH2_BLOCKED:
-            _PUSH2_BLOCKED = True
-            _PUSH2_BLOCK_REASON = text
+    if not _PUSH2_BLOCKED.get():
+        _PUSH2_BLOCKED.set(True)
+        _PUSH2_BLOCK_REASON.set(text)
 
 
 def is_push2_block_error(exc: Exception | str) -> bool:
-    """Return True for push2/push2his throttle, disconnect, timeout, 429, or block errors."""
+    """Return True for push2/push2his throttle, disconnect, timeout, 403/429, or block errors.
+
+    Numeric status codes require word boundaries (no match on id=14032 or port
+    54290) and bare ``blocked`` excludes ``unblocked``.
+    """
     if isinstance(exc, (CaptchaError, TimeoutError, ConnectionError)):
         return True
     msg = str(exc)
+    if _PUSH2_STATUS_RE.search(msg) or _PUSH2_BLOCKED_RE.search(msg):
+        return True
     if is_captcha_or_block(msg):
         return True
     lowered = msg.lower()

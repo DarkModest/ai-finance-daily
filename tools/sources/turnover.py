@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import json
 import logging
+import math
+import re
 import shutil
 import subprocess
 from datetime import date
@@ -39,23 +41,29 @@ def _em_text(params: dict[str, str]) -> str | None:
         log.info("turnover eastmoney skipped: push2_blocked (%s)", push2_blocked_reason())
         return None
     url = f"{EM_KLINE_URL}?{urlencode(params)}"
+    last_err = ""
     try:
         r = requests.get(EM_KLINE_URL, params=params, headers={"User-Agent": UA, "Referer": "https://quote.eastmoney.com/"}, timeout=TIMEOUT)
         if r.status_code == 200 and r.text.strip():
             return r.text
+        last_err = f"HTTP {r.status_code} {(r.text or '')[:160]}"
         log.warning("turnover eastmoney HTTP %s", r.status_code)
-        if r.status_code in (403, 429):
+        # Only trip the shared push2 breaker on confirmed block/throttle errors,
+        # never on plain HTTP 404/500 responses.
+        if is_push2_block_error(last_err):
             mark_push2_blocked(f"turnover push2his HTTP {r.status_code}")
             return None
     except requests.RequestException as exc:
+        last_err = str(exc)
         log.warning("turnover eastmoney requests failed: %s", exc)
-        if is_push2_blocked():
+        if is_push2_block_error(exc):
+            mark_push2_blocked(f"turnover push2his: {exc}")
             return None
     if is_push2_blocked():
         return None
     curl = shutil.which("curl")
     if not curl:
-        mark_push2_blocked("turnover push2his requests failed (no curl)")
+        log.warning("turnover push2his requests failed and curl unavailable: %s", last_err[:120])
         return None
     try:
         cp = subprocess.run(
@@ -64,9 +72,10 @@ def _em_text(params: dict[str, str]) -> str | None:
         )
         if cp.returncode == 0 and cp.stdout.strip():
             return cp.stdout
+        curl_err = f"{(cp.stderr or '').strip()} curl rc={cp.returncode}"
         log.warning("turnover eastmoney curl rc=%s stderr=%s", cp.returncode, (cp.stderr or "")[:160])
-        if cp.returncode != 0 or not cp.stdout.strip():
-            mark_push2_blocked(f"turnover push2his curl rc={cp.returncode}")
+        if is_push2_block_error(curl_err):
+            mark_push2_blocked(f"turnover push2his curl: {curl_err[:160]}")
     except (subprocess.SubprocessError, OSError) as exc:
         log.warning("turnover eastmoney curl failed: %s", exc)
         if is_push2_block_error(exc):
@@ -97,9 +106,10 @@ def _em_amount_for_date(secid: str, day: str) -> float | None:
         if len(parts) < 4 or parts[0] != day:
             continue
         try:
-            return round(float(parts[3]) / 1e8, 1)
+            yi = float(parts[3]) / 1e8
         except (TypeError, ValueError):
             return None
+        return round(yi, 1) if (math.isfinite(yi) and yi > 0) else None
     return None
 
 
@@ -108,12 +118,12 @@ def _fetch_eastmoney(prev_date: date) -> dict[str, Any] | None:
         return None
     day = prev_date.isoformat()
     sh = _em_amount_for_date(SECIDS["sh"], day)
-    if sh is None or sh <= 0 or is_push2_blocked():
+    if sh is None or not (math.isfinite(sh) and sh > 0) or is_push2_blocked():
         return None
     sz = _em_amount_for_date(SECIDS["sz"], day)
-    if sz is None or sz <= 0:
+    if sz is None or not (math.isfinite(sz) and sz > 0):
         return None
-    return {"prev_yi": round(sh + sz, 1), "sh_yi": sh, "sz_yi": sz, "source": "eastmoney_kline"}
+    return {"prev_yi": round(sh + sz, 1), "sh_yi": sh, "sz_yi": sz, "source": "eastmoney_kline", "date": day}
 
 
 def _fetch_exchange(prev_date: date) -> dict[str, Any] | None:
@@ -134,19 +144,23 @@ def _fetch_exchange(prev_date: date) -> dict[str, Any] | None:
     except Exception as exc:
         log.warning("turnover exchange fallback failed for %s: %s", ds, exc)
         return None
-    if sh is None or sz is None or sh <= 0 or sz <= 0:
+    if sh is None or sz is None or not (math.isfinite(sh) and sh > 0) or not (math.isfinite(sz) and sz > 0):
         return None
-    return {"prev_yi": round(sh + sz, 1), "sh_yi": round(sh, 1), "sz_yi": round(sz, 1), "source": "sse_szse"}
+    return {"prev_yi": round(sh + sz, 1), "sh_yi": round(sh, 1), "sz_yi": round(sz, 1), "source": "sse_szse", "date": prev_date.isoformat()}
 
 
-def fetch_live_sh_sz_amounts() -> dict[str, float | None]:
+_SINA_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def fetch_live_sh_sz_amounts() -> dict[str, Any]:
     """Current-session SH (000001) + SZ (399001) turnover in 亿元 from sina hq quotes.
 
     Keeps the 两市成交额 figure available even though 深证成指 left the displayed
-    index set. Sina index line fields: [8]=成交量(股), [9]=成交额(元). Never fabricates:
-    each side is None on any failure.
+    index set. Sina index line fields: [8]=成交量(股), [9]=成交额(元), [30]=date.
+    Returns ``{"sh_yi", "sz_yi", "date"}``; invalid (NaN/Inf/<=0) values stay None.
     """
-    out: dict[str, float | None] = {"sh_yi": None, "sz_yi": None}
+    out: dict[str, Any] = {"sh_yi": None, "sz_yi": None, "date": None}
+    dates: list[str] = []
     try:
         r = requests.get(SINA_HQ_URL, headers=SINA_HQ_HEADERS, timeout=TIMEOUT)
         if r.status_code != 200:
@@ -164,15 +178,22 @@ def fetch_live_sh_sz_amounts() -> dict[str, float | None]:
         if len(parts) < 10:
             continue
         try:
-            amt = float(parts[9])
+            amt = float(parts[9]) / 1e8
         except (TypeError, ValueError):
             continue
-        if amt <= 0:
+        if not (math.isfinite(amt) and amt > 0):
             continue
+        m = _SINA_DATE_RE.search(parts[30]) if len(parts) > 30 else _SINA_DATE_RE.search(body[-60:])
+        d_str = m.group(0) if m else None
         if "sh000001" in head:
-            out["sh_yi"] = round(amt / 1e8, 1)
+            out["sh_yi"] = round(amt, 1)
         elif "sz399001" in head:
-            out["sz_yi"] = round(amt / 1e8, 1)
+            out["sz_yi"] = round(amt, 1)
+        else:
+            continue
+        if d_str:
+            dates.append(d_str)
+    out["date"] = max(dates) if dates else None
     return out
 
 
@@ -185,16 +206,22 @@ def fetch_prev_turnover(prev_date: date) -> dict[str, Any] | None:
 
 
 def attach_prev_turnover(turnover: dict[str, Any], prev_date: date | None) -> dict[str, Any]:
-    """Fill prev_yi/chg_pct in-place from fetch_prev_turnover; leave None if unavailable."""
-    if prev_date is None or turnover.get("total_yi") is None:
+    """Fill prev_yi/chg_pct in-place from fetch_prev_turnover; leave None if unavailable/stale."""
+    total = turnover.get("total_yi")
+    if prev_date is None or not isinstance(total, (int, float)) or not (math.isfinite(total) and total > 0):
         return turnover
     got = fetch_prev_turnover(prev_date)
     if not got:
         return turnover
+    got_day = str(got.get("date") or "")[:10]
+    if got_day and got_day < prev_date.isoformat():
+        # Upstream returned an older session's turnover instead of requested prev_date.
+        log.warning("turnover stale prev data: got date=%s < requested %s", got_day, prev_date.isoformat())
+        return turnover
     prev_yi = got.get("prev_yi")
-    if prev_yi and prev_yi > 0:
+    if isinstance(prev_yi, (int, float)) and math.isfinite(prev_yi) and prev_yi > 0:
         turnover["prev_yi"] = prev_yi
-        turnover["chg_pct"] = round((turnover["total_yi"] - prev_yi) / prev_yi * 100.0, 1)
-        turnover["prev_date"] = prev_date.isoformat()
+        turnover["chg_pct"] = round((total - prev_yi) / prev_yi * 100.0, 1)
+        turnover["prev_date"] = (got_day or prev_date.isoformat())
         turnover["prev_source"] = got.get("source")
     return turnover

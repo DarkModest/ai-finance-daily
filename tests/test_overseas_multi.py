@@ -266,7 +266,11 @@ def test_empty_sources_fall_through_to_eastmoney_kline(patch_chain):
         eastmoney_kline={"KS11": _q(5246.43, 5223.44, 0.44, "2026-12-24")},
         yfinance={},
     )
-    us, jpkr, extras, prov = om.fetch_overseas_multi()
+    # Fixed injected clock (Mon 2026-12-28, 1 intervening weekday after Christmas
+    # weekend): wall-clock independent (R-P2-01 / R-P3-21).
+    us, jpkr, extras, prov = om.fetch_overseas_multi(
+        now=datetime(2026, 12, 28, 18, 0, tzinfo=om.TZ_SHANGHAI)
+    )
     assert jpkr is not None and jpkr["kospi"] == pytest.approx(5246.43)
     assert jpkr["kospi_chg_pct"] == pytest.approx(0.44)
     assert prov["eastmoney_kline"]["status"] == "fallback"
@@ -292,7 +296,9 @@ def test_naver_fills_kospi_before_eastmoney(patch_chain):
         naver={"KS11": _q(5246.43, 5223.44, 0.44, "2026-12-24")},
         eastmoney_kline={}, yfinance={},
     )
-    us, jpkr, extras, prov = om.fetch_overseas_multi()
+    us, jpkr, extras, prov = om.fetch_overseas_multi(
+        now=datetime(2026, 12, 28, 18, 0, tzinfo=om.TZ_SHANGHAI)
+    )
     assert jpkr is not None and jpkr["kospi"] == pytest.approx(5246.43)
     assert prov["naver"]["status"] == "fallback"
     assert prov["naver"]["count"] == 1
@@ -413,7 +419,9 @@ def test_jpkr_fx_specs_retained_and_populated(patch_chain):
             ),
         },
     )
-    _, jpkr, extras, prov = om.fetch_overseas_multi()
+    _, jpkr, extras, prov = om.fetch_overseas_multi(
+        now=datetime(2026, 12, 28, 18, 0, tzinfo=om.TZ_SHANGHAI)
+    )
     assert prov["sina"]["status"] == "fallback"
     assert jpkr is not None
     assert jpkr["nikkei225"] == pytest.approx(60244.82)

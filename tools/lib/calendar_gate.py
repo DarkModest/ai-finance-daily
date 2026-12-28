@@ -30,11 +30,19 @@ class TradingCalendar:
     min_date: date | None = None
     max_date: date | None = None
 
+    holiday_full_years: frozenset[int] = frozenset()
+
     def covers(self, d: date) -> bool:
+        """Return True only when the calendar reliably knows trading status for ``d``."""
+        if d.year in self.holiday_full_years:
+            return date(d.year, 1, 1) <= d <= date(d.year, 12, 31)
         if d.year in self.covered_years:
-            return True
-        if self.min_date and self.max_date and self.min_date <= d <= self.max_date:
-            return True
+            days = [td for td in self.trading_days if td.year == d.year]
+            if not days:
+                return False
+            lo, hi = min(days), max(days)
+            pad = timedelta(days=7)
+            return (lo - pad) <= d <= (hi + pad) and date(d.year, 1, 1) <= d <= date(d.year, 12, 31)
         return False
 
     def is_trading_day(self, d: date) -> bool:
@@ -120,6 +128,7 @@ def calendar_from_holidays_file(path: str | Path = DEFAULT_HOLIDAYS_PATH, source
         source=source,
         min_date=ordered[0] if ordered else None,
         max_date=ordered[-1] if ordered else None,
+        holiday_full_years=frozenset(covered),
     )
 
 
@@ -132,19 +141,38 @@ def _merge_holidays_fallback(cal: TradingCalendar, holidays_path: str | Path) ->
         fb = calendar_from_holidays_file(hp, source="calendar_fallback")
     except Exception:
         return cal
-    missing_years = fb.covered_years - cal.covered_years
-    if not missing_years:
+    merged_days = set(cal.trading_days)
+    merged_half = set(cal.half_days)
+    merged_years = set(cal.covered_years)
+    full_holiday_years = set(cal.holiday_full_years)
+    changed = False
+    for y in sorted(fb.covered_years):
+        if y in full_holiday_years:
+            continue
+        ys = sorted(d for d in cal.trading_days if d.year == y)
+        is_full_primary = bool(ys) and ys[0] <= date(y, 1, 20) and ys[-1] >= date(y, 12, 15)
+        if is_full_primary:
+            continue
+        if ys:
+            extra = {d for d in fb.trading_days if d.year == y and (d < ys[0] or d > ys[-1])}
+        else:
+            extra = {d for d in fb.trading_days if d.year == y}
+        merged_days.update(extra)
+        merged_half.update(d for d in fb.half_days if d.year == y)
+        merged_years.add(y)
+        full_holiday_years.add(y)
+        changed = True
+    if not changed:
         return cal
-    merged_days = set(cal.trading_days) | {d for d in fb.trading_days if d.year in missing_years}
-    merged_half = set(cal.half_days) | {d for d in fb.half_days if d.year in missing_years}
     ordered = sorted(merged_days)
     return TradingCalendar(
-        trading_days=frozenset(ordered),
+        trading_days=frozenset(merged_days),
         half_days=frozenset(merged_half),
-        covered_years=cal.covered_years | missing_years,
+        covered_years=frozenset(merged_years),
         source=f"{cal.source}+calendar_fallback",
         min_date=ordered[0] if ordered else cal.min_date,
         max_date=ordered[-1] if ordered else cal.max_date,
+        holiday_full_years=frozenset(full_holiday_years),
     )
 
 

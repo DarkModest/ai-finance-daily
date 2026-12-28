@@ -212,15 +212,14 @@ def test_fund_extras_tolerates_one_failure(monkeypatch):
 # 5. SZSE margin lookback + 亿元 unit guard
 # --------------------------------------------------------------------------- #
 def test_margin_szse_lookback_and_units(monkeypatch):
-    class _FixedDate(date):
-        @classmethod
-        def today(cls):
-            return cls(2026, 12, 27)  # Sunday
+    from tools.lib.calendar_gate import calendar_from_holidays_file
 
     calls: list[str] = []
 
     def fake_szse(date=None):
         calls.append(date)
+        # Sunday 2026-12-27 must NOT be queried (wasted quota); Friday 2026-12-25
+        # is a real trading day (open in China on Christmas) and may be unreleased.
         if date in ("20261227", "20261225"):
             raise ValueError("Length mismatch: Expected axis has 0 elements, new values have 6 elements")
         if date == "20261224":
@@ -231,16 +230,17 @@ def test_margin_szse_lookback_and_units(monkeypatch):
 
     sleeps: list[float] = []
     monkeypatch.setattr(mce.time, "sleep", lambda s: sleeps.append(s))
-    monkeypatch.setattr(mce, "date", _FixedDate)
     monkeypatch.setattr("akshare.stock_fund_flow_industry_ths", lambda *a, **k: pd.DataFrame())
     monkeypatch.setattr("akshare.stock_lhb_detail_em", lambda *a, **k: pd.DataFrame())
     monkeypatch.setattr("akshare.stock_zt_pool_dtgc_em", lambda *a, **k: pd.DataFrame())
     monkeypatch.setattr("akshare.stock_margin_sse", lambda *a, **k: pd.DataFrame())
     monkeypatch.setattr("akshare.stock_margin_szse", fake_szse)
 
-    data, prov = mce.fetch_fund_extras()
-    assert calls == ["20261227", "20261225", "20261224"]
-    assert sleeps == [mce._SZSE_LOOKBACK_SLEEP_SEC, mce._SZSE_LOOKBACK_SLEEP_SEC]
+    data, prov = mce.fetch_fund_extras(
+        issue_date=date(2026, 12, 27), calendar=calendar_from_holidays_file()
+    )
+    assert calls == ["20261225", "20261224"]
+    assert sleeps == [mce._SZSE_LOOKBACK_SLEEP_SEC]
     assert 0.3 <= mce._SZSE_LOOKBACK_SLEEP_SEC <= 0.5
     sz = data["margin"]["szse"]
     assert sz["date"] == "2026-12-24"
@@ -253,14 +253,8 @@ def test_margin_szse_lookback_and_units(monkeypatch):
 
 
 def test_margin_szse_first_hit_does_not_sleep(monkeypatch):
-    class _FixedDate(date):
-        @classmethod
-        def today(cls):
-            return cls(2026, 12, 24)
-
     sleeps: list[float] = []
     monkeypatch.setattr(mce.time, "sleep", lambda s: sleeps.append(s))
-    monkeypatch.setattr(mce, "date", _FixedDate)
     monkeypatch.setattr("akshare.stock_fund_flow_industry_ths", lambda *a, **k: pd.DataFrame())
     monkeypatch.setattr("akshare.stock_lhb_detail_em", lambda *a, **k: pd.DataFrame())
     monkeypatch.setattr("akshare.stock_zt_pool_dtgc_em", lambda *a, **k: pd.DataFrame())
@@ -270,7 +264,7 @@ def test_margin_szse_first_hit_does_not_sleep(monkeypatch):
         lambda date=None: pd.DataFrame([{"融资买入额": 500.0, "融资余额": 10000.0, "融资融券余额": 10100.0}]),
     )
 
-    data, prov = mce.fetch_fund_extras()
+    data, prov = mce.fetch_fund_extras(issue_date=date(2026, 12, 24))
     assert sleeps == []
     assert data["margin"]["szse"]["date"] == "2026-12-24"
     assert prov["margin"]["status"] == "ok"
@@ -285,11 +279,6 @@ def test_margin_szse_first_hit_does_not_sleep(monkeypatch):
     ],
 )
 def test_margin_szse_aborts_immediately_on_network_or_block_error(monkeypatch, exc):
-    class _FixedDate(date):
-        @classmethod
-        def today(cls):
-            return cls(2026, 12, 27)
-
     calls: list[str] = []
     sleeps: list[float] = []
 
@@ -298,14 +287,13 @@ def test_margin_szse_aborts_immediately_on_network_or_block_error(monkeypatch, e
         raise exc
 
     monkeypatch.setattr(mce.time, "sleep", lambda s: sleeps.append(s))
-    monkeypatch.setattr(mce, "date", _FixedDate)
     monkeypatch.setattr("akshare.stock_fund_flow_industry_ths", lambda *a, **k: pd.DataFrame())
     monkeypatch.setattr("akshare.stock_lhb_detail_em", lambda *a, **k: pd.DataFrame())
     monkeypatch.setattr("akshare.stock_zt_pool_dtgc_em", lambda *a, **k: pd.DataFrame())
     monkeypatch.setattr("akshare.stock_margin_sse", lambda *a, **k: pd.DataFrame())
     monkeypatch.setattr("akshare.stock_margin_szse", fail_szse)
 
-    data, prov = mce.fetch_fund_extras()
+    data, prov = mce.fetch_fund_extras(issue_date=date(2026, 12, 27))
     assert len(calls) == 1
     assert sleeps == []
     assert data["margin"]["szse"] == {}
@@ -313,11 +301,6 @@ def test_margin_szse_aborts_immediately_on_network_or_block_error(monkeypatch, e
 
 
 def test_margin_szse_all_fail_records_reason_and_stops(monkeypatch):
-    class _FixedDate(date):
-        @classmethod
-        def today(cls):
-            return cls(2026, 12, 27)
-
     calls: list[str] = []
     sleeps: list[float] = []
 
@@ -326,15 +309,15 @@ def test_margin_szse_all_fail_records_reason_and_stops(monkeypatch):
         raise ValueError("Length mismatch: Expected axis has 0 elements, new values have 6 elements")
 
     monkeypatch.setattr(mce.time, "sleep", lambda s: sleeps.append(s))
-    monkeypatch.setattr(mce, "date", _FixedDate)
     monkeypatch.setattr("akshare.stock_fund_flow_industry_ths", lambda *a, **k: pd.DataFrame())
     monkeypatch.setattr("akshare.stock_lhb_detail_em", lambda *a, **k: pd.DataFrame())
     monkeypatch.setattr("akshare.stock_zt_pool_dtgc_em", lambda *a, **k: pd.DataFrame())
     monkeypatch.setattr("akshare.stock_margin_sse", lambda *a, **k: pd.DataFrame())
     monkeypatch.setattr("akshare.stock_margin_szse", always_mismatch)
 
-    data, prov = mce.fetch_fund_extras()
+    data, prov = mce.fetch_fund_extras(issue_date=date(2026, 12, 27))
     assert len(calls) == 6
+    assert "20261227" not in calls  # Sunday skipped entirely
     assert len(sleeps) == 5
     assert data["margin"]["szse"] == {}
     assert prov["margin"]["status"] == "unavailable"

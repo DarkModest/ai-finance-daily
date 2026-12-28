@@ -4,20 +4,20 @@ from __future__ import annotations
 import contextlib
 import contextvars
 import copy
-import html as _html
 import json
 import logging
 import math
 import re
+import threading
 import time
 import urllib.parse
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 log = logging.getLogger(__name__)
 
-from tools.lib.constants import A_SHARE_INDICES, TZ_SHANGHAI, US_SYMBOLS
+from tools.lib.constants import A_SHARE_INDEX_CODES, A_SHARE_INDICES, TZ_SHANGHAI, US_SYMBOLS
 from tools.lib.fetch_policy import (
     CaptchaError,
     EmptyDataError,
@@ -29,6 +29,7 @@ from tools.lib.fetch_policy import (
     mark_push2_blocked,
     normalize_title,
     push2_blocked_reason,
+    push2_breaker_scope,
     validate_index_row,
 )
 
@@ -38,14 +39,32 @@ _INDUSTRY_BOARDS_CACHE: contextvars.ContextVar[dict[str, tuple[list[dict[str, An
 )
 
 
+_PROV_LOCK = threading.RLock()
+
+
 @contextlib.contextmanager
 def fetch_run_scope():
-    """Activate per-run adapter caches (isolated per call/context)."""
+    """Activate per-run adapter caches and push2 breaker scope (isolated per context)."""
     token = _INDUSTRY_BOARDS_CACHE.set({})
     try:
-        yield
+        with push2_breaker_scope():
+            with _PROV_LOCK:
+                LAST_SUB_PROVENANCE.clear()
+                LAST_OVERSEAS_EXTRAS.clear()
+                SECTORS_RUN_META.clear()
+            yield
     finally:
         _INDUSTRY_BOARDS_CACHE.reset(token)
+
+
+def _set_sub_provenance(key: str, value: dict[str, dict[str, Any]]) -> None:
+    with _PROV_LOCK:
+        cur = LAST_SUB_PROVENANCE.get(key)
+        if isinstance(cur, dict):
+            cur.clear()
+            cur.update(value)
+        else:
+            LAST_SUB_PROVENANCE[key] = dict(value)
 
 
 def _fetch_industry_boards_cached(market_cn_extra: Any) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
@@ -115,19 +134,7 @@ def _now_iso() -> str:
     return datetime.now(TZ_SHANGHAI).isoformat(timespec="seconds")
 
 
-def fetch_indices_akshare(issue_date: str) -> list[dict[str, Any]]:
-    import akshare as ak
-
-    if is_push2_blocked():
-        raise NonRetryableError(f"push2_blocked: skipped index_zh_spot_em ({push2_blocked_reason()})")
-    fn = getattr(ak, "index_zh_spot_em", None) or getattr(ak, "stock_zh_index_spot_em")
-    try:
-        df = _check_df(fn(), "akshare.index_zh_spot_em")
-    except Exception as exc:
-        if is_push2_block_error(exc):
-            mark_push2_blocked(f"index_zh_spot_em: {exc}")
-        raise _wrap_exc(exc, "akshare.index_zh_spot_em") from exc
-
+def _extract_spot_index_items(df: Any, issue_date: str, asof: str) -> dict[str, dict[str, Any]]:
     code_col = _pick_col(df, ("代码", "code"))
     name_col = _pick_col(df, ("名称", "name"))
     val_col = _pick_col(df, ("最新价", "close", "price"))
@@ -141,8 +148,7 @@ def fetch_indices_akshare(issue_date: str) -> list[dict[str, Any]]:
     if not (code_col and val_col):
         raise NonRetryableError("akshare index columns drifted")
 
-    asof = _now_iso()
-    rows: list[dict[str, Any]] = []
+    out: dict[str, dict[str, Any]] = {}
     lookup = {str(r[code_col]).strip()[-6:]: r for _, r in df.iterrows()}
     for code, default_name, _ in A_SHARE_INDICES:
         r = lookup.get(code)
@@ -173,9 +179,53 @@ def fetch_indices_akshare(issue_date: str) -> list[dict[str, Any]]:
             "asof": asof,
         }
         if validate_index_row(item):
-            rows.append(item)
-    if len(rows) < 3:
-        raise EmptyDataError(f"akshare indices incomplete: got {len(rows)}/5")
+            out[code] = item
+    return out
+
+
+def fetch_indices_akshare(issue_date: str) -> list[dict[str, Any]]:
+    import akshare as ak
+
+    if is_push2_blocked():
+        raise NonRetryableError(f"push2_blocked: skipped index_zh_spot_em ({push2_blocked_reason()})")
+    fn = getattr(ak, "index_zh_spot_em", None) or getattr(ak, "stock_zh_index_spot_em")
+    # Default symbol="上证系列指数" only returns SH indices and drops 399006/899050.
+    # "沪深重要指数" covers core SH+SZ/BJ indices; query per-market lists for any gaps.
+    try:
+        main_df = _check_df(fn(symbol="沪深重要指数"), "akshare.index_zh_spot_em(沪深重要指数)")
+    except Exception as exc:
+        if is_push2_block_error(exc):
+            mark_push2_blocked(f"index_zh_spot_em: {exc}")
+        raise _wrap_exc(exc, "akshare.index_zh_spot_em") from exc
+
+    asof = _now_iso()
+    by_code: dict[str, dict[str, Any]] = _extract_spot_index_items(main_df, issue_date, asof)
+    supplementary = (
+        ("上证系列指数", ("000001", "000680", "000688")),
+        ("深证系列指数", ("399006",)),
+    )
+    for supp_sym, wanted_codes in supplementary:
+        if len(by_code) >= len(A_SHARE_INDEX_CODES) or is_push2_blocked():
+            break
+        if not (set(A_SHARE_INDEX_CODES) - set(by_code)) & set(wanted_codes):
+            continue
+        try:
+            extra_df = fn(symbol=supp_sym)
+            if extra_df is not None and not getattr(extra_df, "empty", True):
+                for k, v in _extract_spot_index_items(extra_df, issue_date, asof).items():
+                    by_code.setdefault(k, v)
+        except Exception as exc:  # noqa: BLE001 - supplementary list is best effort
+            log.warning("akshare supplementary index_zh_spot_em(%s) failed: %s", supp_sym, exc)
+            if is_push2_block_error(exc):
+                mark_push2_blocked(f"index_zh_spot_em({supp_sym}): {exc}")
+                break
+
+    rows = [by_code[c] for c in A_SHARE_INDEX_CODES if c in by_code]
+    if len(rows) < len(A_SHARE_INDEX_CODES):
+        got_codes = [r["code"] for r in rows]
+        raise EmptyDataError(
+            f"akshare indices incomplete: got {len(rows)}/{len(A_SHARE_INDEX_CODES)} codes={got_codes}"
+        )
     return rows
 
 
@@ -238,6 +288,25 @@ def fetch_indices_easyquotation(issue_date: str) -> list[dict[str, Any]]:
     import easyquotation
 
     q = easyquotation.use("sina")
+    try:
+        # easyquotation's Sina class hardcodes cleartext http:// URLs; use https:// instead.
+        base_cls = type(q)
+        if "easyquotation" in str(getattr(base_cls, "__module__", "")):
+            class _HttpsSinaQuotation(base_cls):  # type: ignore[misc, valid-type]
+                @property
+                def stock_api(self) -> str:
+                    return f"https://hq.sinajs.cn/rn={int(time.time() * 1000)}&list="
+
+                def _get_headers(self) -> dict[str, str]:
+                    hdrs = dict(super()._get_headers())
+                    hdrs["Referer"] = "https://finance.sina.com.cn/"
+                    return hdrs
+
+            q_https = _HttpsSinaQuotation.__new__(_HttpsSinaQuotation)
+            q_https.__dict__.update(getattr(q, "__dict__", {}))
+            q = q_https
+    except Exception:  # noqa: BLE001 - keep original client if override unsupported
+        pass
     syms = [sym for _, _, sym in A_SHARE_INDICES]
     try:
         raw = q.stocks(syms, prefix=True)
@@ -268,7 +337,7 @@ def fetch_indices_easyquotation(issue_date: str) -> list[dict[str, Any]]:
             "open": _round(_to_float(entry.get("open")), 2),
             "high": _round(_to_float(entry.get("high")), 2),
             "low": _round(_to_float(entry.get("low")), 2),
-            "amount_yi": _round(vol_amt / 1e8, 1) if (vol_amt and vol_amt > 1e8) else None,
+            "amount_yi": _round(vol_amt / 1e8, 1) if (vol_amt is not None and vol_amt > 0) else None,
             "session_date": str(entry.get("date") or issue_date)[:10],
             "asof": asof,
         }
@@ -329,7 +398,7 @@ def fetch_sectors_akshare() -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for _, r in df.iterrows():
         pct = _to_float(r.get(pct_col))
-        if pct is None or not (-20.0 <= pct <= 20.0):
+        if pct is None or not (-30.0 <= pct <= 30.0):
             continue
         out.append(
             {
@@ -355,19 +424,8 @@ _LEGU_CHART_DATA_RE = re.compile(
     r'<script[^>]*\bid=["\']marketActivityChartData["\'][^>]*>(.*?)</script>',
     re.S | re.I,
 )
-_LEGU_CARD_RE = re.compile(
-    r'class=["\'][^"\']*ma-metric-card[^"\']*["\'][^>]*>.*?'
-    r'<span[^>]*class=["\'][^"\']*ma-metric-label[^"\']*["\'][^>]*>(.*?)</span>.*?'
-    r'<strong[^>]*class=["\'][^"\']*ma-metric-value[^"\']*["\'][^>]*>(.*?)</strong>',
-    re.S | re.I,
-)
 _LEGU_DATE_RE = re.compile(r"(?:数据日期|更新时间[：:])\s*(\d{4}-\d{2}-\d{2})")
 _LEGU_LD_DATE_RE = re.compile(r'"dateModified"\s*:\s*"(\d{4}-\d{2}-\d{2})"')
-_HTML_TAG_RE = re.compile(r"<[^>]+>")
-
-
-def _strip_html_text(raw: str) -> str:
-    return _html.unescape(_HTML_TAG_RE.sub("", raw)).strip()
 
 
 def parse_legulegu_market_activity_html(html_text: str) -> dict[str, Any]:
@@ -395,11 +453,20 @@ def parse_legulegu_market_activity_html(html_text: str) -> dict[str, Any]:
             except json.JSONDecodeError:
                 chart_data = {}
 
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(html_text, "html.parser")
     cards: dict[str, str] = {}
-    for m_card in _LEGU_CARD_RE.finditer(html_text):
-        label = _strip_html_text(m_card.group(1))
-        val_txt = _strip_html_text(m_card.group(2))
-        if label:
+    for card_el in soup.select(".ma-metric-card"):
+        # Extract label + value strictly inside the same card container so a card
+        # missing its <strong> can never steal the next card's value.
+        label_el = card_el.select_one(".ma-metric-label")
+        val_el = card_el.select_one(".ma-metric-value")
+        if label_el is None or val_el is None:
+            continue
+        label = label_el.get_text(" ", strip=True)
+        val_txt = val_el.get_text(" ", strip=True)
+        if label and label not in cards:
             cards[label] = val_txt
 
     def pick_int(json_key: str, card_key: str) -> int | None:
@@ -587,10 +654,20 @@ def _main_flow_push2() -> dict[str, Any] | None:
     )
     try:
         with urllib.request.urlopen(req, timeout=8) as resp:  # noqa: S310 (固定 https 主机)
-            payload = json.loads(resp.read().decode("utf-8", "replace"))
-    except Exception as exc:  # RemoteDisconnected / timeout / TLS 中断 -> 视为 push2 限流
-        mark_push2_blocked(f"push2 daykline: {exc}")
-        raise Push2RateLimited(f"push2 daykline 连接失败: {exc}") from exc
+            raw_body = resp.read().decode("utf-8", "replace")
+    except Exception as exc:
+        # Only confirmed rate-limit/block/timeout/disconnect trips push2_blocked;
+        # HTTP 404 and other ordinary errors degrade locally without tripping it.
+        if is_push2_block_error(exc):
+            mark_push2_blocked(f"push2 daykline: {exc}")
+            raise Push2RateLimited(f"push2 daykline 连接失败: {exc}") from exc
+        raise
+
+    try:
+        payload = json.loads(raw_body)
+    except ValueError as exc:
+        # Bad JSON body (e.g. HTML error page or truncated body) is not proof of a block.
+        raise ValueError(f"push2 daykline: bad json body ({exc})") from exc
 
     klines = ((payload or {}).get("data") or {}).get("klines") or []
     if not klines:
@@ -648,7 +725,11 @@ def _main_flow_akshare() -> dict[str, Any] | None:
 
 
 def _main_flow_efinance() -> dict[str, Any] | None:
-    """efinance 兜底：对全 A 实时行情的主力净流入(f52)求和，得到全市场主力净额。"""
+    """efinance 兜底：对全 A 实时行情的主力净流入(f52)求和，得到全市场主力净额。
+
+    说明（R-P3-08）：指数侧 efinance 源已移除，但大盘主力资金流仍有意保留
+    efinance 实时行情求和作为最后一级降级兜底，属于预期行为，勿删除。
+    """
     import efinance as ef
 
     df = ef.stock.get_realtime_quotes()
@@ -1102,7 +1183,8 @@ def fetch_overseas_akshare() -> tuple[dict[str, Any] | None, dict[str, Any] | No
     try:
         fn_bond = getattr(ak, "bond_zh_us_yield_em", None)
         if fn_bond:
-            bdf = fn_bond(start_date="20261201")
+            start_date = (datetime.now(TZ_SHANGHAI).date() - timedelta(days=45)).strftime("%Y%m%d")
+            bdf = fn_bond(start_date=start_date)
             if bdf is not None and len(bdf) >= 2 and "美国国债收益率10年" in bdf.columns:
                 cur_y = _to_float(bdf.iloc[-1]["美国国债收益率10年"])
                 prev_y = _to_float(bdf.iloc[-2]["美国国债收益率10年"])
@@ -1128,6 +1210,7 @@ def fetch_overseas_akshare() -> tuple[dict[str, Any] | None, dict[str, Any] | No
 
 LAST_OVERSEAS_EXTRAS: dict[str, Any] = {}
 LAST_SUB_PROVENANCE: dict[str, dict[str, dict[str, Any]]] = {}
+SECTORS_RUN_META: dict[str, Any] = {}
 
 
 def fetch_sectors_full() -> list[dict[str, Any]]:
@@ -1135,8 +1218,10 @@ def fetch_sectors_full() -> list[dict[str, Any]]:
     falls back to the native akshare summary (already uncapped). Concept boards
     are collected separately via fetch_market_extras() so the sector table stays
     industry-only."""
-    LAST_SUB_PROVENANCE["sectors"] = {}
+    t0 = time.monotonic()
     boards: list[dict[str, Any]] = []
+    sub: dict[str, dict[str, Any]] = {}
+    fallback_reasons: list[str] = []
     try:
         from tools.sources import market_cn_extra  # lazy optional module
     except Exception:
@@ -1144,36 +1229,63 @@ def fetch_sectors_full() -> list[dict[str, Any]]:
     if market_cn_extra is not None:
         try:
             raw, sub_prov = _fetch_industry_boards_cached(market_cn_extra)
-            LAST_SUB_PROVENANCE["sectors"] = dict(sub_prov or {})
+            sub = {k: dict(v) for k, v in (sub_prov or {}).items() if isinstance(v, dict)}
             boards = [b for b in (raw or []) if str(b.get("board_type", "industry")) != "concept"]
+            if len(boards) < 25:
+                fallback_reasons.append(f"market_cn_extra industry boards insufficient ({len(boards)})")
         except Exception as exc:
-            LAST_SUB_PROVENANCE["sectors"] = {
-                "market_cn_extra": {"status": "unavailable", "count": 0, "reason": f"{type(exc).__name__}: {str(exc)[:180]}", "latency_ms": 0}
-            }
+            sub["market_cn_extra"] = {"status": "unavailable", "count": 0, "reason": f"{type(exc).__name__}: {str(exc)[:180]}", "latency_ms": 0}
+            fallback_reasons.append(f"market_cn_extra failed: {type(exc).__name__}")
             boards = []
+    else:
+        fallback_reasons.append("market_cn_extra unavailable (import failed)")
+
+    fallback_used = False
     if len(boards) < 25:
-        boards = fetch_sectors_akshare()
+        try:
+            fb_boards = fetch_sectors_akshare()
+        except Exception as exc:
+            sub["sectors_akshare_fallback"] = {
+                "status": "unavailable", "count": 0,
+                "reason": f"{type(exc).__name__}: {str(exc)[:180]}",
+                "latency_ms": int((time.monotonic() - t0) * 1000),
+            }
+            _set_sub_provenance("sectors", sub)
+            SECTORS_RUN_META["status"] = "unavailable"
+            raise
+        boards = list(fb_boards or [])
+        fallback_used = True
+        sub["sectors_akshare_fallback"] = {
+            "status": "fallback" if boards else "unavailable",
+            "count": len(boards),
+            "reason": "; ".join(fallback_reasons)[:200] or "fallback to native akshare sector summary",
+            "latency_ms": int((time.monotonic() - t0) * 1000),
+        }
+
     boards.sort(key=lambda x: (x.get("chg_pct") is not None, x.get("chg_pct") or -999), reverse=True)
+    _set_sub_provenance("sectors", sub)
+    SECTORS_RUN_META["status"] = "fallback" if (fallback_used and boards) else "ok"
+    SECTORS_RUN_META["fallback"] = fallback_used
     return boards
 
 
 def fetch_news_multi(max_total: int = 300) -> list[dict[str, Any]]:
     """Aggregated A-share news/flash/快讯 via optional news_cn module."""
-    LAST_SUB_PROVENANCE["news"] = {}
+    _set_sub_provenance("news", {})
     from tools.sources import news_cn  # lazy; ImportError bubbles to caller fallback
 
     items, sub_prov = news_cn.collect_news(max_total=max_total)
-    LAST_SUB_PROVENANCE["news"] = dict(sub_prov or {})
+    _set_sub_provenance("news", dict(sub_prov or {}))
     return list(items or [])
 
 
 def fetch_announcements_multi(issue_date: str) -> list[dict[str, Any]]:
     """Company announcements (CNINFO + EM notices) normalized as company news rows."""
-    LAST_SUB_PROVENANCE["announcements"] = {}
+    _set_sub_provenance("announcements", {})
     from tools.sources import market_cn_extra  # lazy
 
     items, sub_prov = market_cn_extra.fetch_announcements(issue_date)
-    LAST_SUB_PROVENANCE["announcements"] = dict(sub_prov or {})
+    _set_sub_provenance("announcements", dict(sub_prov or {}))
     out: list[dict[str, Any]] = []
     for it in items or []:
         title = str(it.get("title") or "").strip()
@@ -1195,7 +1307,7 @@ def fetch_announcements_multi(issue_date: str) -> list[dict[str, Any]]:
 
 def fetch_market_extras() -> dict[str, Any]:
     """Concept boards + fund-flow / 龙虎榜 / 跌停池 / 两融 / news-sector links (best effort)."""
-    LAST_SUB_PROVENANCE["market_extras"] = {}
+    _set_sub_provenance("market_extras", {})
     try:
         from tools.sources import market_cn_extra  # lazy
     except Exception:
@@ -1215,19 +1327,22 @@ def fetch_market_extras() -> dict[str, Any]:
         extras.update(fund or {})
     except Exception as exc:
         extras_prov["fund_extras"] = {"status": "unavailable", "count": 0, "reason": f"{type(exc).__name__}: {str(exc)[:180]}", "latency_ms": 0}
-    LAST_SUB_PROVENANCE["market_extras"] = extras_prov
+    _set_sub_provenance("market_extras", extras_prov)
     return extras
 
 
 def fetch_overseas_multi_chain(symbols_cfg: dict[str, Any] | None = None) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
-    """Multi-source US/JP/KR quotes (Yahoo chart -> Stooq -> sina -> tencent -> akshare -> yfinance)."""
-    global LAST_OVERSEAS_EXTRAS
-    LAST_SUB_PROVENANCE["overseas"] = {}
+    """Multi-source US/JP/KR quotes (Yahoo chart -> sina/tencent -> ... -> Stooq/yfinance)."""
+    _set_sub_provenance("overseas", {})
+    with _PROV_LOCK:
+        LAST_OVERSEAS_EXTRAS.clear()
     from tools.sources import overseas_multi  # lazy; ImportError -> caller fallback
 
     us_obj, jpkr_obj, extras, sub_prov = overseas_multi.fetch_overseas_multi(symbols_cfg)
-    LAST_OVERSEAS_EXTRAS = extras or {}
-    LAST_SUB_PROVENANCE["overseas"] = dict(sub_prov or {})
+    with _PROV_LOCK:
+        LAST_OVERSEAS_EXTRAS.clear()
+        LAST_OVERSEAS_EXTRAS.update(extras or {})
+    _set_sub_provenance("overseas", dict(sub_prov or {}))
     if us_obj is None and jpkr_obj is None:
         raise EmptyDataError("multi-source overseas returned no quotes")
     return us_obj, jpkr_obj

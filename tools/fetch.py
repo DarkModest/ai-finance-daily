@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import uuid
 from datetime import date, datetime
@@ -48,6 +49,55 @@ from tools.sources.turnover import attach_prev_turnover
 
 def _iso_now() -> str:
     return datetime.now(TZ_SHANGHAI).isoformat(timespec="seconds")
+
+
+_DOTENV_LOADED = False
+_DOTENV_CACHE: tuple[int, dict[str, str]] | None = None
+
+
+def _load_dotenv(path: Path | None = None) -> None:
+    """Populate missing process env vars from ``.env`` idempotently and non-destructively.
+
+    Never overwrites non-empty process env vars; re-reads the file when it changes
+    on disk, and re-checks missing env vars on every call so late repairs or
+    ``_DOTENV_LOADED`` resets are honoured instead of permanently skipped.
+    """
+    global _DOTENV_LOADED, _DOTENV_CACHE
+    env_path = Path(path) if path is not None else (ROOT / ".env")
+    try:
+        mtime_ns = env_path.stat().st_mtime_ns
+    except OSError:
+        _DOTENV_LOADED = False
+        return
+    cached = _DOTENV_CACHE
+    if cached is not None and cached[0] == mtime_ns and _DOTENV_LOADED:
+        values = cached[1]
+    else:
+        try:
+            lines = env_path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            _DOTENV_LOADED = False
+            return
+        values: dict[str, str] = {}
+        for line in lines:
+            s = line.strip()
+            if not s or s.startswith("#"):
+                continue
+            if s.startswith("export "):
+                s = s[len("export "):].strip()
+            if "=" not in s:
+                continue
+            key, _, val = s.partition("=")
+            key, val = key.strip(), val.strip()
+            if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+                val = val[1:-1]
+            if key:
+                values[key] = val
+        _DOTENV_CACHE = (mtime_ns, values)
+        _DOTENV_LOADED = True
+    for key, val in values.items():
+        if not os.environ.get(key):
+            os.environ[key] = val
 
 
 def _ensure_utf8_stdio() -> None:
@@ -140,7 +190,6 @@ def build_mainlines(
 ) -> list[dict[str, Any]]:
     ml_cfg = cfg.get("mainlines") or {}
     pin_top = list(ml_cfg.get("pin_top") or [])
-    allow = list(ml_cfg.get("allow") or [])
     all_news = [item for cat in NEWS_CATEGORIES for item in news_by_cat.get(cat, [])]
     ranked: list[dict[str, Any]] = []
     for s in sectors:
@@ -156,6 +205,12 @@ def build_mainlines(
             evidence.append(f"板块涨跌幅 {s['chg_pct']:+.2f}%")
         if s.get("leader_name"):
             evidence.append(f"领涨 {s['leader_name']}")
+        raw_tags = match_watchlist_tags(sname, cfg.get("watchlist") or {}) or [sname]
+        tags: list[str] = []
+        for t in raw_tags:
+            nt = "券商" if t == "证券" else t
+            if nt and nt not in tags:
+                tags.append(nt)
         ranked.append(
             {
                 "rank": 0,
@@ -164,11 +219,10 @@ def build_mainlines(
                 "chg_pct": s.get("chg_pct"),
                 "leaders": [s["leader_name"]] if s.get("leader_name") else [],
                 "note": None,
-                "tags": match_watchlist_tags(sname, cfg.get("watchlist") or {}) or [sname],
+                "tags": tags,
                 "news_ids": matched_ids,
                 "evidence": evidence,
                 "_pin": 0 if any(p in sname or sname in p for p in pin_top) else 1,
-                "_allow": 0 if any(a in sname or sname in a for a in allow) else 1,
             }
         )
     ranked.sort(key=lambda x: (x["_pin"], -(x["chg_pct"] if x["chg_pct"] is not None else -999)))
@@ -179,7 +233,6 @@ def build_mainlines(
     out = []
     for idx, item in enumerate(picked, 1):
         item.pop("_pin", None)
-        item.pop("_allow", None)
         item["rank"] = idx
         out.append(item)
     return out
@@ -337,16 +390,18 @@ def run_fetch(
         degraded_reasons: list[str] = []
 
         # 1. A-share indices (L0 akshare spot -> L1 easyquotation.sina -> L2 akshare daily)
+        # Circuit breaker keys are per upstream service so one site's block/captcha
+        # never cascades to THS, legulegu, or an unrelated fallback endpoint.
         indices: list[dict[str, Any]] = []
         idx_chain = (
-            ("akshare.index_zh_spot_em", lambda: adapters.fetch_indices_akshare(date_str)),
-            ("easyquotation.sina", lambda: adapters.fetch_indices_easyquotation(date_str)),
-            ("akshare.index_zh_daily_em", lambda: adapters.fetch_indices_akshare_daily(date_str)),
+            ("akshare.index_zh_spot_em", "eastmoney_push2", lambda: adapters.fetch_indices_akshare(date_str)),
+            ("easyquotation.sina", "easyquotation_sina", lambda: adapters.fetch_indices_easyquotation(date_str)),
+            ("akshare.index_zh_daily_em", "eastmoney_push2his", lambda: adapters.fetch_indices_akshare_daily(date_str)),
         )
-        for prov_name, fn in idx_chain:
+        for prov_name, circuit_key, fn in idx_chain:
             try:
                 res, attempts, lat = call_with_retry(
-                    prov_name.split(".")[0], fn, retries=1, backoff=backoff, breaker=breaker, sleep_fn=sleep
+                    circuit_key, fn, retries=1, backoff=backoff, breaker=breaker, sleep_fn=sleep
                 )
                 indices = res
                 status = "ok" if prov_name == idx_chain[0][0] else "fallback"
@@ -359,28 +414,32 @@ def run_fetch(
         if not indices:
             provenance["a_share.indices"] = _prov("none", "unavailable", 0, 0, reason="all index providers failed")
 
-        # 2. A-share sectors
+        # 2. A-share sectors (THS primary upstream)
         sectors: list[dict[str, Any]] = []
         try:
             _sector_fn = getattr(adapters, "fetch_sectors_full", None) or adapters.fetch_sectors_akshare
             sectors, attempts, lat = call_with_retry(
-                "akshare", lambda: _sector_fn(), retries=1, backoff=backoff, breaker=breaker, sleep_fn=sleep
+                "ths", lambda: _sector_fn(), retries=1, backoff=backoff, breaker=breaker, sleep_fn=sleep
             )
-            provenance["a_share.sectors"] = _prov("adapters.fetch_sectors_full", "ok", attempts, lat)
+            sec_meta = getattr(adapters, "SECTORS_RUN_META", None)
+            sec_status = sec_meta.get("status", "ok") if isinstance(sec_meta, dict) else "ok"
+            if sec_status not in ("ok", "fallback"):
+                sec_status = "ok"
+            provenance["a_share.sectors"] = _prov("adapters.fetch_sectors_full", sec_status, attempts, lat)
             _attach_sub_provenance(provenance["a_share.sectors"], adapters, "sectors")
-            logger.emit(stage="fetch", event="sectors", provider="akshare", attempt=attempts, duration_ms=lat, counts={"sectors": len(sectors)})
+            logger.emit(stage="fetch", event="sectors", provider="ths", attempt=attempts, duration_ms=lat, outcome=sec_status, counts={"sectors": len(sectors)})
         except Exception as exc:
             provenance["a_share.sectors"] = _prov("akshare.stock_board_industry_summary_ths", "unavailable", 1, 0, reason=str(exc))
-            logger.emit(level="WARN", stage="fetch", event="sectors_fail", provider="akshare", outcome="error", message=str(exc))
+            logger.emit(level="WARN", stage="fetch", event="sectors_fail", provider="ths", outcome="error", message=str(exc))
 
-        # 3. Breadth
+        # 3. Breadth (legulegu upstream via akshare + legulegu.com HTML)
         breadth: dict[str, Any] = {
             "up": None, "down": None, "flat": None, "limit_up": None,
             "limit_down": None, "limit_broken": None, "limit_up_estimated": False, "total_stocks": None,
         }
         try:
             breadth, attempts, lat = call_with_retry(
-                "akshare", lambda: adapters.fetch_breadth_akshare(), retries=1, backoff=backoff, breaker=breaker, sleep_fn=sleep
+                "legulegu", lambda: adapters.fetch_breadth_akshare(), retries=1, backoff=backoff, breaker=breaker, sleep_fn=sleep
             )
             b_src = str(breadth.get("source") or "akshare.stock_market_activity_legu")
             b_status = "ok" if b_src == "akshare.stock_market_activity_legu" else "fallback"
@@ -397,7 +456,7 @@ def run_fetch(
         }
         try:
             sentiment, attempts, lat = call_with_retry(
-                "akshare", lambda: adapters.fetch_sentiment_akshare(date_str, breadth.get("limit_up")), retries=0, backoff=backoff, breaker=breaker, sleep_fn=sleep
+                "eastmoney_push2ex", lambda: adapters.fetch_sentiment_akshare(date_str, breadth.get("limit_up")), retries=0, backoff=backoff, breaker=breaker, sleep_fn=sleep
             )
             if sentiment.get("limit_broken") is not None:
                 breadth["limit_broken"] = sentiment["limit_broken"]
@@ -566,16 +625,16 @@ def run_fetch(
         us_obj: dict[str, Any] | None = None
         jpkr_obj: dict[str, Any] | None = None
         ov_cfg = ((cfg.get("sources") or {}).get("overseas") or {}).get("symbols")
-        ov_chain: list[tuple[str, Any]] = []
+        ov_chain: list[tuple[str, str, Any]] = []
         if hasattr(adapters, "fetch_overseas_multi_chain"):
-            ov_chain.append(("multi_source", lambda: adapters.fetch_overseas_multi_chain(ov_cfg)))
-        ov_chain.append(("yfinance", lambda: adapters.fetch_overseas_yfinance(ov_cfg)))
+            ov_chain.append(("multi_source", "overseas_multi", lambda: adapters.fetch_overseas_multi_chain(ov_cfg)))
+        ov_chain.append(("yfinance", "yfinance", lambda: adapters.fetch_overseas_yfinance(ov_cfg)))
         if hasattr(adapters, "fetch_overseas_akshare"):
-            ov_chain.append(("akshare.global", lambda: adapters.fetch_overseas_akshare()))
-        for prov_name, fn in ov_chain:
+            ov_chain.append(("akshare.global", "akshare_global", lambda: adapters.fetch_overseas_akshare()))
+        for prov_name, circuit_key, fn in ov_chain:
             try:
                 (us_obj, jpkr_obj), attempts, lat = call_with_retry(
-                    prov_name.split(".")[0], fn, retries=0 if prov_name in ("yfinance", "multi_source") else 1, backoff=backoff, breaker=breaker, sleep_fn=sleep
+                    circuit_key, fn, retries=0 if prov_name in ("yfinance", "multi_source") else 1, backoff=backoff, breaker=breaker, sleep_fn=sleep
                 )
                 status = "ok" if prov_name in ("multi_source", "yfinance") else "fallback"
                 provenance["us"] = _prov(prov_name, status if us_obj else "unavailable", attempts, lat)
@@ -634,7 +693,8 @@ def run_fetch(
                 break
             except ValueError:
                 continue
-        prev_td = cal.prev_trading_day(issue_date)
+        orig_prev_td = cal.prev_trading_day(issue_date)
+        prev_td = orig_prev_td
         shift_note: str | None = None
         if current_session_date is not None and prev_td is not None and current_session_date == prev_td:
             strict_prev = cal.prev_trading_day(current_session_date)
@@ -652,7 +712,19 @@ def run_fetch(
         try:
             if prev_td is not None:
                 attach_prev_turnover(turnover, prev_td)
-            if current_session_date is not None and turnover.get("prev_date") == current_session_date.isoformat():
+            prev_date_raw = turnover.get("prev_date")
+            stale_prev = False
+            if prev_date_raw and prev_td is not None:
+                try:
+                    stale_prev = date.fromisoformat(str(prev_date_raw)[:10]) < prev_td
+                except ValueError:
+                    stale_prev = True
+            stale_current = bool(
+                current_session_date is not None
+                and orig_prev_td is not None
+                and current_session_date < orig_prev_td
+            )
+            if current_session_date is not None and prev_date_raw == current_session_date.isoformat():
                 conflict_reason = (
                     f"same-day cross-caliber conflict suppressed: turnover session_date="
                     f"{current_session_date.isoformat()} equals prev_date={turnover.get('prev_date')}"
@@ -663,6 +735,23 @@ def run_fetch(
                 turnover.pop("prev_source", None)
                 provenance["a_share.turnover_prev"] = _prov(
                     "eastmoney_kline+sse_szse", "unavailable", 1, 0, reason=conflict_reason
+                )
+            elif stale_prev or stale_current:
+                reasons: list[str] = []
+                if stale_current and current_session_date is not None and orig_prev_td is not None:
+                    reasons.append(
+                        f"stale current session_date={current_session_date.isoformat()} < prev_td={orig_prev_td.isoformat()}"
+                    )
+                if stale_prev:
+                    reasons.append(
+                        f"stale prev turnover date={prev_date_raw} < expected prev_td={prev_td.isoformat() if prev_td else 'n/a'}"
+                    )
+                turnover["prev_yi"] = None
+                turnover["chg_pct"] = None
+                turnover.pop("prev_date", None)
+                turnover.pop("prev_source", None)
+                provenance["a_share.turnover_prev"] = _prov(
+                    "eastmoney_kline+sse_szse", "unavailable", 1, 0, reason="; ".join(reasons)
                 )
             elif turnover.get("prev_yi") is not None:
                 provenance["a_share.turnover_prev"] = _prov(
@@ -872,6 +961,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--label", default=None)
     args = parser.parse_args(argv)
 
+    _load_dotenv()
     try:
         cfg = load_config(args.config)
     except ConfigError as exc:

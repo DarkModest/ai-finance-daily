@@ -15,6 +15,7 @@ import time
 from datetime import date, datetime, timedelta
 from typing import Any
 
+from tools.lib.constants import TZ_SHANGHAI
 from tools.lib.fetch_policy import (
     is_push2_block_error,
     is_push2_blocked,
@@ -467,15 +468,18 @@ def fetch_industry_boards_full() -> tuple[list[dict], dict[str, dict]]:
             provenance["industry_em"] = _prov(status, 0, str(exc)[:200], _elapsed_ms(start))
 
     # --- industry: Shenwan fallback (used only when THS and EM both empty) ---
-    start = _now_ms()
-    try:
-        df = ak.index_spot_sw()
-        rows = _industry_from_sw(df) if df is not None else []
-        if rows and not industry_rows:
-            industry_rows = rows
-        provenance["industry_sw"] = _prov("ok" if rows else "unavailable", len(rows), None, _elapsed_ms(start))
-    except Exception as exc:  # noqa: BLE001
-        provenance["industry_sw"] = _prov(_classify_exc(exc), 0, str(exc)[:200], _elapsed_ms(start))
+    if industry_rows:
+        provenance["industry_sw"] = _prov("skipped", 0, "skipped: industry source already succeeded", 0)
+    else:
+        start = _now_ms()
+        try:
+            df = ak.index_spot_sw()
+            rows = _industry_from_sw(df) if df is not None else []
+            if rows and not industry_rows:
+                industry_rows = rows
+            provenance["industry_sw"] = _prov("ok" if rows else "unavailable", len(rows), None, _elapsed_ms(start))
+        except Exception as exc:  # noqa: BLE001
+            provenance["industry_sw"] = _prov(_classify_exc(exc), 0, str(exc)[:200], _elapsed_ms(start))
 
     _add(industry_rows)
 
@@ -528,13 +532,37 @@ def fetch_industry_boards_full() -> tuple[list[dict], dict[str, dict]]:
 # --------------------------------------------------------------------------- #
 # 3. fund-flow / sentiment extras
 # --------------------------------------------------------------------------- #
-def _recent_window(span_days: int = 7) -> tuple[str, str]:
-    end = date.today()
+def _recent_window(span_days: int = 7, end_date: date | None = None) -> tuple[str, str]:
+    end = end_date or datetime.now(TZ_SHANGHAI).date()
     start = end - timedelta(days=span_days)
     return start.strftime("%Y%m%d"), end.strftime("%Y%m%d")
 
 
-def fetch_fund_extras() -> tuple[dict, dict[str, dict]]:
+def _szse_candidate_days(day: date, cal: Any, max_checks: int = 6) -> list[date]:
+    """Return up to ``max_checks`` trading days <= ``day`` (skips weekends/holidays)."""
+    out: list[date] = []
+    cur: date | None = day
+    prev_cursor: date | None = None
+    while cur is not None and len(out) < max_checks:
+        if prev_cursor is not None and cur >= prev_cursor:
+            break
+        prev_cursor = cur
+        covered = bool(cal is not None and (not hasattr(cal, "covers") or cal.covers(cur)))
+        is_td = bool(cal.is_trading_day(cur)) if covered else cur.weekday() < 5
+        if is_td:
+            out.append(cur)
+        if covered and hasattr(cal, "prev_trading_day"):
+            nxt = cal.prev_trading_day(cur)
+            cur = nxt if (nxt is not None and nxt < cur) else (cur - timedelta(days=1))
+        else:
+            cur = cur - timedelta(days=1)
+    return out
+
+
+def fetch_fund_extras(
+    issue_date: date | str | None = None,
+    calendar: Any = None,
+) -> tuple[dict, dict[str, dict]]:
     """Fund-flow / sentiment extras. Each sub-source isolated: one failing source
     never aborts the others (returns whatever succeeded).
 
@@ -542,6 +570,23 @@ def fetch_fund_extras() -> tuple[dict, dict[str, dict]]:
     ``industry_flow`` (list), ``lhb`` (list), ``dt_pool`` (list), ``margin`` (dict).
     """
     import akshare as ak
+
+    if issue_date is None:
+        day = datetime.now(TZ_SHANGHAI).date()
+    elif isinstance(issue_date, datetime):
+        day = issue_date.date()
+    elif isinstance(issue_date, date):
+        day = issue_date
+    else:
+        day = date.fromisoformat(_norm_date(issue_date))
+    cal = calendar
+    if cal is None:
+        try:
+            from tools.lib.calendar_gate import load_calendar
+
+            cal = load_calendar(refresh=False)
+        except Exception:
+            cal = None
 
     data: dict[str, Any] = {"industry_flow": [], "lhb": [], "dt_pool": [], "margin": {}}
     provenance: dict[str, dict] = {}
@@ -571,7 +616,7 @@ def fetch_fund_extras() -> tuple[dict, dict[str, dict]]:
     # long-hubang (龙虎榜)
     start = _now_ms()
     try:
-        sd, ed = _recent_window()
+        sd, ed = _recent_window(7, end_date=day)
         df = ak.stock_lhb_detail_em(start_date=sd, end_date=ed)
         rows = [] if df is None else df.to_dict("records")
         data["lhb"] = [
@@ -596,7 +641,7 @@ def fetch_fund_extras() -> tuple[dict, dict[str, dict]]:
         dt_df = None
         last_err: str | None = None
         for back in range(0, 6):
-            d = date.today() - timedelta(days=back)
+            d = day - timedelta(days=back)
             try:
                 dt_df = ak.stock_zt_pool_dtgc_em(date=d.strftime("%Y%m%d"))
                 break
@@ -625,7 +670,7 @@ def fetch_fund_extras() -> tuple[dict, dict[str, dict]]:
     margin_err: str | None = None
     margin_count = 0
     try:
-        sd, ed = _recent_window()
+        sd, ed = _recent_window(7, end_date=day)
         sse = ak.stock_margin_sse(start_date=sd, end_date=ed)
         margin["sse"] = [] if sse is None else [
             {
@@ -644,15 +689,9 @@ def fetch_fund_extras() -> tuple[dict, dict[str, dict]]:
         szse_row = None
         szse_date: str | None = None
         szse_err: str | None = None
-        today = date.today()
-        checked = 0
-        # Look back up to 6 trading days (matching dt_pool style) so weekends and
-        # unreleased evening dates resolve cleanly instead of failing on empty table.
-        for back in range(0, 12):
-            d = today - timedelta(days=back)
-            if back > 0 and d.weekday() >= 5:
-                continue
-            checked += 1
+        # Walk real trading days via TradingCalendar.prev_trading_day so Spring
+        # Festival / long-holiday closures and Sundays cost zero wasted requests.
+        for checked, d in enumerate(_szse_candidate_days(day, cal, max_checks=6), 1):
             if checked > 1:
                 time.sleep(_SZSE_LOOKBACK_SLEEP_SEC)
             ds = d.strftime("%Y%m%d")
@@ -660,7 +699,7 @@ def fetch_fund_extras() -> tuple[dict, dict[str, dict]]:
                 szse = ak.stock_margin_szse(date=ds)
             except Exception as exc:  # noqa: BLE001
                 szse_err = f"{type(exc).__name__}: {str(exc)[:140]}"
-                if _is_szse_abort_error(exc) or checked >= 6:
+                if _is_szse_abort_error(exc):
                     break
                 continue
             if szse is not None and len(szse) > 0:
@@ -670,8 +709,6 @@ def fetch_fund_extras() -> tuple[dict, dict[str, dict]]:
                     szse_date = d.isoformat()
                     break
             szse_err = f"empty szse margin for {d.isoformat()}"
-            if checked >= 6:
-                break
 
         def _szse_to_yi(val: Any) -> float | None:
             num = _to_float(val)

@@ -49,7 +49,7 @@ def test_index_zh_daily_em_aborts_on_first_push2_block(monkeypatch):
 def test_push2_breaker_short_circuits_across_modules(monkeypatch):
     calls = {"spot": 0, "daily": 0, "sectors_em": 0, "fflow_http": 0, "fflow_ak": 0, "turnover_http": 0}
 
-    def spot_block():
+    def spot_block(symbol=None):
         calls["spot"] += 1
         raise RuntimeError("东方财富 push2 行情服务器断开了连接，当前 IP 被临时限流")
 

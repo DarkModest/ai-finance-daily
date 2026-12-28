@@ -4,13 +4,13 @@ Public API::
 
     fetch_overseas_multi(symbols_cfg=None) -> (us_obj, jpkr_obj, extras, provenance)
 
-Chain (first success per symbol wins):
+Chain (first change-bearing success per symbol wins; see SOURCE_ORDER):
     1. Yahoo chart API   query1.finance.yahoo.com/v8/finance/chart/<SYM>
-    2. Stooq CSV         stooq.com/q/l/?s=<sym>&f=sd2t2ohlcv&h&e=csv
-    3. sina hq           hq.sinajs.cn (Referer finance.sina.com.cn)
-    4. Tencent           qt.gtimg.cn
-    5. akshare / eastmoney push2 (direct HTTP first, then akshare libs)
-    6. yfinance          last resort
+    2. sina hq           hq.sinajs.cn (Referer finance.sina.com.cn)
+    3. Tencent           qt.gtimg.cn
+    4. Treasury/FRED/Naver/eastmoney kline/akshare
+    5. Stooq CSV         stooq.com/q/l/?s=<sym>&f=sd2t2ohlcv&h&e=csv (value-only fallback)
+    6. yfinance          last resort (also enriches Stooq value-only fills)
 
 Every source is best effort: a blocked / rate-limited / empty source is skipped
 and recorded honestly in ``provenance`` (status ``ok`` / ``fallback`` /
@@ -23,6 +23,7 @@ can monkeypatch the chain fully offline.
 """
 from __future__ import annotations
 
+import contextvars
 import csv
 import io
 import json
@@ -30,13 +31,19 @@ import logging
 import shutil
 import subprocess
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
 from typing import Any, Callable
 
 import requests
 
 from tools.lib.constants import TZ_SHANGHAI
+from tools.lib.fetch_policy import (
+    is_push2_block_error,
+    is_push2_blocked,
+    mark_push2_blocked,
+    push2_blocked_reason,
+)
 
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -46,6 +53,8 @@ SINA_REFERER = "https://finance.sina.com.cn"
 HTTP_TIMEOUT = 8
 log = logging.getLogger(__name__)
 EASTMONEY_KLINE_URL = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
+# Module-level dict kept for cross-slice conftest reset semantics (`.clear()`).
+LAST_OVERSEAS_EXTRAS: dict[str, Any] = {}
 
 
 class BlockedSource(Exception):
@@ -216,14 +225,28 @@ def _session_from(text: str) -> str | None:
     return None
 
 
+_SOURCE_DEADLINE: contextvars.ContextVar[float | None] = contextvars.ContextVar(
+    "overseas_source_deadline", default=None
+)
+
+
+def _past_deadline() -> bool:
+    dl = _SOURCE_DEADLINE.get()
+    return dl is not None and time.monotonic() > dl
+
+
 def _get(url: str, *, headers: dict[str, str] | None = None,
          params: dict[str, str] | None = None,
          timeout: float | None = None) -> requests.Response:
     hdrs = {"User-Agent": USER_AGENT, "Accept": "*/*"}
     if headers:
         hdrs.update(headers)
-    return requests.get(url, headers=hdrs, params=params,
-                        timeout=HTTP_TIMEOUT if timeout is None else timeout)
+    if timeout is None:
+        timeout = min(float(HTTP_TIMEOUT), 6.0)
+        dl = _SOURCE_DEADLINE.get()
+        if dl is not None:
+            timeout = max(0.5, min(timeout, dl - time.monotonic()))
+    return requests.get(url, headers=hdrs, params=params, timeout=timeout)
 
 
 # ---------------------------------------------------------------------------
@@ -234,6 +257,8 @@ def _get(url: str, *, headers: dict[str, str] | None = None,
 def _fetch_yahoo(specs: list[Spec]) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     for spec in specs:
+        if _past_deadline():
+            break
         sym = spec.sym("yahoo")
         if not sym:
             continue
@@ -253,15 +278,21 @@ def _fetch_yahoo(specs: list[Spec]) -> dict[str, dict[str, Any]]:
             ts = result.get("timestamp") or []
         except (KeyError, IndexError, TypeError, ValueError):
             continue
-        clean = [c for c in closes if c is not None]
-        if len(clean) < 2:
-            continue
-        val, prev = clean[-1], clean[-2]
-        sdate = None
+        # Filter (timestamp, close) pairs together so dropping a None close never
+        # misaligns the session date with its quote value.
         if ts:
+            pairs = [(t, c) for t, c in zip(ts, closes) if c is not None and _f(c) is not None]
+        else:
+            pairs = [(None, c) for c in closes if c is not None and _f(c) is not None]
+        if len(pairs) < 2:
+            continue
+        last_t, val = pairs[-1]
+        prev = pairs[-2][1]
+        sdate = None
+        if last_t is not None:
             try:
-                sdate = datetime.fromtimestamp(int(ts[-1]), TZ_SHANGHAI).strftime("%Y-%m-%d")
-            except (ValueError, OSError, OverflowError):
+                sdate = datetime.fromtimestamp(int(last_t), TZ_SHANGHAI).strftime("%Y-%m-%d")
+            except (ValueError, OSError, OverflowError, TypeError):
                 sdate = None
         q = _mk_quote(val, prev, session_date=sdate)
         if q:
@@ -278,6 +309,8 @@ def _fetch_stooq(specs: list[Spec]) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     targets = [s for s in specs if s.sym("stooq")]
     for i, spec in enumerate(targets):
+        if _past_deadline():
+            break
         sym = spec.sym("stooq")
         url = f"https://stooq.com/q/l/?s={requests.utils.quote(sym)}&f=sd2t2ohlcv&h&e=csv"
         try:
@@ -481,7 +514,8 @@ def _parse_sina_line(code: str, raw: str) -> dict[str, Any] | None:
             "prev_close": None,
             "chg": _r(_f(parts[11]), 4) if len(parts) > 11 else None,
             "chg_pct": _r(_f(parts[10]), 2) if len(parts) > 10 else None,
-            "session_date": _session_from(parts[-1]) or _now_iso()[:10],
+            # Never stamp today's date on an undated Sina FX quote.
+            "session_date": _session_from(parts[-1]) or _session_from(raw),
         }
     if code.startswith("hf_"):
         # value(0),,bid,ask,high,low,time,open,prev_settle(8),...,date(12),name(13)
@@ -596,9 +630,11 @@ def _fetch_tencent(specs: list[Spec]) -> dict[str, dict[str, Any]]:
 
 def _fetch_akshare(specs: list[Spec]) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
-    # 5a. Direct eastmoney push2 (works even when the akshare wrapper is rate limited).
+    # 5a. Direct eastmoney push2 — honours shared per-run push2_blocked breaker.
     push_specs = [(s.sym("push2"), s.key) for s in specs if s.sym("push2")]
-    if push_specs:
+    if push_specs and is_push2_blocked():
+        log.info("overseas direct push2 skipped: push2_blocked (%s)", push2_blocked_reason())
+    if push_specs and not is_push2_blocked():
         secids = ",".join(sec for sec, _ in push_specs)
         url = f"https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&secids={secids}"
         try:
@@ -617,8 +653,11 @@ def _fetch_akshare(specs: list[Spec]) -> dict[str, dict[str, Any]]:
                     q = _mk_quote(value, prev, chg_pct=_f(row.get("f3")))
                     if q:
                         out[key] = q
-        except (requests.RequestException, ValueError, TypeError):
-            pass
+            elif is_push2_block_error(f"HTTP {resp.status_code} {(resp.text or '')[:160]}"):
+                mark_push2_blocked(f"overseas push2 ulist HTTP {resp.status_code}")
+        except (requests.RequestException, ValueError, TypeError) as exc:
+            if is_push2_block_error(exc):
+                mark_push2_blocked(f"overseas push2 ulist: {exc}")
 
     # 5b. akshare library fallback for anything still missing (best effort).
     missing = [s for s in specs if s.key not in out]
@@ -643,8 +682,8 @@ def _fetch_akshare_lib(specs: list[Spec], out: dict[str, dict[str, Any]]) -> Non
             out[key] = q
             have.add(key)
 
-    # Global spot (US indices, Nikkei, KOSPI, DXY).
-    if any(s.kind in ("index", "dxy") for s in specs):
+    # Global spot (US indices, Nikkei, KOSPI, DXY) — eastmoney push2 backed.
+    if any(s.kind in ("index", "dxy") for s in specs) and not is_push2_blocked():
         try:
             df = ak.index_global_spot_em()
             by_name = {str(r.get("名称", "")).strip(): r for _, r in df.iterrows()}
@@ -655,8 +694,9 @@ def _fetch_akshare_lib(specs: list[Spec], out: dict[str, dict[str, Any]]) -> Non
                 r = by_name.get(name_key)
                 if r is not None:
                     setq(key, r.get("最新价"), r.get("昨收价"), r.get("涨跌幅"))
-        except Exception:
-            pass
+        except Exception as exc:  # noqa: BLE001
+            if is_push2_block_error(exc):
+                mark_push2_blocked(f"index_global_spot_em: {exc}")
 
     # US daily via sina (close-to-close) for US indices still missing.
     us_keys = {"GSPC": ".INX", "IXIC": ".IXIC", "DJI": ".DJI"}
@@ -701,6 +741,8 @@ def _parse_naver_index(payload: str) -> dict[str, Any] | None:
 def _fetch_naver(specs: list[Spec]) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     for spec in specs:
+        if _past_deadline():
+            break
         code = spec.sym("naver")
         if not code:
             continue
@@ -760,14 +802,24 @@ def _eastmoney_kline_text(params: dict[str, str]) -> str | None:
     immediately, while the OS curl (schannel) gets a normal response.  Try
     requests first, then curl, and return None only when both fail.
     """
+    if is_push2_blocked():
+        return None
     url = f"{EASTMONEY_KLINE_URL}?{urlencode(params)}"
     try:
         resp = _get(EASTMONEY_KLINE_URL, params=params)
         if resp.status_code == 200:
             return resp.text
         log.warning("eastmoney kline HTTP %s: %s", resp.status_code, url)
+        if is_push2_block_error(f"HTTP {resp.status_code} {(resp.text or '')[:160]}"):
+            mark_push2_blocked(f"overseas eastmoney kline HTTP {resp.status_code}")
+            return None
     except requests.RequestException as exc:
         log.warning("eastmoney kline requests failed: %s", exc)
+        if is_push2_block_error(exc):
+            mark_push2_blocked(f"overseas eastmoney kline: {exc}")
+            return None
+    if is_push2_blocked():
+        return None
     curl = shutil.which("curl")
     if not curl:
         return None
@@ -779,14 +831,23 @@ def _eastmoney_kline_text(params: dict[str, str]) -> str | None:
         if cp.returncode == 0 and cp.stdout.strip():
             return cp.stdout
         log.warning("eastmoney kline curl rc=%s stderr=%s", cp.returncode, (cp.stderr or "")[:200])
+        curl_err = f"{(cp.stderr or '').strip()} curl rc={cp.returncode}"
+        if is_push2_block_error(curl_err):
+            mark_push2_blocked(f"overseas eastmoney kline curl: {curl_err[:160]}")
     except (subprocess.SubprocessError, OSError) as exc:
         log.warning("eastmoney kline curl failed: %s", exc)
+        if is_push2_block_error(exc):
+            mark_push2_blocked(f"overseas eastmoney kline curl: {exc}")
     return None
 
 
 def _fetch_eastmoney_kline(specs: list[Spec]) -> dict[str, dict[str, Any]]:
+    if is_push2_blocked():
+        raise BlockedSource(f"push2_blocked: {push2_blocked_reason()}")
     out: dict[str, dict[str, Any]] = {}
     for spec in specs:
+        if is_push2_blocked() or _past_deadline():
+            break
         secid = spec.sym("push2his")
         if not secid:
             continue
@@ -801,8 +862,10 @@ def _fetch_eastmoney_kline(specs: list[Spec]) -> dict[str, dict[str, Any]]:
         }
         text = None
         for attempt in range(2):
+            if is_push2_blocked():
+                break
             text = _eastmoney_kline_text(params)
-            if text:
+            if text or is_push2_blocked():
                 break
             time.sleep(0.3 * (attempt + 1))
         if not text:
@@ -860,7 +923,10 @@ def _fetch_yfinance(specs: list[Spec]) -> dict[str, dict[str, Any]]:
 
 # Ordered chain. Each step is resolved by name at call time (globals()[f"_fetch_{name}"])
 # so a test can monkeypatch ``overseas_multi._fetch_yahoo`` etc. and the runner picks it up.
-SOURCE_ORDER: list[str] = ["yahoo", "stooq", "treasury", "fred", "sina", "tencent", "akshare", "naver", "eastmoney_kline", "yfinance"]
+# Stooq returns value-only quotes (prev_close=None); run it AFTER change-bearing
+# sources so it cannot starve prev_close/chg/chg_pct, and leave yfinance after it
+# to enrich any provisional value-only fills that lack change info.
+SOURCE_ORDER: list[str] = ["yahoo", "sina", "tencent", "treasury", "fred", "naver", "eastmoney_kline", "akshare", "stooq", "yfinance"]
 
 # Hard wall-clock budget (seconds) per provider. A provider exceeding it is abandoned so the
 # whole overseas step stays bounded even when several upstreams hang or rate-limit.
@@ -887,12 +953,29 @@ def _select_specs(symbols_cfg: dict[str, Any] | None) -> list[Spec]:
     return chosen or list(ALL_SPECS)
 
 
+def _has_change(q: dict[str, Any]) -> bool:
+    return q.get("chg_pct") is not None or q.get("prev_close") is not None
+
+
 def fetch_overseas_multi(
     symbols_cfg: dict[str, Any] | None = None,
+    *,
+    asof: str | None = None,
+    now: datetime | None = None,
 ) -> tuple[dict[str, Any] | None, dict[str, Any] | None, dict[str, Any], dict[str, dict[str, Any]]]:
-    asof = _now_iso()
+    if asof is not None:
+        asof = str(asof)
+    elif now is not None:
+        now_sh = now.astimezone(TZ_SHANGHAI) if now.tzinfo else now.replace(tzinfo=TZ_SHANGHAI)
+        asof = now_sh.isoformat(timespec="seconds")
+    else:
+        asof = _now_iso()
     specs = _select_specs(symbols_cfg)
+    LAST_OVERSEAS_EXTRAS.clear()
     filled: dict[str, dict[str, Any]] = {}
+    # Keys whose value came from a changeless source (e.g. Stooq) and can still be
+    # enriched/replaced by a later source carrying prev_close/chg_pct.
+    provisional: set[str] = set()
 
     provenance: dict[str, dict[str, Any]] = {
         name: {"status": "unavailable", "count": 0, "reason": None, "latency_ms": 0,
@@ -904,38 +987,68 @@ def fetch_overseas_multi(
 
     for idx, name in enumerate(SOURCE_ORDER):
         fn: Callable[[list[Spec]], dict[str, dict[str, Any]]] = globals()[f"_fetch_{name}"]
-        remaining = [s for s in specs if s.key not in filled]
+        remaining = [
+            s for s in specs
+            if s.key not in filled or (s.key in provisional and name != "stooq")
+        ]
         if not remaining:
             break
         entry = provenance[name]
         t0 = time.monotonic()
         budget = PROVIDER_BUDGET.get(name, 8)
         _ex = ThreadPoolExecutor(max_workers=1)
+        fut = None
         try:
-            got = _ex.submit(fn, remaining).result(timeout=budget) or {}
+            # Propagate a cooperative deadline into the worker context so a
+            # timed-out source stops issuing further symbol requests promptly.
+            _dl_token = _SOURCE_DEADLINE.set(time.monotonic() + budget)
+            try:
+                ctx = contextvars.copy_context()
+            finally:
+                _SOURCE_DEADLINE.reset(_dl_token)
+            fut = _ex.submit(ctx.run, fn, remaining)
+            got = fut.result(timeout=budget) or {}
         except _FutTimeout:
+            if fut is not None:
+                fut.cancel()
             entry["latency_ms"] = int((time.monotonic() - t0) * 1000)
             entry["reason"] = f"timeout>{budget}s"
+            # cancel_futures=True cancels unstarted work. wait=False avoids blocking
+            # the run on an in-flight socket read; all worker HTTP requests carry
+            # explicit bounded timeouts (HTTP_TIMEOUT / smaller per-source values)
+            # so lingering threads terminate promptly on their own.
             _ex.shutdown(wait=False, cancel_futures=True)
             continue
         except BlockedSource as exc:
-            _ex.shutdown(wait=False, cancel_futures=True)
+            _ex.shutdown(wait=True, cancel_futures=True)
             entry["latency_ms"] = int((time.monotonic() - t0) * 1000)
             entry["reason"] = str(exc)[:240]
             continue
         except Exception as exc:  # noqa: BLE001 - any source failure must not abort the others
-            _ex.shutdown(wait=False, cancel_futures=True)
+            _ex.shutdown(wait=True, cancel_futures=True)
             entry["latency_ms"] = int((time.monotonic() - t0) * 1000)
             entry["reason"] = f"{type(exc).__name__}: {exc}"[:240]
             continue
-        _ex.shutdown(wait=False)
+        _ex.shutdown(wait=True, cancel_futures=True)
         entry["latency_ms"] = int((time.monotonic() - t0) * 1000)
         won = 0
         for key, quote in got.items():
-            if key in filled or key not in SPEC_BY_KEY or not quote or quote.get("value") is None:
+            if key not in SPEC_BY_KEY or not quote or quote.get("value") is None:
                 continue
-            filled[key] = {**quote, "asof": asof}
-            won += 1
+            if key not in filled:
+                filled[key] = {**quote, "asof": asof}
+                if not _has_change(quote):
+                    provisional.add(key)
+                won += 1
+            elif key in provisional and _has_change(quote):
+                # Replace/enrich provisional value-only fill with change-bearing data,
+                # retaining any non-null fields (e.g. session_date) the new source lacks.
+                merged = {**filled[key], **{k: v for k, v in quote.items() if v is not None}}
+                filled[key] = {**merged, "asof": asof}
+                provisional.discard(key)
+                won += 1
+            else:
+                continue
             if idx == 0:
                 entry["_primary"] += 1
             else:
@@ -961,6 +1074,8 @@ def fetch_overseas_multi(
     us_obj = _build_us_obj(filled, asof)
     jpkr_obj = _build_jpkr_obj(filled, asof)
     extras = _build_extras(filled)
+    LAST_OVERSEAS_EXTRAS.clear()
+    LAST_OVERSEAS_EXTRAS.update(extras)
 
     if us_obj is None and jpkr_obj is None and not (extras["leaders"] or extras["commodities"] or extras["fx"]):
         raise RuntimeError("all overseas sources failed (no quotes from any provider)")
@@ -968,16 +1083,46 @@ def fetch_overseas_multi(
     return us_obj, jpkr_obj, extras, provenance
 
 
-def _apply_freshness(filled: dict[str, dict[str, Any]], asof: str, max_age_days: int = 3) -> None:
-    """Mark a quote stale (blank its change) when its session_date is too old.
+def _weekdays_between(start_d: date, end_d: date) -> int:
+    """Count Mon-Fri weekdays strictly between ``start_d`` and ``end_d``."""
+    if end_d <= start_d:
+        return 0
+    cur = start_d + timedelta(days=1)
+    n = 0
+    while cur < end_d:
+        if cur.weekday() < 5:
+            n += 1
+        cur += timedelta(days=1)
+    return n
 
-    Prevents an expired print (e.g. VIX session_date 2026-12-07) from showing a
-    fake +0.00% as if it were today's move. Missing session_date is left untouched.
+
+def _apply_freshness(
+    filled: dict[str, dict[str, Any]],
+    asof: str | date | datetime,
+    max_age_days: int = 3,
+    *,
+    now: datetime | date | None = None,
+) -> None:
+    """Mark a quote stale (blank its change) when its session gap is too large.
+
+    Uses intervening weekdays (Mon-Fri) rather than raw calendar days so a
+    Christmas/weekend span (Thu 2026-12-24 -> Mon 2026-12-28 = 1 intervening weekday)
+    does not clear a valid Friday-before-holiday close, while genuinely stale
+    multi-day-old prints still get flagged and ``stale`` propagated.
+    ``max_age_days`` is retained as the parameter name for compatibility (unit:
+    intervening weekdays). ``now`` optionally overrides the reference clock/date.
     """
-    try:
-        asof_d = date.fromisoformat(asof[:10])
-    except ValueError:
-        return
+    if now is not None:
+        asof_d = now.date() if isinstance(now, datetime) else now
+    elif isinstance(asof, datetime):
+        asof_d = asof.astimezone(TZ_SHANGHAI).date() if asof.tzinfo else asof.date()
+    elif isinstance(asof, date):
+        asof_d = asof
+    else:
+        try:
+            asof_d = date.fromisoformat(str(asof)[:10])
+        except ValueError:
+            return
     for q in filled.values():
         if not q:
             continue
@@ -988,7 +1133,7 @@ def _apply_freshness(filled: dict[str, dict[str, Any]], asof: str, max_age_days:
             sd_d = date.fromisoformat(str(sd)[:10])
         except ValueError:
             continue
-        if (asof_d - sd_d).days > max_age_days:
+        if _weekdays_between(sd_d, asof_d) > max_age_days:
             q["stale"] = True
             q["chg"] = None
             q["chg_pct"] = None
@@ -1017,12 +1162,18 @@ def _build_us_obj(filled: dict[str, dict[str, Any]], asof: str) -> dict[str, Any
     bond_fx: dict[str, Any] = {"us10y_pct": None, "us10y_bp": None, "dxy": None, "dxy_chg_pct": None, "asof": asof}
     tnx = filled.get("TNX")
     if tnx and tnx.get("value") is not None:
-        # ^TNX quotes yield in percent*1 (e.g. 42.0 -> 4.2%); normalise if it looks scaled.
+        # ^TNX quotes yield in percent*10 (e.g. 42.5 -> 4.25%); normalise value and
+        # change with the SAME scale factor so us10y_bp is never 10x too large.
         raw = tnx["value"]
-        bond_fx["us10y_pct"] = _r(raw / 10.0 if raw and raw > 20 else raw, 2)
+        scale = 10.0 if raw and raw > 20 else 1.0
+        bond_fx["us10y_pct"] = _r(raw / scale, 2)
         chg = tnx.get("chg")
-        if chg is not None:
-            bond_fx["us10y_bp"] = int(round((chg / 10.0 if chg and abs(chg) > 5 else chg) * 100))
+        if chg is None and tnx.get("prev_close") is not None and not tnx.get("stale"):
+            chg = raw - tnx["prev_close"]
+        if chg is not None and not tnx.get("stale"):
+            bond_fx["us10y_bp"] = int(round((chg / scale) * 100))
+        if tnx.get("stale"):
+            bond_fx["us10y_stale"] = True
     dxy = filled.get("DXY")
     if dxy:
         bond_fx["dxy"] = dxy.get("value")
@@ -1049,6 +1200,8 @@ def _build_jpkr_obj(filled: dict[str, dict[str, Any]], asof: str) -> dict[str, A
         "kospi_session_date": ks["session_date"] if ks else None,
         "usdkrw": krw["value"] if krw else None,
         "asof": asof,
+        **({"nikkei_stale": True} if n225 and n225.get("stale") else {}),
+        **({"kospi_stale": True} if ks and ks.get("stale") else {}),
     }
     if all(obj[k] is None for k in ("nikkei225", "kospi", "usdjpy", "usdkrw")):
         return None
