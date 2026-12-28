@@ -1665,7 +1665,7 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
   background:#fbeae8;border:2px solid var(--accent);border-left-width:8px;
 }
 .llm-fail-badge{
-  display:inline-block;padding:3px 10px;background:var(--accent);color:#fff;
+  display:inline-block;padding:3px 10px;background:var(--accent);color:var(--on-accent);
   font:700 14px/1.4 var(--sans);letter-spacing:.05em;flex:none;
 }
 .llm-fail-msg{font:500 14px/1.6 var(--sans);color:#6d1210;}
@@ -1673,7 +1673,7 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
 [data-theme="dark"] .llm-fail-banner{background:#2a1414;}
 [data-theme="dark"] .llm-fail-msg{color:#f5b7b2;}
 .nr-fail-tag{
-  display:inline-block;padding:3px 10px;background:var(--accent);color:#fff;
+  display:inline-block;padding:3px 10px;background:var(--accent);color:var(--on-accent);
   font:700 12px/1.4 var(--sans);letter-spacing:.05em;
 }
 .nr-fail-box{

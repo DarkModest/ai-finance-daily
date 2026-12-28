@@ -4,10 +4,11 @@ from __future__ import annotations
 import argparse
 import html as _html
 import json
+import math
 import re
 import shutil
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -95,26 +96,6 @@ def _build_overview_indices(data: dict[str, Any]) -> list[dict[str, Any]]:
     return chosen
 
 
-def _build_flow_summary(data: dict[str, Any]) -> dict[str, Any]:
-    """Aggregate real industry_flow net amounts; never fabricate 0."""
-    flows = ((data.get("market_extras") or {}).get("industry_flow") or [])
-    net_vals = [
-        f.get("net_yi") for f in flows
-        if isinstance(f, dict) and isinstance(f.get("net_yi"), (int, float)) and not isinstance(f.get("net_yi"), bool)
-    ]
-    agg_net = round(sum(net_vals), 2) if net_vals else None
-    main_direct = (data.get("a_share") or {}).get("capital", {}).get("main_net_yi")
-    main_yi = main_direct if isinstance(main_direct, (int, float)) and not isinstance(main_direct, bool) else agg_net
-    total_direct = ((data.get("overview") or {}).get("capital") or {}).get("total_net_yi")
-    total_yi = total_direct if isinstance(total_direct, (int, float)) and not isinstance(total_direct, bool) else agg_net
-    scope = f"{len(net_vals)} 个行业净额合计口径" if agg_net is not None else "暂无可聚合行业净额数据"
-    note = (
-        "总净流入＝同花顺90行业净额合计；主力净流入＝东财全市场主力口径；两者不同源，不可直接相加或比较。"
-        if agg_net is not None else scope
-    )
-    return {"total_yi": total_yi, "main_yi": main_yi, "count": len(net_vals), "scope_note": note}
-
-
 def _north_turnover_yi(data: dict[str, Any]) -> float | None:
     """北向成交额（非净买入）：优先 overview.capital，回退 a_share.capital 同名字段；缺失不补 0。"""
     ov_cap = ((data.get("overview") or {}).get("capital") or {})
@@ -127,11 +108,18 @@ def _north_turnover_yi(data: dict[str, Any]) -> float | None:
 
 def _safe_json_for_script(obj: Any) -> str:
     """Serialize JSON safely for inline <script type='application/json'> embedding."""
-    return json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")
+    return json.dumps(obj, ensure_ascii=False).replace("<", "\\u003c")
 
 
 def _is_http_url(val: Any) -> bool:
-    return isinstance(val, str) and val.strip().startswith(("http://", "https://"))
+    if not isinstance(val, str) or not val.startswith(("http://", "https://")):
+        return False
+    return re.search(r"[\x00-\x20\x7f]", val) is None
+
+
+def _safe_model_name(val: Any) -> str:
+    s = str(val or "")
+    return s if re.fullmatch(r"[A-Za-z0-9._-]{1,64}", s) else ""
 
 
 def build_news_rank_fail(data: dict[str, Any]) -> dict[str, Any]:
@@ -143,13 +131,32 @@ def build_news_rank_fail(data: dict[str, Any]) -> dict[str, Any]:
     nr = data.get("news_rank")
     if not isinstance(nr, dict):
         return {"failed": False, "reason": "", "model": ""}
+    model = _safe_model_name(nr.get("model"))
+    if nr.get("status") == "disabled" or nr.get("mode") == "disabled":
+        return {"failed": False, "reason": "", "model": model}
     llm_avail = nr.get("llm_available")
     failed = nr.get("mode") == "failed" or (llm_avail is not None and not llm_avail)
+    if not failed:
+        return {"failed": False, "reason": "", "model": model}
     raw_reason = str(nr.get("fallback_reason") or "")
     # Strict snake_case/http_NNN code allowlist: arbitrary text (secrets, HTML,
     # stack traces) can never pass through to the page.
     reason = raw_reason if re.fullmatch(r"[a-z][a-z0-9_]{0,39}", raw_reason) else "llm_error"
-    return {"failed": failed, "reason": reason, "model": str(nr.get("model") or "")}
+    return {"failed": True, "reason": reason, "model": model}
+
+
+def _parse_rank(val: Any) -> int | None:
+    if isinstance(val, bool):
+        return None
+    if isinstance(val, int):
+        return val if val >= 1 else None
+    if isinstance(val, float) and math.isfinite(val) and val.is_integer() and val >= 1:
+        return int(val)
+    if isinstance(val, str):
+        s = val.strip()
+        if s.isdigit() and int(s) >= 1:
+            return int(s)
+    return None
 
 
 def build_news_rank_items(data: dict[str, Any]) -> list[dict[str, Any]]:
@@ -186,9 +193,73 @@ def build_news_rank_items(data: dict[str, Any]) -> list[dict[str, Any]]:
             chosen_url = (match or cands[0])["url"].strip()
         elif _is_http_url(it.get("url")):
             chosen_url = it["url"].strip()
-        it["url"] = chosen_url
+        it["url"] = chosen_url if _is_http_url(chosen_url) else None
         out.append(it)
-    return out
+
+    # Sort known ranks first (None/invalid ranks last in original order), then
+    # normalize rank to sequential ints so templates never compare None.
+    indexed = list(enumerate(out))
+    indexed.sort(
+        key=lambda pair: (
+            _parse_rank(pair[1].get("rank")) is None,
+            _parse_rank(pair[1].get("rank")) or 0,
+            pair[0],
+        )
+    )
+    sorted_items = [it for _, it in indexed]
+    for seq, it in enumerate(sorted_items, start=1):
+        it["rank"] = seq
+    return sorted_items
+
+
+def _north_turnover_date(data: dict[str, Any]) -> str | None:
+    ov_cap = ((data.get("overview") or {}).get("capital") or {})
+    as_cap = ((data.get("a_share") or {}).get("capital") or {})
+    for raw in (ov_cap.get("north_turnover_date"), as_cap.get("north_turnover_date")):
+        if isinstance(raw, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", raw):
+            return raw
+    return None
+
+
+def _compute_off_weekdays(data: dict[str, Any]) -> list[str]:
+    """Mon-Fri non-trading days for issue year + next year and Shanghai now year + next year."""
+    years: set[int] = set()
+    try:
+        iy = int(str((data.get("meta") or {}).get("issue_date") or "")[:4])
+        if iy > 0:
+            years.update({iy, iy + 1})
+    except ValueError:
+        pass
+    sh_now = datetime.now(TZ_SHANGHAI).date()
+    years.update({sh_now.year, sh_now.year + 1})
+
+    off: set[str] = set()
+    try:
+        from tools.lib.calendar_gate import load_calendar
+
+        cal = load_calendar(refresh=False)
+        for y in sorted(years):
+            d = date(y, 1, 1)
+            end = date(y, 12, 31)
+            while d <= end:
+                if d.weekday() < 5 and not cal.is_trading_day(d):
+                    off.add(d.isoformat())
+                d += timedelta(days=1)
+    except Exception:
+        pass
+
+    try:
+        hol_path = ROOT / "config" / "holidays_cn.json"
+        if hol_path.is_file():
+            raw = json.loads(hol_path.read_text(encoding="utf-8"))
+            ycfg = raw.get("years") or {}
+            for y in sorted(years):
+                for s in (ycfg.get(str(y)) or {}).get("off_weekdays") or []:
+                    if isinstance(s, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+                        off.add(s)
+    except Exception:
+        pass
+    return sorted(off)
 
 
 def _fmt_turnover(val: float | None) -> str:
@@ -264,9 +335,7 @@ def build_report_from_data(data: dict[str, Any], cfg: dict[str, Any]) -> dict[st
         clues.append(f"板块涨幅居前：{s0['name']} {_fmt_pct(s0.get('chg_pct'))}，领涨 {s0.get('leader_name') or '—'}。")
     if ov.get("turnover_total_yi") is not None:
         clues.append(f"两市成交 {_fmt_turnover(ov['turnover_total_yi'])}，后续量能变化待观察。")
-    if cap.get("south_net_yi") is not None:
-        clues.append(f"南向资金净额 {cap['south_net_yi']:+.1f} 亿，北向净买额以 — 标记。")
-    elif data.get("us") and (data["us"].get("bond_fx") or {}).get("us10y_pct") is not None:
+    if data.get("us") and (data["us"].get("bond_fx") or {}).get("us10y_pct") is not None:
         bf = data["us"]["bond_fx"]
         clues.append(f"美债10Y 收益率 {bf['us10y_pct']:.2f}%（{bf.get('us10y_bp', 0):+d}bp），海外利率波动需跟踪。")
     while len(clues) < 3:
@@ -353,7 +422,7 @@ def build_report_from_data(data: dict[str, Any], cfg: dict[str, Any]) -> dict[st
                     "time": time_disp,
                     "note": n.get("note"),
                     "tags": tags,
-                    "url": n.get("url"),
+                    "url": n.get("url") if _is_http_url(n.get("url")) else None,
                     "badge": "★关注" if has_watch else None,
                     "tier": "lead" if n.get("importance") == 1 else "normal",
                 }
@@ -591,10 +660,8 @@ def render_site(
         generated_at=(data.get("meta") or {}).get("generated_at"),
     )
 
-    # Enrich mainlines for template watch badge
+    # Enrich a copy of mainlines for template watch badge (never mutate caller data)
     watch_set = set(wl_sectors)
-    for m in data.get("mainlines") or []:
-        m["is_watch"] = any(t in watch_set for t in (m.get("tags") or [])) or m.get("name") in watch_set
 
     degraded_labels = _compute_degraded_labels(data)
     # Dynamic source dropdown: unique real news sources in this issue.
@@ -614,10 +681,16 @@ def render_site(
         autoescape=select_autoescape(["html", "xml", "j2"]),
     )
     issue_tmpl = env.get_template("issue.html.j2")
-    template_data = data
+    template_data = dict(data)
+    template_data["mainlines"] = [
+        dict(m, is_watch=(any(t in watch_set for t in (m.get("tags") or [])) or m.get("name") in watch_set))
+        if isinstance(m, dict) else m
+        for m in (data.get("mainlines") or [])
+    ]
     nr_raw = data.get("news_rank")
     if isinstance(nr_raw, dict):
-        template_data = dict(data, news_rank=dict(nr_raw, items=build_news_rank_items(data)))
+        template_data["news_rank"] = dict(nr_raw, items=build_news_rank_items(data))
+    off_weekdays = _compute_off_weekdays(data)
     common_ctx = {
         "data": template_data,
         "report": report,
@@ -632,8 +705,9 @@ def render_site(
         "clean_titles": clean_titles,
         "clean_notes": clean_notes,
         "overview_indices": _build_overview_indices(data),
-        "flow_summary": _build_flow_summary(data),
         "north_turnover_yi": _north_turnover_yi(data),
+        "north_turnover_date": _north_turnover_date(data),
+        "off_weekdays_json": json.dumps(off_weekdays, ensure_ascii=False),
         "archive_index": archive_index,
         "filter_sectors": filter_sectors,
         "report_json": _safe_json_for_script(report),
@@ -641,10 +715,16 @@ def render_site(
     }
 
     # Per-issue HTML (depth: issues/YYYY/MM/DD/<edition>/ -> 5 levels up)
-    atomic_write(issue_dir / "index.html", issue_tmpl.render(**common_ctx, base_prefix="../../../../../"))
+    atomic_write(
+        issue_dir / "index.html",
+        issue_tmpl.render(**common_ctx, base_prefix="../../../../../", is_latest=False),
+    )
 
     if set_latest:
-        atomic_write(public_dir / "index.html", issue_tmpl.render(**common_ctx, base_prefix=""))
+        atomic_write(
+            public_dir / "index.html",
+            issue_tmpl.render(**common_ctx, base_prefix="", is_latest=True),
+        )
         atomic_write_json(public_dir / "data" / "latest.json", data)
 
     # Standalone archive page
@@ -656,6 +736,8 @@ def render_site(
             filter_sectors=filter_sectors,
             archive_json=_safe_json_for_script(archive_index),
             disclaimer=DISCLAIMER_TEXT,
+            off_weekdays_json=common_ctx["off_weekdays_json"],
+            watchlist_sectors=wl_sectors,
         ),
     )
     return EXIT_OK, issue_dir

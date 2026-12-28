@@ -30,7 +30,7 @@
 </script>
 <link rel="stylesheet" href="{{ base_prefix }}assets/app.css">
 </head>
-<body>
+<body data-off-weekdays="{{ off_weekdays_json if off_weekdays_json is defined else '[]' }}" data-watch-sectors="{{ watchlist_sectors|join(',') }}">
 <a class="skip-link" href="#main">跳到正文</a>
 
 <div class="quote-tape" aria-label="主要市场行情速览">
@@ -101,7 +101,7 @@
     <section class="section" id="overview" aria-labelledby="ov-title">
       <div class="sec-head">
         <div class="sec-head-main"><span class="sec-no" aria-hidden="true">01</span><div class="sec-title-box"><h2 id="ov-title">盘面总览</h2></div></div>
-        <p class="sec-note ov-asof quote-live-status" id="quoteLiveStatus" data-quote-endpoint="https://q.darkmodest.dpdns.org/quote" aria-live="polite" hidden></p>
+        <p class="sec-note ov-asof quote-live-status" id="quoteLiveStatus"{% if (is_latest is defined and is_latest) or base_prefix == '' %} data-quote-endpoint="https://q.darkmodest.dpdns.org/quote"{% endif %} aria-live="polite" hidden></p>
       </div>
 
       <div class="ov-top">
@@ -169,7 +169,7 @@
             <dl class="kv">
               <div><dt>北向成交额</dt><dd>{{ '%.1f 亿'|format(north_turnover_yi) if north_turnover_yi is not none else '—' }}</dd></div>
             </dl>
-            <p class="stat-sub meta">成交额（非净买入）</p>
+            <p class="stat-sub meta">成交额（非净买入）{% if north_turnover_date is defined and north_turnover_date %} · 截至 {{ north_turnover_date }}{% endif %}</p>
           </div>
         </aside>
 
@@ -263,8 +263,9 @@
     <!-- ============ 02 今日要闻 ============ -->
     {% set nr = data.get('news_rank') if data.get('news_rank') is mapping else {} %}
     {% set nr_items = nr.get('items') or [] %}
-    {% set nr_sorted = nr_items|sort(attribute='rank') if nr_items else [] %}
-    {% set nr_fallback = nr and not nr_fail.failed and (nr.get('mode') != 'llm' or nr.get('llm_available') == false) %}
+    {% set nr_sorted = nr_items if nr_items else [] %}
+    {% set nr_disabled = nr and (nr.get('status') == 'disabled' or nr.get('mode') == 'disabled') %}
+    {% set nr_fallback = nr and not nr_fail.failed and not nr_disabled and (nr.get('mode') != 'llm' or nr.get('llm_available') == false) %}
     {% set rank_ids = data.get('news_rank_ids') or [] %}
     <section class="section news-rank" id="news-rank" aria-labelledby="nr-title">
       <div class="sec-head">
@@ -286,7 +287,7 @@
             <span class="nr-rank">{{ '%02d'|format(item.rank if item.rank is number else loop.index) }}</span>
             {% if item.category %}<span class="nr-badge nr-cat-{{ cat_cls }}">{{ item.category }}</span>{% endif %}
             {% if item.sources %}<span class="nr-src meta">{{ item.sources|join('、') }}</span>{% endif %}
-            {% if item.url %}<a class="wire-url meta nr-url{{ '' if item.sources else ' nr-url-solo' }}" href="{{ item.url }}" rel="noopener noreferrer" target="_blank">原文 ↗</a>{% endif %}
+            {% if item.url and (item.url.startswith('http://') or item.url.startswith('https://')) %}<a class="wire-url meta nr-url{{ '' if item.sources else ' nr-url-solo' }}" href="{{ item.url }}" rel="noopener noreferrer" target="_blank">原文 ↗</a>{% endif %}
           </div>
           {% if item.headline %}<h3 class="nr-headline">{{ item.headline }}</h3>{% endif %}
           {% if item.summary %}<p class="nr-summary">{{ item.summary }}</p>{% endif %}
@@ -423,12 +424,12 @@
               {% for item in grp['items'] %}
               {% set isw = (item.tags | select('in', watchlist_sectors) | list | length > 0) if item.tags else false %}
               {% set dtitle = clean_titles.get(item.id, item.title) %}
-              <li class="wire-item" data-tier="{{ item.tier }}" data-tags="{{ item.tags|join(' ') }}" data-watch="{{ '1' if isw else '0' }}" data-search="{{ (dtitle ~ ' ' ~ (item.source or '') ~ ' ' ~ (item.tags|join(' ')))|lower }}">
+              <li class="wire-item" data-tier="{{ item.tier }}" data-source="{{ item.source or '' }}" data-tags="{{ item.tags|join(' ') }}" data-watch="{{ '1' if isw else '0' }}" data-search="{{ (dtitle ~ ' ' ~ (item.source or '') ~ ' ' ~ (item.tags|join(' ')))|lower }}">
                 <div class="wire-line">
                   <h4 class="wire-h">{{ dtitle }}{% if item.badge or isw %}<span class="mark">★关注</span>{% endif %}</h4>
                   <p class="wire-src">
                     <span class="w-src-name">{{ item.source }}</span>
-                    {% if item.url %}<a class="wire-url meta" href="{{ item.url }}" rel="noopener noreferrer" target="_blank">原文 ↗</a>{% endif %}
+                    {% if item.url and (item.url.startswith('http://') or item.url.startswith('https://')) %}<a class="wire-url meta" href="{{ item.url }}" rel="noopener noreferrer" target="_blank">原文 ↗</a>{% endif %}
                   </p>
                 </div>
                 {% if item.note %}<p class="wire-note">{{ clean_notes.get(item.id, item.note) }}</p>{% endif %}

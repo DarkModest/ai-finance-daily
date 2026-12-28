@@ -23,7 +23,7 @@
 </script>
 <link rel="stylesheet" href="../assets/app.css">
 </head>
-<body class="archive-page">
+<body class="archive-page" data-off-weekdays="{{ off_weekdays_json if off_weekdays_json is defined else '[]' }}" data-watch-sectors="{{ watchlist_sectors|join(',') if watchlist_sectors is defined else '' }}">
 <a class="skip-link" href="#main">跳到正文</a>
 <div class="wrap">
   <div class="masthead arc-masthead">

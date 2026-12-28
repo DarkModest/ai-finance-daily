@@ -393,7 +393,9 @@ def test_news_rank_original_link_button_and_render_url(tmp_path, sample_data, cf
     c0["url"] = None
 
     d["news_rank"] = {
-        "mode": "rule_fallback",
+        "mode": "llm",
+        "status": "ok",
+        "llm_available": True,
         "count": 4,
         "items": [
             # Multiple ids: prefer primary source (来源乙 -> b2) over first id.

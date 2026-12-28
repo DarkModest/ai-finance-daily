@@ -217,13 +217,15 @@
       var cat = panel.getAttribute('data-cat-group') || (id.indexOf('acc-') === 0 ? id.slice(4) : id);
       var entry = { panel: panel, btn: btn, cat: cat, items: [], visible: 0, total: 0 };
       Array.prototype.forEach.call(panel.querySelectorAll('.wire-item'), function (el) {
-        var srcEl = el.querySelector ? (el.querySelector('.w-src-name') || el.querySelector('.wire-src') || el.querySelector('[data-source]')) : null;
+        var srcEl = el.querySelector ? (el.querySelector('.w-src-name') || el.querySelector('.wire-src')) : null;
+        var dataSrc = el.getAttribute('data-source');
+        var dataWatch = el.getAttribute('data-watch');
         var rec = {
           el: el,
           g: entry,
           text: (el.textContent || '').toLowerCase(),
-          watch: el.getAttribute('data-watch') === '1' || (el.textContent || '').indexOf('★关注') !== -1 || ((el.getAttribute('data-tags') || '').length > 0 && (el.getAttribute('data-tags') || '').split(' ').some(function (tg) { return ['半导体', '光伏', '创新药', '券商'].indexOf(tg) !== -1; })),
-          src: (srcEl ? srcEl.textContent : '') + ' ' + (el.getAttribute('data-source') || ''),
+          watch: dataWatch !== null ? dataWatch === '1' : (el.textContent || '').indexOf('★关注') !== -1,
+          src: dataSrc !== null ? dataSrc : (srcEl ? (srcEl.textContent || '').trim() : ''),
           tier: el.getAttribute('data-tier') || ''
         };
         entry.items.push(rec);
@@ -282,7 +284,7 @@
           g.items.forEach(function (rec) {
             if (!catOn || (state.watchOnly && !rec.watch)) { rec.el.hidden = true; return; }
             var ok = tokens.every(function (tk) { return rec.text.indexOf(tk) !== -1; });
-            if (ok && src !== 'all') ok = rec.src.toLowerCase().indexOf(src) !== -1 || rec.text.indexOf(src) !== -1;
+            if (ok && src !== 'all') ok = rec.src.trim().toLowerCase() === src;
             rec.el.hidden = !ok;
             if (ok) hits += 1;
           });
@@ -363,7 +365,25 @@
     evening: { label: '晚刊', time: '17:30' },
     single: { label: '单刊', time: '18:00' }
   };
-  var WATCH = ['半导体', '光伏', '创新药', '券商'];
+  function loadWatchSectors() {
+    var raw = (document.body && document.body.getAttribute('data-watch-sectors')) || '';
+    var arr = raw ? raw.split(',').map(function (s) { return s.trim(); }).filter(Boolean) : [];
+    if (!arr.length) {
+      try {
+        var repEl = document.getElementById('report');
+        var rep = repEl ? JSON.parse(repEl.textContent) : null;
+        var blocks = rep && Array.isArray(rep.blocks) ? rep.blocks : [];
+        for (var i = 0; i < blocks.length; i++) {
+          if (blocks[i] && blocks[i].type === 'watchlist' && Array.isArray(blocks[i].items)) {
+            arr = blocks[i].items.map(function (it) { return it && it.name; }).filter(Boolean);
+            break;
+          }
+        }
+      } catch (e) {}
+    }
+    return arr;
+  }
+  var WATCH = loadWatchSectors();
   var PAGE_SIZE = 6;
   var basePrefix = root.getAttribute('data-base') || '';
 
@@ -447,14 +467,18 @@
     renderAll();
   }
 
+  function safeDecodeUri(s) {
+    try { return decodeURIComponent(s); } catch (e) { return ''; }
+  }
+
   function readHash() {
     var h = (window.location.hash || '').replace(/^#/, '');
     if (!h || h.indexOf('=') === -1) return;
     h.split('&').forEach(function (pair) {
       var idx = pair.indexOf('=');
       if (idx < 0) return;
-      var k = decodeURIComponent(pair.slice(0, idx));
-      var v = decodeURIComponent(pair.slice(idx + 1));
+      var k = safeDecodeUri(pair.slice(0, idx));
+      var v = safeDecodeUri(pair.slice(idx + 1));
       if (k === 'q') { state.q = v; if (arcSearch) arcSearch.value = v; }
       if (k === 'sector') state.sector = v || 'all';
       if (k === 'edition') state.edition = v || 'all';
@@ -591,12 +615,15 @@
       if (list[i].id === item.id) { idx = i; break; }
     }
     var info = EDITIONS[item.edition] || { label: item.edition, time: item.slot };
-    var href = basePrefix + item.url + 'index.html';
+    var itemUrl = String(item.url || '');
+    var safeUrl = /^issues\/\d{4}\/\d{2}\/\d{2}\/(morning|evening|single)\/$/.test(itemUrl) ? itemUrl : '';
+    var href = safeUrl ? basePrefix + safeUrl + 'index.html' : '';
+    var openHtml = href ? '<a class="rs-open" href="' + escapeHtml(href) + '">打开本期 ↗</a>' : '';
     rsBody.innerHTML =
       '<span class="rs-tag">当前选中</span>' +
       '<strong class="rs-when">' + escapeHtml(item.date + ' ' + item.weekday + ' · ' + info.label + ' ' + (item.slot || info.time)) + '</strong>' +
       '<span class="rs-headline">' + escapeHtml(item.headline || item.title) + '</span>' +
-      '<a class="rs-open" href="' + escapeHtml(href) + '">打开本期 ↗</a>';
+      openHtml;
     if (rsPrev) rsPrev.disabled = idx <= 0;
     if (rsNext) rsNext.disabled = idx < 0 || idx >= list.length - 1;
   }
@@ -817,6 +844,11 @@
   var timer = null;
   var inFlight = false;
   var warned = false;
+  var failCount = 0;
+  var nextAllowedAt = 0;
+  var lastUpdatedTs = null;
+  var OFF_WEEKDAYS_BASELINE = ["2025-01-01","2025-01-28","2025-01-29","2025-01-30","2025-01-31","2025-02-03","2025-02-04","2025-04-04","2025-05-01","2025-05-02","2025-05-05","2025-06-02","2025-10-01","2025-10-02","2025-10-03","2025-10-06","2025-10-07","2025-10-08","2026-01-01","2026-01-02","2026-02-16","2026-02-17","2026-02-18","2026-02-19","2026-02-20","2026-02-23","2026-04-06","2026-05-01","2026-05-04","2026-05-05","2026-06-19","2026-09-25","2026-10-01","2026-10-02","2026-10-05","2026-10-06","2026-10-07","2027-01-01","2027-02-05","2027-02-08","2027-02-09","2027-02-10","2027-02-11","2027-02-12","2027-04-05","2027-05-03","2027-05-04","2027-05-05","2027-06-09","2027-09-15","2027-10-01","2027-10-04","2027-10-05","2027-10-06","2027-10-07"];
+  var OFF_WEEKDAYS = loadOffWeekdays();
   var lastItems = null;
   var lastTurnover = null;
   var nodes = [];
@@ -833,12 +865,37 @@
     } catch (e) {}
   }
 
+  function loadOffWeekdays() {
+    var raw = '';
+    try {
+      raw = (document.body && document.body.getAttribute('data-off-weekdays')) ||
+            (document.documentElement && document.documentElement.getAttribute('data-off-weekdays')) || '';
+    } catch (e) { raw = ''; }
+    var map = {};
+    for (var b = 0; b < OFF_WEEKDAYS_BASELINE.length; b++) {
+      map[OFF_WEEKDAYS_BASELINE[b]] = true;
+    }
+    if (!raw) return map;
+    try {
+      var arr = JSON.parse(raw);
+      if (Array.isArray(arr)) {
+        for (var i = 0; i < arr.length; i++) {
+          if (typeof arr[i] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(arr[i])) map[arr[i]] = true;
+        }
+      }
+    } catch (e) {}
+    return map;
+  }
+
   function getShanghaiParts(date) {
     var d = date || new Date();
     try {
       if (typeof Intl !== 'undefined' && Intl.DateTimeFormat) {
         var fmt = new Intl.DateTimeFormat('en-US', {
           timeZone: 'Asia/Shanghai',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
           weekday: 'short',
           hour: '2-digit',
           minute: '2-digit',
@@ -851,9 +908,12 @@
           map[parts[i].type] = parts[i].value;
         }
         var wdMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
-        if (map.weekday in wdMap && map.hour !== undefined && map.minute !== undefined && map.second !== undefined) {
+        if (map.weekday in wdMap && map.year && map.month && map.day && map.hour !== undefined && map.minute !== undefined && map.second !== undefined) {
           return {
             weekday: wdMap[map.weekday],
+            year: parseInt(map.year, 10),
+            month: parseInt(map.month, 10),
+            day: parseInt(map.day, 10),
             hour: parseInt(map.hour, 10) % 24,
             minute: parseInt(map.minute, 10),
             second: parseInt(map.second, 10)
@@ -864,6 +924,9 @@
     var utc8 = new Date(d.getTime() + 8 * 3600000);
     return {
       weekday: utc8.getUTCDay(),
+      year: utc8.getUTCFullYear(),
+      month: utc8.getUTCMonth() + 1,
+      day: utc8.getUTCDate(),
       hour: utc8.getUTCHours(),
       minute: utc8.getUTCMinutes(),
       second: utc8.getUTCSeconds()
@@ -873,6 +936,7 @@
   function isTradingTime(now) {
     var p = getShanghaiParts(now);
     if (p.weekday < 1 || p.weekday > 5) return false;
+    if (OFF_WEEKDAYS[p.year + '-' + pad2(p.month) + '-' + pad2(p.day)]) return false;
     var mins = p.hour * 60 + p.minute;
     return (mins >= 570 && mins <= 690) || (mins >= 780 && mins <= 900);
   }
@@ -904,8 +968,16 @@
     return 'flat';
   }
 
-  function formatPct(val) {
-    return (val >= 0 ? '+' : '') + val.toFixed(2) + '%';
+  function normPctVal(val, digits) {
+    var threshold = digits === 1 ? 0.05 : 0.005;
+    return Math.abs(val) < threshold ? 0 : val;
+  }
+
+  function formatPct(val, digits) {
+    var d = digits === undefined ? 2 : digits;
+    if (!isFiniteNum(val)) return '—';
+    var v = normPctVal(val, d);
+    return (v >= 0 ? '+' : '') + v.toFixed(d) + '%';
   }
 
   function updateNode(el, item) {
@@ -943,13 +1015,14 @@
     if (!inViewport(turnoverCard)) return;
 
     var todayEl = turnoverCard.querySelector('[data-quote-turnover-today]');
-    if (todayEl && isFiniteNum(t.today_yi)) {
-      todayEl.textContent = t.today_yi.toFixed(1);
+    var hasToday = isFiniteNum(t.today_yi) && t.today_yi > 0;
+    if (todayEl) {
+      todayEl.textContent = hasToday ? t.today_yi.toFixed(1) : '—';
       var unitEl = todayEl.parentElement ? todayEl.parentElement.querySelector('.unit') : null;
-      if (unitEl) unitEl.hidden = false;
+      if (unitEl) unitEl.hidden = !hasToday;
     }
 
-    var hasSame = isFiniteNum(t.yest_same_yi);
+    var hasSame = isFiniteNum(t.yest_same_yi) && t.yest_same_yi > 0;
     var hasChg = isFiniteNum(t.chg_pct);
     var emptyEl = turnoverCard.querySelector('.turnover-empty');
     var prevChgWrap = turnoverCard.querySelector('.turnover-prev-chg');
@@ -959,6 +1032,14 @@
     var chgWrap = turnoverCard.querySelector('.turnover-chg');
     var sameEl = turnoverCard.querySelector('[data-quote-turnover-yest-same]');
     var chgEl = turnoverCard.querySelector('[data-quote-turnover-chg]');
+
+    if (prevChgWrap) {
+      if (typeof t.prev_date === 'string' && t.prev_date) {
+        prevChgWrap.setAttribute('title', '对比前交易日 ' + t.prev_date);
+      } else {
+        prevChgWrap.removeAttribute('title');
+      }
+    }
 
     if (hasSame) {
       if (emptyEl) emptyEl.hidden = true;
@@ -970,8 +1051,8 @@
       if (chgEl && chgWrap) {
         chgWrap.classList.remove('up', 'down', 'flat');
         if (hasChg) {
-          chgWrap.classList.add(chgClass(t.chg_pct));
-          chgEl.textContent = formatPct(t.chg_pct);
+          chgWrap.classList.add(chgClass(normPctVal(t.chg_pct, 2)));
+          chgEl.textContent = formatPct(t.chg_pct, 2);
         } else {
           chgWrap.classList.add('flat');
           chgEl.textContent = '—';
@@ -981,8 +1062,8 @@
       if (emptyEl) emptyEl.hidden = true;
       prevChgWrap.hidden = false;
       prevChgWrap.classList.remove('up', 'down', 'flat');
-      prevChgWrap.classList.add(chgClass(t.chg_pct));
-      if (prevChgEl) prevChgEl.textContent = (t.chg_pct >= 0 ? '+' : '') + t.chg_pct.toFixed(1) + '%';
+      prevChgWrap.classList.add(chgClass(normPctVal(t.chg_pct, 1)));
+      if (prevChgEl) prevChgEl.textContent = formatPct(t.chg_pct, 1);
       if (sameWrap) sameWrap.hidden = true;
       if (sepEl) sepEl.hidden = true;
       if (chgWrap) chgWrap.hidden = true;
@@ -994,9 +1075,11 @@
       if (chgWrap) chgWrap.hidden = true;
     }
 
+    var hasPrev = isFiniteNum(t.prev_yi) && t.prev_yi > 0;
+    var yestFull = (isFiniteNum(t.yest_full_yi) && t.yest_full_yi > 0) ? t.yest_full_yi : (hasPrev ? t.prev_yi : null);
     var fullEl = turnoverCard.querySelector('[data-quote-turnover-yest-full]');
-    if (fullEl && isFiniteNum(t.yest_full_yi)) {
-      fullEl.textContent = t.yest_full_yi.toFixed(1) + ' 亿';
+    if (fullEl) {
+      fullEl.textContent = yestFull !== null ? yestFull.toFixed(1) + ' 亿' : '—';
     }
   }
 
@@ -1031,8 +1114,21 @@
     statusEl.hidden = false;
   }
 
+  function markFetchFailure(err) {
+    failCount += 1;
+    var backoffMs = Math.min(300000, POLL_MS * Math.pow(2, Math.min(failCount, 4)));
+    nextAllowedAt = Date.now() + backoffMs;
+    warnOnce('实时行情暂不可用，保留静态值', err);
+  }
+
+  function syncOutsideTradingStatus() {
+    if (lastUpdatedTs !== null) setStatus({ ts: lastUpdatedTs, stale: false });
+    else setStatus(null);
+  }
+
   function fetchQuotes() {
     if (!ENDPOINT || inFlight || document.hidden || !isTradingTime()) return;
+    if (Date.now() < nextAllowedAt) return;
     if (typeof fetch !== 'function') return;
     inFlight = true;
     var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
@@ -1056,6 +1152,9 @@
             }
           }
           lastItems = map;
+          failCount = 0;
+          nextAllowedAt = 0;
+          if (typeof data.ts === 'number' && isFinite(data.ts)) lastUpdatedTs = data.ts;
           if (data.turnover && typeof data.turnover === 'object') {
             lastTurnover = data.turnover;
           }
@@ -1063,7 +1162,7 @@
           setStatus(data);
         })
         .catch(function (err) {
-          warnOnce('实时行情暂不可用，保留静态值', err);
+          markFetchFailure(err);
         })
         .then(function () {
           if (tid !== null) clearTimeout(tid);
@@ -1072,7 +1171,7 @@
     } catch (err) {
       if (tid !== null) clearTimeout(tid);
       inFlight = false;
-      warnOnce('实时行情请求异常，保留静态值', err);
+      markFetchFailure(err);
     }
   }
 
@@ -1088,7 +1187,7 @@
     if (document.hidden) return;
     timer = setInterval(function () {
       if (document.hidden) { stopTimer(); return; }
-      if (!isTradingTime()) { setStatus(null); return; }
+      if (!isTradingTime()) { syncOutsideTradingStatus(); return; }
       fetchQuotes();
     }, POLL_MS);
   }
@@ -1126,7 +1225,7 @@
           stopTimer();
         } else {
           if (isTradingTime()) fetchQuotes();
-          else setStatus(null);
+          else syncOutsideTradingStatus();
           startTimer();
         }
       } catch (e) {}
