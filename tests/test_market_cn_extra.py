@@ -111,6 +111,7 @@ def test_industry_em_blocks_concept_em_via_shared_breaker(monkeypatch):
     monkeypatch.setattr("akshare.stock_board_industry_name_ths", ths_fail)
     monkeypatch.setattr("akshare.stock_board_industry_summary_ths", ths_fail)
     monkeypatch.setattr("akshare.stock_board_industry_name_em", em_industry_blocked)
+    monkeypatch.setattr(mce, "_tencent_board_rank", lambda kind: [])
     monkeypatch.setattr("akshare.index_spot_sw", ths_fail)
     monkeypatch.setattr("akshare.stock_board_concept_name_em", em_concept_must_skip)
     monkeypatch.setattr("akshare.stock_board_concept_name_ths", lambda *a, **k: pd.DataFrame())
@@ -141,6 +142,7 @@ def test_announcement_shape_and_time(monkeypatch):
         ]
     )
     monkeypatch.setattr("akshare.stock_notice_report", lambda *a, **k: em_df)
+    monkeypatch.setattr(mce, "_fetch_cninfo_direct", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("offline direct test")))
     monkeypatch.setattr("akshare.stock_zh_a_disclosure_report_cninfo", lambda *a, **k: cn_df)
 
     items, prov = mce.fetch_announcements("2024-12-20")

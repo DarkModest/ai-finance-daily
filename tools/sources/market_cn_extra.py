@@ -11,7 +11,10 @@ back-filled with zeros).
 """
 from __future__ import annotations
 
+import json
 import time
+import urllib.parse
+import urllib.request
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -33,6 +36,108 @@ def _is_szse_abort_error(exc: Exception) -> bool:
         return True
     lowered = str(exc).lower()
     return any(m in lowered for m in _SZSE_ABORT_MARKERS)
+
+_CNINFO_UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+)
+_CNINFO_ORGID_CACHE: dict[str, str] = {}
+
+
+def _cninfo_orgid(code: str) -> str:
+    """Resolve CNINFO orgId via official stock map with deterministic fallback."""
+    if code in _CNINFO_ORGID_CACHE:
+        return _CNINFO_ORGID_CACHE[code]
+    if not _CNINFO_ORGID_CACHE:
+        try:
+            req = urllib.request.Request(
+                "https://www.cninfo.com.cn/new/data/szse_stock.json",
+                headers={"User-Agent": _CNINFO_UA, "Referer": "https://www.cninfo.com.cn/"},
+            )
+            with urllib.request.urlopen(req, timeout=8) as resp:  # noqa: S310 (固定官方 https 主机)
+                data = json.loads(resp.read().decode("utf-8", errors="replace"))
+            for item in data.get("stockList") or []:
+                c, org = str(item.get("code") or "").strip(), str(item.get("orgId") or "").strip()
+                if c and org:
+                    _CNINFO_ORGID_CACHE[c] = org
+        except Exception:
+            pass
+    if code in _CNINFO_ORGID_CACHE:
+        return _CNINFO_ORGID_CACHE[code]
+    prefix = "sh" if code.startswith(("6", "9")) else ("bj" if code.startswith(("4", "8", "92")) else "sz")
+    return f"gs{prefix}0{code}"
+
+
+def _cninfo_post_form(payload: dict[str, str]) -> dict[str, Any]:
+    """POST form-urlencoded to CNINFO hisAnnouncement/query with Referer + Origin."""
+    url = "https://www.cninfo.com.cn/new/hisAnnouncement/query"
+    body = urllib.parse.urlencode(payload).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=body,
+        method="POST",
+        headers={
+            "User-Agent": _CNINFO_UA,
+            "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+            "Referer": "https://www.cninfo.com.cn/new/disclosure",
+            "Origin": "https://www.cninfo.com.cn",
+            "X-Requested-With": "XMLHttpRequest",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=15) as resp:  # noqa: S310 (固定官方 https 主机)
+        raw = resp.read().decode("utf-8", errors="replace")
+    parsed = json.loads(raw)
+    if not isinstance(parsed, dict):
+        raise ValueError("cninfo non-dict response")
+    return parsed
+
+
+def _fetch_cninfo_direct(symbol: str, start_compact: str, end_compact: str) -> list[dict[str, Any]]:
+    """Fetch one stock's CNINFO announcements via standard POST form API.
+
+    Returns normalized announcement dicts (same shape as akshare CNINFO rows).
+    """
+    start_iso = f"{start_compact[:4]}-{start_compact[4:6]}-{start_compact[6:]}"
+    end_iso = f"{end_compact[:4]}-{end_compact[4:6]}-{end_compact[6:]}"
+    payload = {
+        "stock": f"{symbol},{_cninfo_orgid(symbol)}",
+        "tabName": "fulltext",
+        "pageSize": "30",
+        "pageNum": "1",
+        "column": "",
+        "category": "",
+        "plate": "",
+        "seDate": f"{start_iso}~{end_iso}",
+        "searchkey": "",
+        "secid": "",
+        "sortName": "",
+        "sortType": "",
+        "isHLtitle": "true",
+    }
+    data = _cninfo_post_form(payload)
+    out: list[dict[str, Any]] = []
+    for item in data.get("announcements") or []:
+        title = str(item.get("announcementTitle") or "").replace("<em>", "").replace("</em>", "").strip()
+        if not title:
+            continue
+        ts = item.get("announcementTime")
+        try:
+            day = datetime.fromtimestamp(float(ts) / 1000.0, TZ_SHANGHAI).strftime("%Y-%m-%d") if ts is not None else start_iso
+        except (TypeError, ValueError, OSError):
+            day = start_iso
+        adj = str(item.get("adjunctUrl") or "").strip()
+        url = ("https://static.cninfo.com.cn/" + adj.lstrip("/")) if adj else None
+        out.append(
+            {
+                "代码": str(item.get("secCode") or symbol).strip(),
+                "简称": str(item.get("secName") or "").strip(),
+                "公告标题": title,
+                "公告时间": day,
+                "公告链接": url,
+            }
+        )
+    return out
+
 
 # Default CNINFO symbol sample. CNINFO's disclosure API is *per-stock*, so a whole
 # market feed is not available there; the EM ``stock_notice_report`` endpoint gives
@@ -220,14 +325,25 @@ def fetch_announcements(
         except ValueError:
             cn_start = compact
         for sym in symbols:
+            rows_from_direct: list[dict[str, Any]] | None = None
             try:
-                df = ak.stock_zh_a_disclosure_report_cninfo(
-                    symbol=sym, market="沪深京", start_date=cn_start, end_date=compact
-                )
-                cn_calls_ok += 1
+                rows_from_direct = _fetch_cninfo_direct(sym, cn_start, compact)
             except Exception as exc:  # noqa: BLE001
-                last_err = str(exc)[:160]
-                continue
+                last_err = f"cninfo POST: {str(exc)[:120]}"
+            if rows_from_direct is not None:
+                cn_calls_ok += 1
+                import pandas as pd
+
+                df = pd.DataFrame(rows_from_direct)
+            else:
+                try:
+                    df = ak.stock_zh_a_disclosure_report_cninfo(
+                        symbol=sym, market="沪深京", start_date=cn_start, end_date=compact
+                    )
+                    cn_calls_ok += 1
+                except Exception as exc:  # noqa: BLE001
+                    last_err = str(exc)[:160]
+                    continue
             rows = [] if df is None else df.to_dict("records")
             for r in rows:
                 code = str(_pick(r, "代码") or sym).strip()
@@ -392,6 +508,34 @@ def _concept_from_ths_flow(df: Any, code_map: dict[str, str]) -> list[dict]:
     return out
 
 
+def _tencent_board_rank(kind: str) -> list[dict]:
+    """Non-EM Tencent SW board-rank backup (adapters.board_rank_tencent)."""
+    from tools.sources import adapters
+
+    rows = adapters.board_rank_tencent(kind)
+    out: list[dict] = []
+    for r in rows or []:
+        name = str(r.get("name") or "").strip()
+        if not name:
+            continue
+        out.append(
+            {
+                "code": str(r.get("code") or "").strip(),
+                "name": name,
+                "chg_pct": _round(_to_float(r.get("chg_pct")), 2),
+                "up_count": _to_int(r.get("up_count")),
+                "down_count": _to_int(r.get("down_count")),
+                "turnover_yi": _round(_to_float(r.get("turnover_yi")), 1) if r.get("turnover_yi") is not None else (
+                    _round(_to_float(r.get("turnover")) / 10000.0, 1) if _to_float(r.get("turnover")) is not None else None
+                ),
+                "leader_name": r.get("leader_name"),
+                "leader_chg_pct": _round(_to_float(r.get("leader_chg_pct")), 2),
+                "board_type": "concept" if kind == "concept" else "industry",
+            }
+        )
+    return out
+
+
 def fetch_industry_boards_full() -> tuple[list[dict], dict[str, dict]]:
     """FULL industry + concept board coverage (dozens of boards, never ``[:20]``).
 
@@ -449,8 +593,8 @@ def fetch_industry_boards_full() -> tuple[list[dict], dict[str, dict]]:
     # --- industry: Eastmoney fallback (used only when THS failed and push2 is not blocked) ---
     if industry_rows:
         provenance["industry_em"] = _prov("skipped", 0, "skipped: industry_ths succeeded", 0)
-    elif is_push2_blocked():
-        provenance["industry_em"] = _prov("blocked", 0, f"skipped: {push2_blocked_reason()}", 0)
+    elif is_push2_blocked("push2"):
+        provenance["industry_em"] = _prov("blocked", 0, f"skipped: {push2_blocked_reason('push2')}", 0)
     else:
         start = _now_ms()
         try:
@@ -461,11 +605,24 @@ def fetch_industry_boards_full() -> tuple[list[dict], dict[str, dict]]:
             provenance["industry_em"] = _prov("ok" if rows else "unavailable", len(rows), None, _elapsed_ms(start))
         except Exception as exc:  # noqa: BLE001
             if is_push2_block_error(exc):
-                mark_push2_blocked(f"industry_em: {exc}")
+                mark_push2_blocked(f"industry_em: {exc}", host="push2")
                 status = "blocked"
             else:
                 status = _classify_exc(exc)
             provenance["industry_em"] = _prov(status, 0, str(exc)[:200], _elapsed_ms(start))
+
+    # --- industry: Tencent SW board-rank non-EM backup (used when THS and EM empty) ---
+    if industry_rows:
+        provenance["industry_tencent"] = _prov("skipped", 0, "skipped: industry source already succeeded", 0)
+    else:
+        start = _now_ms()
+        try:
+            rows = _tencent_board_rank("industry")
+            if rows and not industry_rows:
+                industry_rows = rows
+            provenance["industry_tencent"] = _prov("fallback" if rows else "unavailable", len(rows), None, _elapsed_ms(start))
+        except Exception as exc:  # noqa: BLE001
+            provenance["industry_tencent"] = _prov(_classify_exc(exc), 0, str(exc)[:200], _elapsed_ms(start))
 
     # --- industry: Shenwan fallback (used only when THS and EM both empty) ---
     if industry_rows:
@@ -485,8 +642,8 @@ def fetch_industry_boards_full() -> tuple[list[dict], dict[str, dict]]:
 
     # --- concept: Eastmoney primary ---
     concept_ok = False
-    if is_push2_blocked():
-        provenance["concept_em"] = _prov("blocked", 0, f"skipped: {push2_blocked_reason()}", 0)
+    if is_push2_blocked("push2"):
+        provenance["concept_em"] = _prov("blocked", 0, f"skipped: {push2_blocked_reason('push2')}", 0)
     else:
         start = _now_ms()
         try:
@@ -497,7 +654,7 @@ def fetch_industry_boards_full() -> tuple[list[dict], dict[str, dict]]:
             concept_ok = added > 0
         except Exception as exc:  # noqa: BLE001
             if is_push2_block_error(exc):
-                mark_push2_blocked(f"concept_em: {exc}")
+                mark_push2_blocked(f"concept_em: {exc}", host="push2")
                 status = "blocked"
             else:
                 status = _classify_exc(exc)
@@ -525,6 +682,21 @@ def fetch_industry_boards_full() -> tuple[list[dict], dict[str, dict]]:
             provenance["concept_ths"] = _prov(status, added, reason, _elapsed_ms(start))
         except Exception as exc:  # noqa: BLE001
             provenance["concept_ths"] = _prov(_classify_exc(exc), 0, str(exc)[:200], _elapsed_ms(start))
+
+    # --- concept: Tencent board-rank non-EM last backup (when EM and THS both failed) ---
+    if not concept_ok:
+        concept_added = sum(1 for b in boards if b.get("board_type") == "concept")
+        if concept_added == 0:
+            start = _now_ms()
+            try:
+                rows = _tencent_board_rank("concept")
+                added = _add(rows)
+                concept_ok = added > 0
+                provenance["concept_tencent"] = _prov("fallback" if added else "unavailable", added, None, _elapsed_ms(start))
+            except Exception as exc:  # noqa: BLE001
+                provenance["concept_tencent"] = _prov(_classify_exc(exc), 0, str(exc)[:200], _elapsed_ms(start))
+        else:
+            provenance["concept_tencent"] = _prov("skipped", 0, "skipped: concept_ths filled concepts", 0)
 
     return boards, provenance
 
