@@ -36,17 +36,23 @@ def _fmt_num(val: float | int | None, digits: int = 2) -> str:
 
 
 def _fmt_pct(val: float | None) -> str:
-    if val is None:
+    if val is None or isinstance(val, bool) or not isinstance(val, (int, float)):
         return "—"
-    return f"{float(val):+.2f}%"
+    fval = float(val)
+    if not math.isfinite(fval):
+        return "—"
+    return f"{fval:+.2f}%"
 
 
 def _fmt_yi_or_trillion(val: float | None) -> str:
-    if val is None:
+    if val is None or isinstance(val, bool) or not isinstance(val, (int, float)):
         return "—"
-    if abs(val) >= 10000:
-        return f"{val / 10000.0:.2f} 万亿"
-    return f"{val:.1f} 亿"
+    fval = float(val)
+    if not math.isfinite(fval):
+        return "—"
+    if abs(fval) >= 10000:
+        return f"{fval / 10000.0:.2f} 万亿"
+    return f"{fval:.1f} 亿"
 
 
 def make_idempotency_key(issue_date: str, edition: str, event: str, revision: str) -> str:
@@ -68,7 +74,9 @@ def format_success_card(
     slot = EDITION_SLOTS[ed]
     url = f"{base_url.rstrip('/')}/issues/{dstr.replace('-', '/')}/{ed}/"
 
-    indices = {i["code"]: i for i in (data.get("a_share") or {}).get("indices") or []}
+    a_share = data.get("a_share") if isinstance(data.get("a_share"), dict) else {}
+    raw_indices = a_share.get("indices") if isinstance(a_share.get("indices"), list) else []
+    indices = {i["code"]: i for i in raw_indices if isinstance(i, dict) and "code" in i}
     sh = indices.get("000001") or {}
     kc = indices.get("000680") or {}
     cy = indices.get("399006") or {}
@@ -82,7 +90,8 @@ def format_success_card(
     lu_str = str(lu) if lu is not None else "—"
     line3 = f"两市成交 {_fmt_yi_or_trillion(t_yi)}{t_chg} ｜ 涨 {br.get('up') if br.get('up') is not None else '—'} / 跌 {br.get('down') if br.get('down') is not None else '—'} ｜ 涨停 {lu_str}"
 
-    mls = (data.get("mainlines") or [])[:3]
+    raw_mls = data.get("mainlines")
+    mls = [m for m in raw_mls[:3] if isinstance(m, dict)] if isinstance(raw_mls, list) else []
     ml_parts = [f"{_clean_field(m.get('name', ''), 20)} {_fmt_pct(m.get('chg_pct'))}" for m in mls]
     line4 = f"主线：{'、'.join(ml_parts) if ml_parts else '暂无主线数据'}"
 

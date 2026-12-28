@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import os
 import posixpath
 import re
@@ -18,6 +19,7 @@ from tools.lib.constants import EDITION_LABELS, EXIT_ENV_FAIL, EXIT_OK
 from tools.lib.logger import redact_text
 
 _GIT_TIMEOUT = 30
+_LOG = logging.getLogger(__name__)
 WHITELIST_PREFIXES = ("content/issues", "public")  # data/fetched is gitignored and inlined into public/report.json
 COMMIT_MSG_RE = re.compile(
     r"(?:daily\((\d{4}-\d{2}-\d{2})\): (morning|evening|single) \S+|"
@@ -95,10 +97,26 @@ def _staged_paths(repo_root: Path) -> list[str]:
     return [p for p in text.split("\0") if p]
 
 
-def _pre_staged_index_entries(repo_root: Path) -> dict[str, tuple[str, str]]:
-    """Snapshot stage-0 index entries as {path: (mode, blob_sha)} before git add."""
+def _pre_staged_index_entries(
+    repo_root: Path, staged_paths: list[str] | None = None
+) -> dict[str, tuple[str, str]]:
+    """Snapshot stage-0 entries for STAGED paths only as {path: (mode, blob_sha)}."""
+    if staged_paths is None:
+        proc = subprocess.run(
+            ["git", "-c", "core.quotepath=false", "diff", "--cached", "--name-only", "-z"],
+            cwd=repo_root,
+            check=True,
+            capture_output=True,
+            text=False,
+            timeout=_GIT_TIMEOUT,
+        )
+        staged_paths = [
+            p for p in (proc.stdout or b"").decode("utf-8", errors="strict").split("\0") if p
+        ]
+    if not staged_paths:
+        return {}
     proc = subprocess.run(
-        ["git", "ls-files", "--stage", "-z"],
+        ["git", "ls-files", "--stage", "-z", "--", *staged_paths],
         cwd=repo_root,
         check=True,
         capture_output=True,
@@ -130,46 +148,93 @@ def _unstaged_paths(repo_root: Path, paths: list[str]) -> list[str]:
     return [p for p in (proc.stdout or b"").decode("utf-8", errors="strict").split("\0") if p]
 
 
+def _log_rollback_warning(action: str, exc: Exception | str) -> None:
+    _LOG.warning(
+        "publish rollback %s warning: %s",
+        action,
+        redact_text(str(exc), max_len=200),
+    )
+
+
 def _unstage_added(repo_root: Path, added_paths: list[str]) -> bool:
     """Reset index entries we added back to HEAD (or drop from index if untracked in HEAD)."""
     if not added_paths:
         return True
-    proc = subprocess.run(
-        ["git", "reset", "-q", "HEAD", "--", *added_paths],
-        cwd=repo_root,
-        check=False,
-        capture_output=True,
-        text=False,
-        timeout=_GIT_TIMEOUT,
-    )
-    if proc.returncode == 0:
-        return True
-    fallback = subprocess.run(
-        ["git", "rm", "--cached", "-r", "-f", "-q", "--", *added_paths],
-        cwd=repo_root,
-        check=False,
-        capture_output=True,
-        text=False,
-        timeout=_GIT_TIMEOUT,
-    )
-    return fallback.returncode == 0
-
-
-def _restore_index_entries(repo_root: Path, entries: dict[str, tuple[str, str]]) -> bool:
-    """Restore exact pre-staged (mode, sha) index entries without touching the worktree."""
-    ok = True
-    for path, (mode, sha) in entries.items():
+    try:
         proc = subprocess.run(
-            ["git", "update-index", "--cacheinfo", f"{mode},{sha},{path}"],
+            ["git", "reset", "-q", "HEAD", "--", *added_paths],
             cwd=repo_root,
             check=False,
             capture_output=True,
             text=False,
             timeout=_GIT_TIMEOUT,
         )
-        if proc.returncode != 0:
+        if proc.returncode == 0:
+            return True
+        fallback = subprocess.run(
+            ["git", "rm", "--cached", "-r", "-f", "-q", "--", *added_paths],
+            cwd=repo_root,
+            check=False,
+            capture_output=True,
+            text=False,
+            timeout=_GIT_TIMEOUT,
+        )
+        return fallback.returncode == 0
+    except Exception as exc:
+        _log_rollback_warning("unstage_added", exc)
+        return False
+
+
+def _restore_index_entries(repo_root: Path, entries: dict[str, tuple[str, str]]) -> bool:
+    """Restore exact pre-staged (mode, sha) index entries without touching the worktree."""
+    ok = True
+    for path, (mode, sha) in entries.items():
+        try:
+            proc = subprocess.run(
+                ["git", "update-index", "--cacheinfo", f"{mode},{sha},{path}"],
+                cwd=repo_root,
+                check=False,
+                capture_output=True,
+                text=False,
+                timeout=_GIT_TIMEOUT,
+            )
+            if proc.returncode != 0:
+                ok = False
+        except Exception as exc:
+            _log_rollback_warning("restore_entry", exc)
             ok = False
     return ok
+
+
+def _apply_staged_deletions(repo_root: Path, paths: list[str]) -> bool:
+    """Keep/restore pre-existing staged deletions in the index (worktree untouched)."""
+    if not paths:
+        return True
+    try:
+        proc = subprocess.run(
+            ["git", "rm", "--cached", "-r", "-f", "-q", "--ignore-unmatch", "--", *paths],
+            cwd=repo_root,
+            check=False,
+            capture_output=True,
+            text=False,
+            timeout=_GIT_TIMEOUT,
+        )
+        return proc.returncode == 0
+    except Exception as exc:
+        _log_rollback_warning("apply_deletions", exc)
+        return False
+
+
+def _rollback_index(
+    repo_root: Path,
+    pre_entries: dict[str, tuple[str, str]],
+    added_by_us: list[str],
+    pre_deleted: list[str],
+) -> bool:
+    ok_unstage = _unstage_added(repo_root, added_by_us)
+    ok_restore = _restore_index_entries(repo_root, pre_entries)
+    ok_del = _apply_staged_deletions(repo_root, pre_deleted)
+    return ok_unstage and ok_restore and ok_del
 
 
 def run_publish(
@@ -190,7 +255,7 @@ def run_publish(
 
     try:
         pre_staged = _staged_paths(repo_root)
-        pre_entries = _pre_staged_index_entries(repo_root)
+        pre_entries = _pre_staged_index_entries(repo_root, pre_staged)
     except Exception as exc:
         detail = redact_text(str(exc), max_len=200)
         return EXIT_ENV_FAIL, f"REFUSED: cannot inspect index before staging: {type(exc).__name__}: {detail}"
@@ -198,6 +263,7 @@ def run_publish(
     if pre_bad:
         return EXIT_ENV_FAIL, f"REFUSED: non-whitelist paths already staged: {pre_bad}"
     pre_set = set(pre_staged)
+    pre_deleted = [p for p in pre_staged if p not in pre_entries]
     if pre_staged:
         try:
             dirty_pre = _unstaged_paths(repo_root, pre_staged)
@@ -219,13 +285,14 @@ def run_publish(
                 text=False,
                 timeout=_GIT_TIMEOUT,
             )
+        if pre_deleted and not _apply_staged_deletions(repo_root, pre_deleted):
+            raise RuntimeError("failed to preserve pre-staged deletions after git add")
         post_staged = _staged_paths(repo_root)
         added_by_us = [p for p in post_staged if p not in pre_set]
         bad = check_staged_paths(post_staged)
         if bad:
-            unstaged_ok = _unstage_added(repo_root, added_by_us)
-            restored_ok = _restore_index_entries(repo_root, pre_entries)
-            suffix = "" if (unstaged_ok and restored_ok) else " (index rollback incomplete)"
+            rolled_back = _rollback_index(repo_root, pre_entries, added_by_us, pre_deleted)
+            suffix = "" if rolled_back else " (index rollback incomplete)"
             return EXIT_ENV_FAIL, f"REFUSED: non-whitelist paths staged: {bad}{suffix}"
         if not post_staged:
             return EXIT_OK, "[NO-OP] nothing staged"
@@ -238,9 +305,7 @@ def run_publish(
             timeout=_GIT_TIMEOUT,
         )
     except Exception as exc:
-        unstaged_ok = _unstage_added(repo_root, added_by_us)
-        restored_ok = _restore_index_entries(repo_root, pre_entries)
-        rolled_back = unstaged_ok and restored_ok
+        rolled_back = _rollback_index(repo_root, pre_entries, added_by_us, pre_deleted)
         detail = ""
         if isinstance(exc, subprocess.CalledProcessError) and exc.stderr:
             stderr = exc.stderr.decode("utf-8", errors="replace") if isinstance(exc.stderr, bytes) else str(exc.stderr)

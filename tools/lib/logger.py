@@ -14,12 +14,25 @@ from tools.lib.constants import TZ_SHANGHAI
 _SENSITIVE_WORDS = (
     r"api[_\-]?key|token|secret|password|passwd|pwd|authorization|cookie|session|credential|private[_\-]?key"
 )
-_KV_KEY = rf"[\"']?[A-Za-z0-9_\-]*(?:{_SENSITIVE_WORDS})[A-Za-z0-9_\-]*[\"']?"
+_KV_KEY = rf"""(?:\\?["'])?[A-Za-z0-9_\-]*(?:{_SENSITIVE_WORDS})[A-Za-z0-9_\-]*(?:\\?["'])?"""
+_COOKIE_KEY = rf"""(?:\\?["'])?[A-Za-z0-9_\-]*cookie[A-Za-z0-9_\-]*(?:\\?["'])?"""
+_AUTH_KEY = rf"""(?:\\?["'])?[A-Za-z0-9_\-]*authorization[A-Za-z0-9_\-]*(?:\\?["'])?"""
 _JSON_STR_DQ = r'"(?:\\.|[^"\\\r\n])*"'
 _JSON_STR_SQ = r"'(?:\\.|[^'\\\r\n])*'"
+_ESC_STR_DQ = r'\\"(?:\\.|[^"\\])*?\\"'
+_ESC_STR_SQ = r"\\'(?:\\.|[^'\\])*?\\'"
+_UNTERM_ESC_DQ = r'\\"[^\r\n]*'
+_UNTERM_ESC_SQ = r"\\'[^\r\n]*"
+# Continuation lines are non-blank lines that do not start a new `Header:` field.
+_CONT_LINE = r"(?:\r?\n(?![ \t]*[A-Za-z][A-Za-z0-9\-]{0,63}[ \t]*:)[ \t]*\S[^\r\n]*)*"
+
 
 def _sub_kv_keep_quotes(m: re.Match[str]) -> str:
     val = m.group(2)
+    if val.startswith('\\"'):
+        return f'{m.group(1)}\\"[REDACTED]\\"'
+    if val.startswith("\\'"):
+        return f"{m.group(1)}\\'[REDACTED]\\'"
     q = val[0] if val[:1] in ('"', "'") else ""
     return f"{m.group(1)}{q}[REDACTED]{q}"
 
@@ -30,24 +43,27 @@ _SENSITIVE_RULES: list[tuple[re.Pattern[str], Any]] = [
     (re.compile(r"([A-Za-z][A-Za-z0-9+.\-]*://)([^\s/?#\"']*@)"), r"\1[REDACTED]@"),
     (
         re.compile(
-            rf"(?i)((?:[\"']?[A-Za-z0-9_\-]*authorization[A-Za-z0-9_\-]*[\"']?)\s*[:=]\s*)"
-            rf"(({_JSON_STR_DQ}|{_JSON_STR_SQ}|(?:bearer|basic|token|digest)[ \t]*\r?\n[^\s,;\"']+|[^\r\n]+(?:\r?\n[ \t]+[^\r\n]+)*))"
+            rf"(?i)((?:{_AUTH_KEY})\s*[:=]\s*)"
+            rf"(({_ESC_STR_DQ}|{_ESC_STR_SQ}|{_JSON_STR_DQ}|{_JSON_STR_SQ}|[^\r\n]+{_CONT_LINE}))"
         ),
         _sub_kv_keep_quotes,
     ),
     (
         re.compile(
-            rf"(?i)((?:[\"']?[A-Za-z0-9_\-]*cookie[A-Za-z0-9_\-]*[\"']?)\s*[:=]\s*)"
-            rf"(({_JSON_STR_DQ}|{_JSON_STR_SQ}|[^\r\n]+(?:\r?\n[ \t]+[^\r\n]+)*))"
+            rf"(?i)((?:{_COOKIE_KEY})\s*[:=]\s*)"
+            rf"(({_ESC_STR_DQ}|{_ESC_STR_SQ}|{_JSON_STR_DQ}|{_JSON_STR_SQ}|[^\r\n]+{_CONT_LINE}))"
         ),
         _sub_kv_keep_quotes,
     ),
     (re.compile(r"(?i)(\bbearer\s+)[^\s,;\"']+"), r"\1[REDACTED]"),
     (
-        re.compile(rf"(?i)({_KV_KEY}\s*[:=]\s*)({_JSON_STR_DQ}|{_JSON_STR_SQ}|[^\s&,;\"'}}]+)"),
+        re.compile(
+            rf"(?i)({_KV_KEY}\s*[:=]\s*)"
+            rf"(({_ESC_STR_DQ}|{_ESC_STR_SQ}|{_JSON_STR_DQ}|{_JSON_STR_SQ}|{_UNTERM_ESC_DQ}|{_UNTERM_ESC_SQ}|[^\s&,;\"'}}]+))"
+        ),
         _sub_kv_keep_quotes,
     ),
-    (re.compile(r"(https?://[^\s?\"']+)\?[^\s\"']+"), r"\1?[REDACTED]"),
+    (re.compile(r"((?:https?|wss?)://[^\s?\"']+)\?[^\s\"']+"), r"\1?[REDACTED]"),
 ]
 
 # Substrings for dict keys; matching normalizes hyphens/underscores away first.
@@ -62,6 +78,10 @@ def redact_text(value: str, max_len: int | None = 500) -> str:
     for pat, repl in _SENSITIVE_RULES:
         text = pat.sub(repl, text)
     if max_len is not None and len(text) > max_len:
+        if max_len <= 0:
+            return ""
+        if max_len < 3:
+            return text[:max_len]
         text = text[: max_len - 3] + "..."
     return text
 

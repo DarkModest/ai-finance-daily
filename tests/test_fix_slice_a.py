@@ -303,7 +303,7 @@ def test_b5_unicode_minus_bool_and_b6_id_url_consistency(sample_data, cfg):
     d_bool["custom_flag"] = True
     rep_bool = build_report_from_data(sample_data, cfg)
     rep_bool["blocks"][0]["cells"].append({"label": "t", "display": "1.00", "ref": "custom_flag"})
-    assert not any("B5" in e for e in validate_report(rep_bool, d_bool))
+    assert any("B5" in e for e in validate_report(rep_bool, d_bool))
 
     # B6: tampered URL and duplicate items without id
     rep = build_report_from_data(sample_data, cfg)
@@ -499,3 +499,198 @@ def test_preflight_clock_and_api_key_checks(monkeypatch):
     res4 = preflight_mod.run_preflight(offline=True)
     assert _preflight_check(res4, "clock_iso")["ok"] is False
     assert res4["ok"] is False
+
+
+# --- Round 3 Slice A regressions --------------------------------------------
+
+
+def test_r3_logger_multiline_negotiate_escaped_kv_wss_and_max_len():
+    sec = "SUPER_SECRET_XYZ_987"
+    cases = [
+        f"Authorization: Bearer\n{sec}\n  CONT_{sec}",
+        f"Authorization: Bearer\n{sec}\nUser-Agent: keepme",
+        f"Authorization: Negotiate\n{sec}",
+        f"Authorization: NTLM\n{sec}",
+        f"Authorization: Negotiate {sec}",
+        f"Authorization: NTLM {sec}",
+        f'{{"body": "{{\\"Authorization\\": \\"Basic {sec}\\", \\"ok\\": true}}"}}',
+        f'{{"body": "{{\\"Cookie\\": \\"sid={sec}\\", \\"ok\\": true}}"}}',
+        f'{{"body": "{{\\"api_key\\": \\"{sec}\\"}}"}}',
+        f'{{\\"token\\": \\"{sec}\\", \\"password\\": \\"{sec}\\"}}',
+        f'{{\\"api_key\\": \\"Basic {sec}',
+        f"wss://user:pass@host/live?foo=BAR_{sec}",
+        f"ws://user:pass@host/path?foo={sec}",
+    ]
+    for s in cases:
+        out1 = redact_text(s, max_len=None)
+        out2 = redact_text(out1, max_len=None)
+        assert sec not in out1, (s, out1)
+        assert out1 == out2, (s, out1, out2)
+    assert redact_text(f"Authorization: Bearer\n{sec}\n  CONT_{sec}", max_len=None) == "Authorization: [REDACTED]"
+    assert redact_text(f"Authorization: Bearer\n{sec}\nUser-Agent: keepme", max_len=None) == (
+        "Authorization: [REDACTED]\nUser-Agent: keepme"
+    )
+    wss_out = redact_text(f"wss://user:pass@host/live?foo=BAR_{sec}", max_len=None)
+    assert wss_out == "wss://[REDACTED]@host/live?[REDACTED]"
+    assert redact_text("abcdefghij", max_len=0) == ""
+    assert redact_text("abcdefghij", max_len=-5) == ""
+    assert len(redact_text("abcdefghij", max_len=1)) <= 1
+    assert len(redact_text("abcdefghij", max_len=2)) <= 2
+    assert len(redact_text("abcdefghij", max_len=3)) <= 3
+    assert redact_text("abcdefghij", max_len=10) == "abcdefghij"
+
+
+def _init_repo_with_files(tmp_path: Path) -> Path:
+    repo = _init_git_repo(tmp_path)
+    pub = repo / "public"
+    pub.mkdir()
+    (pub / "delme.html").write_text("del\n", encoding="utf-8")
+    (pub / "other.html").write_text("other\n", encoding="utf-8")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "add public files")
+    return repo
+
+
+def test_r3_publish_pre_staged_deletion_preserved_and_restored(tmp_path, monkeypatch):
+    # Commit failure path: pre-staged deletion stays staged as D.
+    repo = _init_repo_with_files(tmp_path)
+    _git(repo, "rm", "--cached", "public/delme.html")
+    real_run = subprocess.run
+
+    def fail_commit(cmd, *a, **kw):
+        if isinstance(cmd, list) and cmd[:2] == ["git", "commit"]:
+            raise subprocess.CalledProcessError(1, cmd, stderr=b"token=SECRET_TOK_XYZ boom")
+        return real_run(cmd, *a, **kw)
+
+    monkeypatch.setattr(publish_mod.subprocess, "run", fail_commit)
+    code, msg = run_publish(repo_root=repo, issue_date="2026-12-28", edition="evening", env={"FIN_DAILY_PUBLISH": "1"})
+    assert code != 0 and "SECRET_TOK_XYZ" not in msg
+    staged_status = _git(repo, "diff", "--cached", "--name-status")
+    assert "D\tpublic/delme.html" in staged_status
+
+    # Clean path: pre-staged deletion survives git add -A and gets committed.
+    monkeypatch.setattr(publish_mod.subprocess, "run", real_run)
+    (repo / "public" / "new.html").write_text("new\n", encoding="utf-8")
+    code2, msg2 = run_publish(repo_root=repo, issue_date="2026-12-28", edition="evening", env={"FIN_DAILY_PUBLISH": "1"})
+    assert code2 == 0, msg2
+    committed = _git(repo, "diff-tree", "--no-commit-id", "--name-status", "-r", "HEAD")
+    assert "D\tpublic/delme.html" in committed
+
+
+def test_r3_publish_staged_only_snapshot_and_rollback_timeout(tmp_path, monkeypatch):
+    repo = _init_repo_with_files(tmp_path)
+    (repo / "a.txt").write_text("a1\n", encoding="utf-8")
+    _git(repo, "add", "a.txt")
+    _git(repo, "commit", "-q", "-m", "track a")
+    (repo / "a.txt").write_text("a2\n", encoding="utf-8")  # unstaged only
+    (repo / "public" / "other.html").write_text("other2\n", encoding="utf-8")
+    _git(repo, "add", "public/other.html")  # only staged path
+    snap = publish_mod._pre_staged_index_entries(repo)
+    assert list(snap.keys()) == ["public/other.html"]
+
+    (repo / "public" / "brand_new.html").write_text("x\n", encoding="utf-8")
+    real_run = subprocess.run
+
+    def timeout_restore(cmd, *a, **kw):
+        if isinstance(cmd, list) and cmd[:2] == ["git", "commit"]:
+            raise subprocess.CalledProcessError(1, cmd, stderr=b"commit fail")
+        if isinstance(cmd, list) and cmd[:2] in (["git", "update-index"], ["git", "reset"]):
+            raise subprocess.TimeoutExpired(cmd, 30)
+        if isinstance(cmd, list) and cmd[:2] == ["git", "rm"]:
+            raise OSError("simulated os error")
+        return real_run(cmd, *a, **kw)
+
+    monkeypatch.setattr(publish_mod.subprocess, "run", timeout_restore)
+    code, msg = run_publish(repo_root=repo, issue_date="2026-12-28", edition="evening", env={"FIN_DAILY_PUBLISH": "1"})
+    assert code != 0 and isinstance(msg, str)
+
+
+def test_r3_notify_fmt_and_non_dict_items(sample_data):
+    import math
+    from tools.notify import _fmt_pct, _fmt_yi_or_trillion
+
+    for bad in (None, True, False, float("nan"), float("inf"), float("-inf"), "bad", "1.2", [], {}):
+        assert _fmt_pct(bad) == "—"
+        assert _fmt_yi_or_trillion(bad) == "—"
+    assert _fmt_pct(1.25) == "+1.25%"
+    assert _fmt_yi_or_trillion(12000) == "1.20 万亿"
+
+    d = copy.deepcopy(sample_data)
+    d["mainlines"] = [None, "bad", 42, {"name": "AI", "chg_pct": float("nan")}]
+    d["a_share"]["indices"] = [None, "bad"] + list(d["a_share"]["indices"])
+    d["overview"]["turnover_total_yi"] = float("nan")
+    d["overview"]["turnover_chg_pct"] = float("inf")
+    card = format_success_card(d)
+    assert "nan" not in card.split("阅读：")[0].lower()
+    assert "+nan%" not in card and "nan 亿" not in card
+
+
+def test_r3_b10_extra_vectors_and_is_http_url_alignment(tmp_path):
+    from tools.lib.validate_core import _is_http_url
+
+    (tmp_path / ".nojekyll").write_text("", encoding="utf-8")
+    rep_script = '<script type="application/json" id="report">{"blocks":[]}</script>'
+    vectors = [
+        '<style>body{background:url("https://evil.com/bg 1.png")}</style>',
+        '<style>.a{background:url( https://evil.com/a.png )}</style>',
+        "<style>@import 'https://evil.com/x.css';</style>",
+        '<a href="data:text/html,<script>alert(1)</script>">x</a>',
+        '<meta http-equiv="refresh" content="0;url=https://evil.com">',
+        '<svg><image href="https://evil.com/x.png"/></svg>',
+        '<form action="https://evil.com/submit"><input></form>',
+        '<link rel="preload" as="image" imagesrcset="https://evil.com/a.png 1x, //evil.com/b.png 2x">',
+    ]
+    for v in vectors:
+        (tmp_path / "index.html").write_text(f"<html><body>{v}{rep_script}</body></html>", encoding="utf-8")
+        assert any("B10" in e for e in validate_site(tmp_path)), v
+    for ok in (
+        '<div data-href="https://example.com" data-src="https://example.com"></div>',
+        '<img src="data:image/png;base64,AAAA">',
+        '<a href="https://example.com">ok</a>',
+    ):
+        (tmp_path / "index.html").write_text(f"<html><body>{ok}{rep_script}</body></html>", encoding="utf-8")
+        assert validate_site(tmp_path) == []
+    assert validate_site(REPO_ROOT / "public") == []
+
+    for u in (
+        "http://user:pass@ok.com/", "https://ok.com foo", "https://ok.com\u2028x",
+        "https://ok.com\xa0x", "https://ok.com\x85x", "http://:80/", "https://[bad",
+        "http://ok.com:abc/", "http://ok.com:99999/",
+    ):
+        assert _is_http_url(u) is False, u
+    for u in ("HTTP://OK.COM/x", "HTTPS://ok.com/x", "https://ok.com/a?b=1"):
+        assert _is_http_url(u) is True, u
+
+
+def test_r3_archive_unhashable_tags_totals_and_invalid_dates(tmp_path):
+    import tools.build_archive_index as bai
+
+    for bad_total in (-5, 2.9, "1_000", "-5", True, float("nan"), float("inf")):
+        assert bai._parse_news_total({"total": bad_total, "items": []}) is None
+    assert bai._parse_news_total({"total": 5.0, "items": []}) == 5
+    assert bai._parse_news_total({"total": "12", "items": []}) == 12
+
+    pub = tmp_path / "public"
+    rows = [
+        ("2026/12/24", ["a", ["b"], {"k": 1}, None, 1, True], 3, "2026-12-24"),
+        ("2026/12/23", [1, "a", "AI"], "5", "2026-12-23"),
+        ("2026/12/22", ["x"], 3, "2026-99-99"),
+        ("2026/12/21", ["x"], 3, "2026-02-30"),
+        ("2026/12/20", ["x"], -5, "2026-12-20"),
+    ]
+    for drel, tags, total, idate in rows:
+        p = pub / "issues" / drel / "evening" / "report.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(
+            json.dumps({
+                "meta": {"issue_date": idate},
+                "blocks": [
+                    {"type": "mainlines", "items": [{"tags": tags}]},
+                    {"type": "news_group", "total": total, "items": []},
+                ],
+            }),
+            encoding="utf-8",
+        )
+    payload = bai.build_archive_index(pub)
+    assert {e["date"] for e in payload["entries"]} == {"2026-12-24", "2026-12-23"}
+    assert all(isinstance(s, str) for s in payload["sectors"])

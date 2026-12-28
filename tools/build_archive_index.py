@@ -34,15 +34,22 @@ def _parse_news_total(block: dict[str, Any]) -> int | None:
     if isinstance(raw, bool):
         return None
     if isinstance(raw, int):
-        return raw
+        return raw if raw >= 0 else None
     if isinstance(raw, float):
-        return int(raw) if math.isfinite(raw) else None
+        return int(raw) if (math.isfinite(raw) and raw.is_integer() and raw >= 0) else None
     if isinstance(raw, str):
-        try:
-            return int(raw.strip())
-        except ValueError:
-            return None
+        s = raw.strip()
+        return int(s) if re.fullmatch(r"[0-9]+", s) else None
     return None
+
+
+def _is_valid_iso_date(val: str) -> bool:
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", val):
+        return False
+    try:
+        return date.fromisoformat(val).isoformat() == val
+    except ValueError:
+        return False
 
 
 def _collect_sectors(blocks: list[dict[str, Any]], watchlist_sectors: list[str]) -> list[str]:
@@ -60,8 +67,8 @@ def _collect_sectors(blocks: list[dict[str, Any]], watchlist_sectors: list[str])
             if not isinstance(tags, list):
                 continue
             for t in tags:
-                if t not in found:
-                    found.append(t)
+                if isinstance(t, str) and t.strip() and t.strip() not in found:
+                    found.append(t.strip())
     if not found:
         found.extend(watchlist_sectors[:3])
     return found[:6]
@@ -92,6 +99,9 @@ def scan_entries(public_dir: str | Path, watchlist_sectors: list[str] | None = N
         date_rel = rel_parts.parent.as_posix()
         if not _DATE_DIR_RE.match(date_rel):
             continue
+        dir_date = date_rel.replace("/", "-")
+        if not _is_valid_iso_date(dir_date):
+            continue
         try:
             report = json.loads(rep_path.read_text(encoding="utf-8"))
         except Exception:
@@ -101,10 +111,17 @@ def scan_entries(public_dir: str | Path, watchlist_sectors: list[str] | None = N
         rmeta = report.get("meta") or {}
         if not isinstance(rmeta, dict):
             rmeta = {}
-        date_str = date_rel.replace("/", "-")
+        date_str = dir_date
         raw_issue_id = rmeta.get("issue_id")
         raw_date = str(rmeta.get("issue_date") or date_str)
-        issue_date = raw_date if re.fullmatch(r"\d{4}-\d{2}-\d{2}", raw_date) else date_str
+        if not _is_valid_iso_date(raw_date):
+            continue
+        issue_date = raw_date
+        valid_issue_id = (
+            isinstance(raw_issue_id, str)
+            and bool(_ISSUE_ID_RE.fullmatch(raw_issue_id))
+            and _is_valid_iso_date(raw_issue_id[:10])
+        )
         # Never trust meta.edition from report.json for URLs or identity.
         edition = edition_dir.name
         raw_blocks = report.get("blocks")
@@ -133,7 +150,7 @@ def scan_entries(public_dir: str | Path, watchlist_sectors: list[str] | None = N
             headline = dek.strip()
         entries.append(
             {
-                "id": raw_issue_id if isinstance(raw_issue_id, str) and _ISSUE_ID_RE.fullmatch(raw_issue_id) else f"{issue_date}.{edition}",
+                "id": raw_issue_id if valid_issue_id else f"{issue_date}.{edition}",
                 "date": issue_date,
                 "weekday": str(rmeta.get("weekday") or ""),
                 "edition": edition,
@@ -163,7 +180,7 @@ def build_archive_index(
     ref_day = today or datetime.now(TZ_SHANGHAI).date()
     cutoff = (ref_day - timedelta(days=retention_days - 1)).isoformat()
     entries = scan_entries(pub, watchlist_sectors=watchlist_sectors)
-    sectors = sorted({s for e in entries for s in e.get("sectors") or []})
+    sectors = sorted({s for e in entries for s in e.get("sectors") or [] if isinstance(s, str)})
     payload = {
         "schema_version": "1.0",
         "generated_at": generated_at or datetime.now(TZ_SHANGHAI).isoformat(timespec="seconds"),

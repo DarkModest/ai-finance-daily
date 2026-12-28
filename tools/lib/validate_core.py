@@ -7,6 +7,7 @@ import re
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import jsonschema
 
@@ -31,9 +32,18 @@ _EXT_LINK_RE = re.compile(r'<link\b[^>]*?(?<![\w:-])href\s*=\s*["\']?\s*(?:https
 _EXT_RESOURCE_SRC_RE = re.compile(
     r'<(?:img|iframe|embed|source|video|audio)\b[^>]*?(?<![\w:-])src\s*=\s*["\']?\s*(?:https?:)?//', re.I
 )
-_SRCSET_RE = re.compile(r'(?<![\w:-])srcset\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+))', re.I)
+_SRCSET_RE = re.compile(r'(?<![\w:-])(?:imagesrcset|srcset)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+))', re.I)
 _OBJECT_DATA_RE = re.compile(r'<object\b[^>]*?(?<![\w:-])data\s*=\s*["\']?\s*(?:https?:|data:|//)', re.I)
-_CSS_URL_RE = re.compile(r'url\(\s*["\']?([^)\'"\s]+)["\']?\s*\)', re.I)
+_CSS_URL_RE = re.compile(r'url\(([^)]*)\)', re.I)
+_CSS_IMPORT_RE = re.compile(r'@import\s+([^;]+)', re.I)
+_META_TAG_RE = re.compile(r'<meta\b[^>]*>', re.I)
+_META_REFRESH_RE = re.compile(r'(?<![\w:-])http-equiv\s*=\s*["\']?\s*refresh\b', re.I)
+_EXT_SVG_IMAGE_HREF_RE = re.compile(
+    r'<(?:svg:)?image\b[^>]*?(?<![\w:-])(?:href|xlink:href)\s*=\s*["\']?\s*(?:https?:)?//', re.I
+)
+_EXT_FORM_ACTION_RE = re.compile(
+    r'<form\b[^>]*?(?<![\w:-])action\s*=\s*["\']?\s*(?:https?:)?//', re.I
+)
 _ARCHIVE_URL_RE = re.compile(r"archive/index\.html")
 _HREF_RE = re.compile(r'(?<![\w:-])href\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+))', re.I)
 _SRC_RE = re.compile(r'(?<![\w:-])src\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+))', re.I)
@@ -54,18 +64,39 @@ def _is_num(x: Any) -> bool:
 
 
 def _is_http_url(val: Any) -> bool:
-    """Strict http(s) URL whitelist: no leading/trailing whitespace or control chars."""
-    if not isinstance(val, str) or not val:
+    if not isinstance(val, str) or not val.lower().startswith(("http://", "https://")):
         return False
-    if val != val.strip():
+    if any(ord(c) < 32 or ord(c) == 127 or c.isspace() or c in "\u00a0\u2028\u2029\x85" for c in val):
         return False
-    if any(ord(c) < 32 or ord(c) == 127 for c in val):
+    try:
+        parts = urlsplit(val)
+        _ = parts.port
+    except ValueError:
         return False
-    for scheme in ("https://", "http://"):
-        if val.startswith(scheme):
-            rest = val[len(scheme):]
-            return bool(rest) and not rest[0].isspace() and not rest.startswith("/")
-    return False
+    return bool(parts.netloc and parts.hostname) and "@" not in parts.netloc
+
+
+def _is_data_url(val: Any) -> bool:
+    """Data/report URL check aligned with schema (space allowed in query only)."""
+    if _is_http_url(val):
+        return True
+    if not isinstance(val, str) or not val.lower().startswith(("http://", "https://")):
+        return False
+    if val != val.strip() or any(ord(c) < 32 or ord(c) == 127 or c in "\u00a0\u2028\u2029\x85" for c in val):
+        return False
+    try:
+        parts = urlsplit(val)
+        _ = parts.port
+    except ValueError:
+        return False
+    return (
+        bool(parts.netloc and parts.hostname)
+        and "@" not in parts.netloc
+        and " " not in parts.netloc
+        and "\\" not in parts.netloc
+        and " " not in parts.path
+        and "\\" not in parts.path
+    )
 
 
 def _reject_json_constant(constant: str) -> Any:
@@ -122,7 +153,8 @@ def _validate_data_inner(data: dict[str, Any], *, strict_schema: bool, errors: l
         try:
             jsonschema.validate(instance=data, schema=_load_schema("data.schema.json"))
         except jsonschema.ValidationError as exc:
-            errors.append(f"A0 schema: {exc.message}")
+            path_str = ".".join(str(p) for p in exc.absolute_path)
+            errors.append(f"A0 schema: {exc.message} (path: {path_str})")
             return
 
     meta = data.get("meta")
@@ -287,7 +319,7 @@ def _validate_data_inner(data: dict[str, Any], *, strict_schema: bool, errors: l
             if nid is not None:
                 seen_ids.add(nid)
             url = item.get("url")
-            if url and not _is_http_url(url):
+            if url and not _is_data_url(url):
                 errors.append(f"A11 news {nid} invalid url (must be http/https): {str(url)[:80]}")
             pub = item.get("published_at") or ""
             tm = item.get("time") or ""
@@ -313,7 +345,7 @@ def _validate_data_inner(data: dict[str, Any], *, strict_schema: bool, errors: l
                         errors.append(f"NR0 news_rank.items[{idx}] must be an object")
                         continue
                     nr_url = it.get("url")
-                    if nr_url and not _is_http_url(nr_url):
+                    if nr_url and not _is_data_url(nr_url):
                         errors.append(f"NR0 news_rank item url invalid (must be http/https): {str(nr_url)[:80]}")
 
     if data_status_ok:
@@ -365,7 +397,8 @@ def _validate_report_inner(
         try:
             jsonschema.validate(instance=report, schema=_load_schema("report.schema.json"))
         except jsonschema.ValidationError as exc:
-            errors.append(f"B0 schema: {exc.message}")
+            path_str = ".".join(str(p) for p in exc.absolute_path)
+            errors.append(f"B0 schema: {exc.message} (path: {path_str})")
             return
 
     rmeta = report["meta"]
@@ -376,7 +409,7 @@ def _validate_report_inner(
         if not isinstance(b, dict):
             continue
         b_url = b.get("url")
-        if b_url and not _is_http_url(b_url):
+        if b_url and not _is_data_url(b_url):
             errors.append(f"B11 invalid block url (must be http/https) in {b.get('id')}: {str(b_url)[:80]}")
         archive_url = b.get("archive_url")
         if archive_url is not None and (
@@ -389,7 +422,7 @@ def _validate_report_inner(
         for item in raw_items:
             if isinstance(item, dict):
                 url = item.get("url")
-                if url and not _is_http_url(url):
+                if url and not _is_data_url(url):
                     errors.append(f"B11 invalid item url (must be http/https) in {b.get('id')}: {str(url)[:80]}")
 
     # B2: unique block ids & sections_present matches
@@ -495,7 +528,7 @@ def _validate_report_inner(
                         if abs(parsed - float(val)) > tol:
                             errors.append(f"B5 numeric mismatch at {ref}: display={disp} ({parsed}) vs data={val}")
                 else:
-                    errors.append(f"B0 cell ref {ref} resolves to non-numeric {type(val).__name__} value (display='{disp}')")
+                    errors.append(f"B5 cell ref {ref} resolves to non-numeric {type(val).__name__} value (display='{disp}')")
 
     # B6: exact news coverage & no invented/modified news
     data_news_ids: set[str] = set()
@@ -592,6 +625,18 @@ def validate_site(site_dir: str | Path) -> list[str]:
             errors.append(f"B10 external resource src=http... or // found in {rel}")
         if _OBJECT_DATA_RE.search(text):
             errors.append(f"B10 external/data <object data=...> found in {rel}")
+        if _EXT_SVG_IMAGE_HREF_RE.search(text):
+            errors.append(f"B10 external SVG <image href=...> found in {rel}")
+        if _EXT_FORM_ACTION_RE.search(text):
+            errors.append(f"B10 external <form action=...> found in {rel}")
+        for m in _META_TAG_RE.finditer(text):
+            if _META_REFRESH_RE.search(m.group(0)):
+                errors.append(f"B10 meta http-equiv=refresh found in {rel}")
+                break
+        for m in _CSS_IMPORT_RE.finditer(text):
+            u_imp = m.group(1).strip().strip("\"'").strip()
+            if u_imp.lower().startswith(("http://", "https://", "//")):
+                errors.append(f"B10 external CSS @import found in {rel}: {u_imp[:80]}")
         for m in _SRCSET_RE.finditer(text):
             raw_srcset = next(g for g in m.groups() if g is not None)
             for cand in raw_srcset.split(","):
@@ -600,7 +645,7 @@ def validate_site(site_dir: str | Path) -> list[str]:
                     errors.append(f"B10 external srcset URL found in {rel}: {u[:80]}")
                     break
         for m in _CSS_URL_RE.finditer(text):
-            u = m.group(1).strip()
+            u = m.group(1).strip().strip("\"'").strip()
             if u.lower().startswith(("http://", "https://", "//")):
                 errors.append(f"B10 external CSS url() found in {rel}: {u[:80]}")
 
@@ -631,8 +676,8 @@ def validate_site(site_dir: str | Path) -> list[str]:
         for pat, attr in ((_HREF_RE, "href"), (_SRC_RE, "src")):
             for m in pat.finditer(text):
                 target = next(g for g in m.groups() if g is not None).strip()
-                if attr == "src" and target.lower().startswith("data:text/html"):
-                    errors.append(f"B10 data:text/html src found in {rel}")
+                if target.lower().startswith("data:text/html"):
+                    errors.append(f"B10 data:text/html {attr} found in {rel}")
                     continue
                 if target.startswith("//"):
                     errors.append(f"B10 protocol-relative external {attr}='{target[:80]}' in {rel}")
