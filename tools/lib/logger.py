@@ -14,9 +14,10 @@ from tools.lib.constants import TZ_SHANGHAI
 _SENSITIVE_WORDS = (
     r"api[_\-]?key|token|secret|password|passwd|pwd|authorization|cookie|session|credential|private[_\-]?key"
 )
-_KV_KEY = rf"""(?:\\?["'])?[A-Za-z0-9_\-]*(?:{_SENSITIVE_WORDS})[A-Za-z0-9_\-]*(?:\\?["'])?"""
-_COOKIE_KEY = rf"""(?:\\?["'])?[A-Za-z0-9_\-]*cookie[A-Za-z0-9_\-]*(?:\\?["'])?"""
-_AUTH_KEY = rf"""(?:\\?["'])?[A-Za-z0-9_\-]*authorization[A-Za-z0-9_\-]*(?:\\?["'])?"""
+_KEY_LB = r"(?<![A-Za-z0-9_\-])"
+_KV_KEY = rf"""{_KEY_LB}(?:\\?["'])?[A-Za-z0-9_\-]{{0,64}}(?:{_SENSITIVE_WORDS})[A-Za-z0-9_\-]{{0,64}}(?:\\?["'])?"""
+_COOKIE_KEY = rf"""{_KEY_LB}(?:\\?["'])?[A-Za-z0-9_\-]{{0,64}}cookie[A-Za-z0-9_\-]{{0,64}}(?:\\?["'])?"""
+_AUTH_KEY = rf"""{_KEY_LB}(?:\\?["'])?[A-Za-z0-9_\-]{{0,64}}authorization[A-Za-z0-9_\-]{{0,64}}(?:\\?["'])?"""
 _JSON_STR_DQ = r'"(?:\\.|[^"\\\r\n])*"'
 _JSON_STR_SQ = r"'(?:\\.|[^'\\\r\n])*'"
 _ESC_STR_DQ = r'\\"(?:\\.|[^"\\])*?\\"'
@@ -24,7 +25,7 @@ _ESC_STR_SQ = r"\\'(?:\\.|[^'\\])*?\\'"
 _UNTERM_ESC_DQ = r'\\"[^\r\n]*'
 _UNTERM_ESC_SQ = r"\\'[^\r\n]*"
 # Continuation lines are non-blank lines that do not start a new `Header:` field.
-_CONT_LINE = r"(?:\r?\n(?![ \t]*[A-Za-z][A-Za-z0-9\-]{0,63}[ \t]*:)[ \t]*\S[^\r\n]*)*"
+_CONT_LINE = r"(?:\r?\n(?![ \t]*+[A-Za-z][A-Za-z0-9\-]{0,63}[ \t]*+:)[ \t]*+\S[^\r\n]*)*"
 
 
 def _sub_kv_keep_quotes(m: re.Match[str]) -> str:
@@ -40,25 +41,25 @@ def _sub_kv_keep_quotes(m: re.Match[str]) -> str:
 # Order matters: URL userinfo and whole-header/whole-cookie values run before the
 # generic key=value rule; query strings run last and never eat userinfo.
 _SENSITIVE_RULES: list[tuple[re.Pattern[str], Any]] = [
-    (re.compile(r"([A-Za-z][A-Za-z0-9+.\-]*://)([^\s/?#\"']*@)"), r"\1[REDACTED]@"),
+    (re.compile(r"((?<![A-Za-z0-9+.\-])[A-Za-z][A-Za-z0-9+.\-]*+://)([^\s/?#\"']*@)"), r"\1[REDACTED]@"),
     (
         re.compile(
-            rf"(?i)((?:{_AUTH_KEY})\s*[:=]\s*)"
-            rf"(({_ESC_STR_DQ}|{_ESC_STR_SQ}|{_JSON_STR_DQ}|{_JSON_STR_SQ}|[^\r\n]+{_CONT_LINE}))"
+            rf"(?i)((?:{_AUTH_KEY})\s*+[:=]\s*+)"
+            rf"(({_ESC_STR_DQ}|{_ESC_STR_SQ}|{_JSON_STR_DQ}|{_JSON_STR_SQ}|[^\r\n]++{_CONT_LINE}))"
         ),
         _sub_kv_keep_quotes,
     ),
     (
         re.compile(
-            rf"(?i)((?:{_COOKIE_KEY})\s*[:=]\s*)"
-            rf"(({_ESC_STR_DQ}|{_ESC_STR_SQ}|{_JSON_STR_DQ}|{_JSON_STR_SQ}|[^\r\n]+{_CONT_LINE}))"
+            rf"(?i)((?:{_COOKIE_KEY})\s*+[:=]\s*+)"
+            rf"(({_ESC_STR_DQ}|{_ESC_STR_SQ}|{_JSON_STR_DQ}|{_JSON_STR_SQ}|[^\r\n]++{_CONT_LINE}))"
         ),
         _sub_kv_keep_quotes,
     ),
     (re.compile(r"(?i)(\bbearer\s+)[^\s,;\"']+"), r"\1[REDACTED]"),
     (
         re.compile(
-            rf"(?i)({_KV_KEY}\s*[:=]\s*)"
+            rf"(?i)({_KV_KEY}\s*+[:=]\s*+)"
             rf"(({_ESC_STR_DQ}|{_ESC_STR_SQ}|{_JSON_STR_DQ}|{_JSON_STR_SQ}|{_UNTERM_ESC_DQ}|{_UNTERM_ESC_SQ}|[^\s&,;\"'}}]+))"
         ),
         _sub_kv_keep_quotes,

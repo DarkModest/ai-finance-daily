@@ -12,6 +12,8 @@ import math
 import re
 import socket
 import subprocess
+import sys
+import time
 import types
 from datetime import date, datetime
 from pathlib import Path
@@ -179,6 +181,94 @@ def test_r3_p1_2_logger_multiline_escaped_ws_and_max_len():
         assert len(r) <= ml, (ml, r)
     assert logger_mod.redact_text("abcdefghij", max_len=0) == ""
     assert logger_mod.redact_text("abcdefghij", max_len=10) == "abcdefghij"
+
+
+def test_r3_n_p2_1_logger_redos_linear_time_and_behavior():
+    """N-P2-1: adversarial redaction inputs run sub-second (target <50ms) without leaks."""
+    timings_ms: list[str] = []
+    for label, raw in (("token*200", "token" * 200), ("token*500", "token" * 500), ("A*10000", "A" * 10000)):
+        for ml in (None, 100):
+            t0 = time.perf_counter()
+            out = logger_mod.redact_text(raw, max_len=ml)
+            elapsed = time.perf_counter() - t0
+            timings_ms.append(f"{label}(max_len={ml})={elapsed * 1000:.3f}ms")
+            assert elapsed < 0.5, (label, ml, elapsed)
+            if ml is None:
+                assert len(out) == len(raw)
+            else:
+                assert len(out) <= ml
+    print("[ReDoS timings] " + ", ".join(timings_ms))
+
+    S = R3_SECRET
+    secret_heavy = "token=" + ("A" * 10000) + S + "\nHost: example.com"
+    out_heavy = logger_mod.redact_text(secret_heavy, max_len=None)
+    assert S not in out_heavy and "Host: example.com" in out_heavy
+
+    for ml in (0, 1, 2, 3, 10):
+        r = logger_mod.redact_text(f"token={S}abcdefghij", max_len=ml)
+        assert len(r) <= ml and S not in r
+    assert logger_mod.redact_text("abcdefghij", max_len=-5) == ""
+
+
+def test_r3_n_p2_2_announcement_urls_normalized(tmp_path: Path):
+    """N-P2-2: Eastmoney 网址 (:198) and cninfo 公告链接 (:248) normalize invalid links to None."""
+    import pandas as pd
+
+    matrix = [
+        (float("nan"), None),
+        (None, None),
+        ("", None),
+        ("   ", None),
+        ("nan", None),
+        (123, None),
+        (True, None),
+        ("not a url", None),
+        ("javascript:alert(1)", None),
+        ("data:text/html,<script>alert(1)</script>", None),
+        ("http://", None),
+        ("https://", None),
+        ("https://user:pass@example.com/x", None),
+        ("https://example.com/bad\x07ctrl", None),
+        ("https://example.com/a b.PDF?q=1 2%20", "https://example.com/a%20b.PDF?q=1%202%20"),
+        ("https://example.com/a%20b.PDF?q=1%202", "https://example.com/a%20b.PDF?q=1%202"),
+    ]
+
+    for idx, (raw_url, expected) in enumerate(matrix):
+        code = f"{idx:06d}"
+        df_em = pd.DataFrame(
+            [{"代码": code, "名称": "测试股", "公告标题": f"东财测试公告{idx}", "公告日期": "2026-12-24", "网址": raw_url}]
+        )
+        df_cn = pd.DataFrame(
+            [{"代码": code, "简称": "测试股", "公告标题": f"巨潮测试公告{idx}", "公告时间": "2026-12-24", "公告链接": raw_url}]
+        )
+        fake_ak = types.SimpleNamespace(
+            stock_notice_report=lambda **kw: df_em,
+            stock_zh_a_disclosure_report_cninfo=lambda **kw: df_cn,
+        )
+        with mock.patch.dict(sys.modules, {"akshare": fake_ak}):
+            em_items, _ = market_cn_extra.fetch_announcements(
+                issue_date="2026-12-24", include_cninfo=False
+            )
+            cn_items, _ = market_cn_extra.fetch_announcements(
+                issue_date="2026-12-24", cninfo_symbols=("000001",), include_cninfo=True
+            )
+        assert em_items[0]["url"] == expected, (":198", raw_url, em_items[0]["url"])
+        assert cn_items[0]["url"] == expected, (":248", raw_url, cn_items[0]["url"])
+
+        d = copy.deepcopy(json.loads((ROOT / "public/issues/2026/12/24/evening/data.json").read_text(encoding="utf-8")))
+        d["news"]["company"][0]["url"] = em_items[0]["url"]
+        d["news"]["company"][1]["url"] = cn_items[0]["url"]
+        data_path = tmp_path / f"data_{idx}.json"
+        data_path.write_text(json.dumps(d, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+        assert validate_data(d) == [], (raw_url, validate_data(d)[:2])
+        cfg = load_config(ROOT / "config.yaml")
+        rc, _ = render_mod.render_site(
+            data_path=data_path,
+            public_dir=tmp_path / f"pub_{idx}",
+            content_dir=tmp_path / f"cnt_{idx}",
+            cfg=cfg, set_latest=False, prune=False,
+        )
+        assert rc == 0, (raw_url, rc)
 
 
 # --------------------------------------------------------------------------- #

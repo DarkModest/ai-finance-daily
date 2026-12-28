@@ -22,6 +22,7 @@ from tools.lib.fetch_policy import (
     mark_push2_blocked,
     push2_blocked_reason,
 )
+from tools.lib.validate_core import _is_http_url
 
 TZ_OFFSET = "+08:00"
 _SZSE_LOOKBACK_SLEEP_SEC = 0.35
@@ -114,6 +115,18 @@ def _pick(row: Any, *names: str) -> Any:
     return None
 
 
+def _clean_http_url(raw: Any) -> str | None:
+    """Return a valid http(s) URL string (literal spaces -> %20) or None."""
+    if not isinstance(raw, str):
+        return None
+    text = raw.strip()
+    if not text:
+        return None
+    if " " in text:
+        text = text.replace(" ", "%20")
+    return text if _is_http_url(text) else None
+
+
 def _classify_exc(exc: Exception) -> str:
     """Map an exception to a provenance status word."""
     msg = str(exc)
@@ -195,7 +208,7 @@ def fetch_announcements(
                     "source": "东方财富",
                     "published_at": _iso_at(day, "00:00"),
                     "time": "00:00",
-                    "url": str(_pick(r, "网址") or "").strip() or None,
+                    "url": _clean_http_url(_pick(r, "网址")),
                     "code": code,
                     "name": str(_pick(r, "名称") or "").strip(),
                     "raw": str(_record_to_dict(r)).replace("\n", " ")[:400],
@@ -245,7 +258,7 @@ def fetch_announcements(
                         "source": "巨潮资讯",
                         "published_at": _iso_at(day, "00:00"),
                         "time": "00:00",
-                        "url": str(_pick(r, "公告链接") or "").strip().replace(" ", "%20") or None,
+                        "url": _clean_http_url(_pick(r, "公告链接")),
                         "code": code,
                         "name": str(_pick(r, "简称") or "").strip(),
                         "raw": str(_record_to_dict(r)).replace("\n", " ")[:400],
