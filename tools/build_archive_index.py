@@ -19,6 +19,7 @@ from tools.lib.constants import EDITION_LABELS, EXIT_OK, TZ_SHANGHAI
 from tools.lib.io_utils import atomic_write_json
 
 _DATE_DIR_RE = re.compile(r"^\d{4}/\d{2}/\d{2}$")
+_SLOT_NAME_RE = re.compile(r"^(morning|evening|single)$")
 _EDITION_ORDER = {"evening": 0, "single": 1, "morning": 2}
 
 
@@ -45,22 +46,40 @@ def scan_entries(public_dir: str | Path, watchlist_sectors: list[str] | None = N
     issues_root = pub / "issues"
     if not issues_root.is_dir():
         return []
+    issues_root_resolved = issues_root.resolve()
     wl = watchlist_sectors or []
     entries: list[dict[str, Any]] = []
     for rep_path in sorted(issues_root.glob("*/*/*/*/report.json")):
         if rep_path.is_symlink():
             continue
         edition_dir = rep_path.parent
-        date_rel = edition_dir.parent.relative_to(issues_root).as_posix()
+        if edition_dir.name not in _EDITION_ORDER or not _SLOT_NAME_RE.match(edition_dir.name):
+            continue
+        try:
+            rel_parts = edition_dir.relative_to(issues_root)
+        except ValueError:
+            continue
+        if not rep_path.resolve().is_relative_to(issues_root_resolved):
+            continue
+        if not edition_dir.resolve().is_relative_to(issues_root_resolved):
+            continue
+        date_rel = rel_parts.parent.as_posix()
         if not _DATE_DIR_RE.match(date_rel):
             continue
         try:
             report = json.loads(rep_path.read_text(encoding="utf-8"))
         except Exception:
             continue
+        if not isinstance(report, dict):
+            continue
         rmeta = report.get("meta") or {}
-        issue_date = str(rmeta.get("issue_date") or date_rel.replace("/", "-"))
-        edition = str(rmeta.get("edition") or edition_dir.name)
+        if not isinstance(rmeta, dict):
+            rmeta = {}
+        date_str = date_rel.replace("/", "-")
+        raw_date = str(rmeta.get("issue_date") or date_str)
+        issue_date = raw_date if re.fullmatch(r"\d{4}-\d{2}-\d{2}", raw_date) else date_str
+        # Never trust meta.edition from report.json for URLs or identity.
+        edition = edition_dir.name
         news_total = sum(
             int(b.get("total", len(b.get("items") or [])))
             for b in report.get("blocks") or []

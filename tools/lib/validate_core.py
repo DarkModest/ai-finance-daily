@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -22,19 +23,70 @@ from tools.lib.wording import check_wording, is_question_title
 SCHEMAS_DIR = Path(__file__).resolve().parents[2] / "schemas"
 _NUM_RE = re.compile(r"[-+]?\d+(?:\.\d+)?")
 _SCRIPT_REPORT_RE = re.compile(r'<script[^>]*type="application/json"[^>]*id="report"[^>]*>(.*?)</script>', re.S | re.I)
-_EXT_SCRIPT_RE = re.compile(r'<script[^>]+src=["\']https?://', re.I)
-_EXT_LINK_RE = re.compile(r'<link[^>]+href=["\']https?://', re.I)
+_SCRIPT_TAG_RE = re.compile(r'<script\b([^>]*)>(.*?)</script>', re.S | re.I)
+_ID_REPORT_RE = re.compile(r'(?<![\w\-])id=["\']report["\']', re.I)
+_TYPE_JSON_RE = re.compile(r'(?<![\w\-])type=["\']application/json["\']', re.I)
+_EXT_SCRIPT_RE = re.compile(r'<script\b[^>]*\bsrc=["\']\s*(?:https?:)?//', re.I)
+_EXT_LINK_RE = re.compile(r'<link\b[^>]*\bhref=["\']\s*(?:https?:)?//', re.I)
+_EXT_RESOURCE_SRC_RE = re.compile(r'<(?:img|iframe|embed|source|video|audio)\b[^>]*\bsrc=["\']\s*(?:https?:)?//', re.I)
 _HREF_RE = re.compile(r'href=["\']([^"\']+)["\']', re.I)
 _SRC_RE = re.compile(r'src=["\']([^"\']+)["\']', re.I)
-_BAD_RENDER_RE = re.compile(r"(\{\{|\}\}|(?<!\w)undefined(?!\w)|(?<!\w)NaN(?!\w))")
+_BAD_RENDER_RE = re.compile(r"(\{\{|\}\}|(?<!\w)undefined(?!\w)|(?<!\w)NaN(?!\w)|(?<!\w)Infinity(?!\w))")
+_SCRIPT_STRIP_RE = re.compile(r"<script\b[^>]*>.*?</script>", re.S | re.I)
+
+# 399001 was replaced by 000680 (科创综指) effective 2026-12-25.
+_INDEX_SET_EFFECTIVE_DATE = "2026-12-25"
+_LEGACY_A_SHARE_INDEX_CODES = frozenset({"000001", "399001", "399006", "000688", "899050"})
 
 
 def _load_schema(name: str) -> dict[str, Any]:
     return json.loads((SCHEMAS_DIR / name).read_text(encoding="utf-8"))
 
 
-def _parse_iso(ts: str | None) -> datetime | None:
-    if not ts:
+def _is_num(x: Any) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def _is_http_url(val: Any) -> bool:
+    """Strict http(s) URL whitelist: no leading/trailing whitespace or control chars."""
+    if not isinstance(val, str) or not val:
+        return False
+    if val != val.strip():
+        return False
+    if any(ord(c) < 32 or ord(c) == 127 for c in val):
+        return False
+    for scheme in ("https://", "http://"):
+        if val.startswith(scheme):
+            rest = val[len(scheme):]
+            return bool(rest) and not rest[0].isspace() and not rest.startswith("/")
+    return False
+
+
+def _reject_json_constant(constant: str) -> Any:
+    raise ValueError(f"non-finite JSON constant forbidden: {constant}")
+
+
+def _loads_strict(text: str) -> Any:
+    return json.loads(text, parse_constant=_reject_json_constant)
+
+
+def _collect_nonfinite(obj: Any, path: str = "data", out: list[str] | None = None) -> list[str]:
+    if out is None:
+        out = []
+    if isinstance(obj, float):
+        if not math.isfinite(obj) and len(out) < 50:
+            out.append(f"A0 non-finite number at {path}: {obj}")
+    elif isinstance(obj, dict):
+        for k, v in obj.items():
+            _collect_nonfinite(v, f"{path}.{k}", out)
+    elif isinstance(obj, (list, tuple)):
+        for i, v in enumerate(obj):
+            _collect_nonfinite(v, f"{path}[{i}]", out)
+    return out
+
+
+def _parse_iso(ts: Any) -> datetime | None:
+    if not isinstance(ts, str) or not ts:
         return None
     try:
         dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
@@ -44,8 +96,22 @@ def _parse_iso(ts: str | None) -> datetime | None:
 
 
 def validate_data(data: dict[str, Any], *, strict_schema: bool = True) -> list[str]:
-    """Validate data.json (A-group assertions). Returns list of error strings."""
+    """Validate data.json (A-group assertions). Always returns list[str], never raises."""
     errors: list[str] = []
+    try:
+        _validate_data_inner(data, strict_schema=strict_schema, errors=errors)
+    except Exception as exc:  # malformed input types must never crash callers
+        errors.append(f"A0 validation failed on malformed input: {type(exc).__name__}: {exc}")
+    return errors
+
+
+def _validate_data_inner(data: dict[str, Any], *, strict_schema: bool, errors: list[str]) -> None:
+    if not isinstance(data, dict):
+        errors.append(f"A0 data must be an object, got {type(data).__name__}")
+        return
+
+    _collect_nonfinite(data, out=errors)
+
     if strict_schema:
         try:
             jsonschema.validate(instance=data, schema=_load_schema("data.schema.json"))
@@ -53,10 +119,15 @@ def validate_data(data: dict[str, Any], *, strict_schema: bool = True) -> list[s
             errors.append(f"A0 schema: {exc.message}")
             return errors
 
-    meta = data["meta"]
-    issue_date = meta["issue_date"]
-    edition = meta["edition"]
-    if meta["issue_id"] != f"{issue_date}.{edition}":
+    meta = data.get("meta")
+    if not isinstance(meta, dict):
+        errors.append("A1 meta must be an object")
+        return
+
+    issue_date = meta.get("issue_date")
+    edition = meta.get("edition")
+    issue_date_str = str(issue_date or "")
+    if meta.get("issue_id") != f"{issue_date_str}.{edition}":
         errors.append("A1 issue_id mismatch with issue_date.edition")
 
     gen_dt = _parse_iso(meta.get("generated_at"))
@@ -64,75 +135,121 @@ def validate_data(data: dict[str, Any], *, strict_schema: bool = True) -> list[s
     if gen_dt and gen_dt > now_dt + timedelta(hours=1):
         errors.append(f"A9 generated_at in the future: {meta.get('generated_at')}")
 
-    win_from = _parse_iso((meta.get("window") or {}).get("from"))
-    win_to = _parse_iso((meta.get("window") or {}).get("to"))
+    win = meta.get("window")
+    win = win if isinstance(win, dict) else {}
+    win_from = _parse_iso(win.get("from"))
+    win_to = _parse_iso(win.get("to"))
     if win_from and win_to and not (win_from < win_to):
         errors.append("A9 window.from must be < window.to")
 
-    indices = (data.get("a_share") or {}).get("indices") or []
-    codes = {x.get("code") for x in indices}
-    if meta.get("data_status") == "ok" and len(indices) != 5:
+    a_share = data.get("a_share")
+    a_share = a_share if isinstance(a_share, dict) else {}
+    raw_indices = a_share.get("indices")
+    indices = raw_indices if isinstance(raw_indices, list) else []
+    if raw_indices is not None and not isinstance(raw_indices, list):
+        errors.append("A2 a_share.indices must be a list")
+
+    codes = {x.get("code") for x in indices if isinstance(x, dict)}
+    data_status_ok = meta.get("data_status") == "ok"
+    if data_status_ok and len(indices) != 5:
         errors.append(f"A2 expected 5 indices when data_status=ok, got {len(indices)}")
-    if meta.get("data_status") == "ok" and codes != set(A_SHARE_INDEX_CODES):
-        errors.append(f"A2 index code set mismatch: {codes}")
+    if data_status_ok:
+        new_set = set(A_SHARE_INDEX_CODES)
+        if issue_date_str >= _INDEX_SET_EFFECTIVE_DATE:
+            code_set_ok = codes == new_set and len(indices) == 5
+        else:
+            code_set_ok = codes in (new_set, set(_LEGACY_A_SHARE_INDEX_CODES)) and len(indices) == 5
+        if not code_set_ok:
+            errors.append(f"A2 index code set mismatch: {codes}")
+
     for row in indices:
+        if not isinstance(row, dict):
+            errors.append(f"A2 index row must be an object, got {type(row).__name__}")
+            continue
         val = row.get("value")
         chg_pct = row.get("chg_pct")
-        if val is not None and val <= 0:
+        amt = row.get("amount_yi")
+        if val is not None and (not _is_num(val) or val <= 0):
             errors.append(f"A2 index {row.get('code')} value must be > 0, got {val}")
-        if chg_pct is not None and abs(chg_pct) > 25:
-            errors.append(f"A2 index {row.get('code')} |chg_pct| > 25: {chg_pct}")
-        if row.get("amount_yi") is not None and row["amount_yi"] < 0:
-            errors.append(f"A2 index {row.get('code')} negative amount_yi: {row['amount_yi']}")
+        if chg_pct is not None and (not _is_num(chg_pct) or abs(chg_pct) > 25):
+            errors.append(f"A2 index {row.get('code')} |chg_pct| > 25 or invalid: {chg_pct}")
+        if amt is not None and (not _is_num(amt) or amt < 0):
+            errors.append(f"A2 index {row.get('code')} negative or invalid amount_yi: {amt}")
         asof_dt = _parse_iso(row.get("asof"))
         if gen_dt and asof_dt and asof_dt > gen_dt + timedelta(seconds=60):
             errors.append(f"A9 index {row.get('code')} asof > generated_at+60s")
 
-    turnover = (data.get("a_share") or {}).get("turnover") or {}
+    turnover = a_share.get("turnover")
+    turnover = turnover if isinstance(turnover, dict) else {}
     t_total = turnover.get("total_yi")
     t_prev = turnover.get("prev_yi")
     t_chg = turnover.get("chg_pct")
-    if t_total is not None and t_total <= 0:
+    if t_total is not None and (not _is_num(t_total) or t_total <= 0):
         errors.append(f"A3 turnover.total_yi must be > 0, got {t_total}")
-    if t_total is not None and t_prev not in (None, 0) and t_chg is not None:
+    if t_prev is not None and not _is_num(t_prev):
+        errors.append(f"A3 turnover.prev_yi must be numeric, got {t_prev}")
+    if t_chg is not None and not _is_num(t_chg):
+        errors.append(f"A3 turnover.chg_pct must be numeric, got {t_chg}")
+    if _is_num(t_total) and _is_num(t_prev) and _is_num(t_chg) and t_prev != 0 and t_total > 0:
         expected = (t_total / t_prev - 1.0) * 100.0
         if abs(t_chg - expected) > 0.2:
             errors.append(f"A3 turnover chg_pct mismatch: {t_chg} vs {expected:.2f}")
 
-    breadth = (data.get("a_share") or {}).get("breadth") or {}
+    breadth = a_share.get("breadth")
+    breadth = breadth if isinstance(breadth, dict) else {}
     b_up, b_dn, b_fl = breadth.get("up"), breadth.get("down"), breadth.get("flat")
-    if None not in (b_up, b_dn, b_fl):
+    for name, bv in (("up", b_up), ("down", b_dn), ("flat", b_fl)):
+        if bv is not None and not _is_num(bv):
+            errors.append(f"A4 breadth.{name} must be numeric, got {bv}")
+    if all(_is_num(x) for x in (b_up, b_dn, b_fl)):
         bsum = b_up + b_dn + b_fl
         b_tot = breadth.get("total_stocks")
-        if b_tot is not None and bsum > b_tot:
+        if b_tot is not None and not _is_num(b_tot):
+            errors.append(f"A4 breadth.total_stocks must be numeric, got {b_tot}")
+        elif _is_num(b_tot) and bsum > b_tot:
             errors.append(f"A4 breadth sum {bsum} > total_stocks {b_tot}")
-        if bsum < 4000 and meta.get("data_status") == "ok":
+        if bsum < 4000 and data_status_ok:
             errors.append(f"A4 breadth sum {bsum} < 4000 when data_status=ok")
 
-    sentiment = (data.get("a_share") or {}).get("sentiment") or {}
+    sentiment = a_share.get("sentiment")
+    sentiment = sentiment if isinstance(sentiment, dict) else {}
     sr = sentiment.get("seal_rate_pct")
     lu = sentiment.get("limit_up_count")
     lb = sentiment.get("limit_broken")
-    if None not in (sr, lu, lb) and (lu + lb) > 0:
+    for name, sv in (("seal_rate_pct", sr), ("limit_up_count", lu), ("limit_broken", lb)):
+        if sv is not None and not _is_num(sv):
+            errors.append(f"A5 sentiment.{name} must be numeric, got {sv}")
+    if all(_is_num(x) for x in (sr, lu, lb)) and (lu + lb) > 0:
         exp_sr = lu / (lu + lb) * 100.0
         if abs(sr - exp_sr) > 1.0:
             errors.append(f"A5 seal_rate_pct mismatch: {sr} vs {exp_sr:.1f}")
 
-    overview = data.get("overview") or {}
-    if indices:
-        lead = overview.get("lead_index") or {}
-        first = next((x for x in indices if x.get("code") == "000001"), indices[0])
+    overview = data.get("overview")
+    overview = overview if isinstance(overview, dict) else {}
+    dict_indices = [x for x in indices if isinstance(x, dict)]
+    if dict_indices:
+        lead = overview.get("lead_index")
+        lead = lead if isinstance(lead, dict) else {}
+        first = next((x for x in dict_indices if x.get("code") == "000001"), dict_indices[0])
         if lead.get("value") is not None and first.get("value") is not None:
-            if abs(float(lead["value"]) - float(first["value"])) > 0.01:
+            if not _is_num(lead["value"]) or not _is_num(first["value"]):
+                errors.append(f"A6 overview.lead_index.value must be numeric: {lead.get('value')}")
+            elif abs(float(lead["value"]) - float(first["value"])) > 0.01:
                 errors.append(f"A6 overview.lead_index.value mismatch: {lead['value']} vs {first['value']}")
         if lead.get("chg_pct") is not None and first.get("chg_pct") is not None:
-            if abs(float(lead["chg_pct"]) - float(first["chg_pct"])) > 0.01:
+            if not _is_num(lead["chg_pct"]) or not _is_num(first["chg_pct"]):
+                errors.append(f"A6 overview.lead_index.chg_pct must be numeric: {lead.get('chg_pct')}")
+            elif abs(float(lead["chg_pct"]) - float(first["chg_pct"])) > 0.01:
                 errors.append(f"A6 overview.lead_index.chg_pct mismatch: {lead['chg_pct']} vs {first['chg_pct']}")
-    if overview.get("turnover_total_yi") is not None and t_total is not None:
-        if abs(float(overview["turnover_total_yi"]) - float(t_total)) > 0.01:
+    ov_t = overview.get("turnover_total_yi")
+    if ov_t is not None and t_total is not None:
+        if not _is_num(ov_t) or not _is_num(t_total):
+            errors.append(f"A6 overview.turnover_total_yi must be numeric: {ov_t}")
+        elif abs(float(ov_t) - float(t_total)) > 0.01:
             errors.append("A6 overview.turnover_total_yi mismatch")
 
-    capital = (data.get("a_share") or {}).get("capital") or {}
+    capital = a_share.get("capital")
+    capital = capital if isinstance(capital, dict) else {}
     if capital.get("north_status") == "unavailable" and capital.get("north_net_yi") is not None:
         errors.append("A7 north_status=unavailable requires north_net_yi=null")
     if capital.get("north_available") is False and capital.get("north_net_yi") is not None:
@@ -140,64 +257,124 @@ def validate_data(data: dict[str, Any], *, strict_schema: bool = True) -> list[s
     if capital.get("north_status") == "ok" and capital.get("north_net_yi") is None:
         errors.append("A7 north_status=ok requires non-null north_net_yi")
 
-    # News counts & unique ids & HH:MM check
-    news = data.get("news") or {}
-    counts = news.get("counts") or {}
+    # News counts & unique ids & HH:MM check & http(s) URL whitelist
+    news = data.get("news")
+    news = news if isinstance(news, dict) else {}
+    counts = news.get("counts")
+    counts = counts if isinstance(counts, dict) else {}
     seen_ids: set[str] = set()
     for cat in NEWS_CATEGORIES:
-        items = news.get(cat) or []
+        raw_items = news.get(cat)
+        items = raw_items if isinstance(raw_items, list) else []
+        if raw_items is not None and not isinstance(raw_items, list):
+            errors.append(f"A10 news.{cat} must be a list")
+            continue
         if counts.get(cat) != len(items):
             errors.append(f"A10 news.counts[{cat}]={counts.get(cat)} != len={len(items)}")
         for item in items:
+            if not isinstance(item, dict):
+                errors.append(f"A11 news item in {cat} must be an object")
+                continue
             nid = item.get("id")
-            if nid in seen_ids:
+            if nid is not None and nid in seen_ids:
                 errors.append(f"A11 duplicate news id: {nid}")
-            seen_ids.add(nid)
+            if nid is not None:
+                seen_ids.add(nid)
+            url = item.get("url")
+            if url and not _is_http_url(url):
+                errors.append(f"A11 news {nid} invalid url (must be http/https): {str(url)[:80]}")
             pub = item.get("published_at") or ""
             tm = item.get("time") or ""
-            if len(pub) >= 16 and tm and pub[11:16] != tm:
+            if isinstance(pub, str) and isinstance(tm, str) and len(pub) >= 16 and tm and pub[11:16] != tm:
                 # Day-level rows carry no real clock time: a MM-DD display is valid
                 # (we never fake 00:00 for date-only announcements).
                 day_level_ok = pub[11:16] == "00:00" and tm == pub[5:10]
                 if not day_level_ok:
                     errors.append(f"A11 news {nid} time {tm} != published_at HH:MM {pub[11:16]}")
 
-    if meta.get("data_status") == "ok":
-        prov = meta.get("provenance") or {}
+    # news_rank structure + URL whitelist
+    nr = data.get("news_rank")
+    if nr is not None:
+        if not isinstance(nr, dict):
+            errors.append(f"NR0 news_rank must be an object or null, got {type(nr).__name__}")
+        else:
+            nr_items = nr.get("items")
+            if not isinstance(nr_items, list):
+                errors.append("NR0 news_rank.items must be a list")
+            else:
+                for idx, it in enumerate(nr_items):
+                    if not isinstance(it, dict):
+                        errors.append(f"NR0 news_rank.items[{idx}] must be an object")
+                        continue
+                    nr_url = it.get("url")
+                    if nr_url and not _is_http_url(nr_url):
+                        errors.append(f"NR0 news_rank item url invalid (must be http/https): {str(nr_url)[:80]}")
+
+    if data_status_ok:
+        prov = meta.get("provenance")
+        prov = prov if isinstance(prov, dict) else {}
         for k, v in prov.items():
-            if isinstance(v, dict) and v.get("status") in ("stale", "unavailable"):
+            if isinstance(v, dict) and v.get("status") in ("stale", "unavailable") and not v.get("best_effort"):
                 errors.append(f"A12 data_status=ok but provenance[{k}]={v.get('status')}")
 
-    prev_issue = (data.get("archive") or {}).get("prev_issue")
-    if isinstance(prev_issue, dict) and prev_issue.get("issue_id") == meta["issue_id"]:
+    archive = data.get("archive")
+    archive = archive if isinstance(archive, dict) else {}
+    prev_issue = archive.get("prev_issue")
+    if isinstance(prev_issue, dict) and prev_issue.get("issue_id") == meta.get("issue_id"):
         errors.append("A13 archive.prev_issue equals current issue_id")
-
-    return errors
 
 
 def _parse_display_number(display: str) -> float | None:
-    if not display or display.strip() in ("—", "-", "暂缺", "N/A"):
+    if not display or display.strip() in ("—", "-", "−", "暂缺", "N/A"):
         return None
-    m = _NUM_RE.search(display.replace(",", ""))
+    norm = display.replace("\u2212", "-").replace(",", "")
+    m = _NUM_RE.search(norm)
     if not m:
         return None
     val = float(m.group(0))
     if "万亿" in display:
         val *= 10000.0
-    return val
+    return val if math.isfinite(val) else None
 
 
 def validate_report(report: dict[str, Any], data: dict[str, Any] | None = None) -> list[str]:
-    """Validate report.json (B-group assertions: schema, coverage, numeric zero-tolerance, wording, disclaimer)."""
+    """Validate report.json (B-group assertions). Always returns list[str], never raises."""
     errors: list[str] = []
+    try:
+        _validate_report_inner(report, data=data, errors=errors)
+    except Exception as exc:
+        errors.append(f"B0 validation failed on malformed input: {type(exc).__name__}: {exc}")
+    return errors
+
+
+def _validate_report_inner(report: dict[str, Any], *, data: dict[str, Any] | None, errors: list[str]) -> None:
+    if not isinstance(report, dict):
+        errors.append(f"B0 report must be an object, got {type(report).__name__}")
+        return
     try:
         jsonschema.validate(instance=report, schema=_load_schema("report.schema.json"))
     except jsonschema.ValidationError as exc:
         errors.append(f"B0 schema: {exc.message}")
-        return errors
+        return
 
     rmeta = report["meta"]
     blocks = report.get("blocks") or []
+
+    # URL whitelist on all block items and block-level url fields (before any data=None return)
+    for b in blocks:
+        if not isinstance(b, dict):
+            continue
+        b_url = b.get("url")
+        if b_url and not _is_http_url(b_url):
+            errors.append(f"B11 invalid block url (must be http/https) in {b.get('id')}: {str(b_url)[:80]}")
+        raw_items = b.get("items")
+        if not isinstance(raw_items, list):
+            continue
+        for item in raw_items:
+            if isinstance(item, dict):
+                url = item.get("url")
+                if url and not _is_http_url(url):
+                    errors.append(f"B11 invalid item url (must be http/https) in {b.get('id')}: {str(url)[:80]}")
 
     # B2: unique block ids & sections_present matches
     ids = [b["id"] for b in blocks]
@@ -246,7 +423,10 @@ def validate_report(report: dict[str, Any], data: dict[str, Any] | None = None) 
             errors.append(f"B_wording banned phrase: {hits[0]['category']}='{hits[0]['match']}' in '{txt[:40]}'")
 
     if data is None:
-        return errors
+        return
+    if not isinstance(data, dict) or not isinstance(data.get("meta"), dict):
+        errors.append("B1 data must be an object with meta")
+        return
 
     # B1: meta alignment & data_hash
     dmeta = data["meta"]
@@ -259,14 +439,12 @@ def validate_report(report: dict[str, Any], data: dict[str, Any] | None = None) 
 
     # B3: required blocks per edition
     present = set(actual_types)
-    if dmeta["edition"] == "evening":
-        req = {"overview", "news_group", "archive_nav"}
-    elif dmeta["edition"] == "morning":
+    if dmeta.get("edition") in ("evening", "morning"):
         req = {"overview", "news_group", "archive_nav"}
     else:
         req = {"news_group", "archive_nav"}
     if not req.issubset(present):
-        errors.append(f"B3 missing required blocks for {dmeta['edition']}: {sorted(req - present)}")
+        errors.append(f"B3 missing required blocks for {dmeta.get('edition')}: {sorted(req - present)}")
 
     # B4 + B5: ref resolution & numeric zero-tolerance round-trip
     for b in blocks:
@@ -276,6 +454,8 @@ def validate_report(report: dict[str, Any], data: dict[str, Any] | None = None) 
                 errors.append(f"B4 unresolved source_ref: {ref} in {b['id']}")
         if b["type"] == "overview":
             for cell in b.get("cells") or []:
+                if not isinstance(cell, dict):
+                    continue
                 ref = cell.get("ref")
                 if not ref:
                     continue
@@ -287,7 +467,10 @@ def validate_report(report: dict[str, Any], data: dict[str, Any] | None = None) 
                 if val is None:
                     if disp.strip() not in ("—", "-", "暂缺"):
                         errors.append(f"B5 null data at {ref} rendered as '{disp}' instead of '—'")
-                elif isinstance(val, (int, float)):
+                elif isinstance(val, (int, float)) and not isinstance(val, bool):
+                    if not math.isfinite(float(val)):
+                        errors.append(f"B5 non-finite data value at {ref}: {val}")
+                        continue
                     parsed = _parse_display_number(disp)
                     if parsed is None:
                         errors.append(f"B5 cannot parse numeric display '{disp}' for {ref}={val}")
@@ -296,26 +479,58 @@ def validate_report(report: dict[str, Any], data: dict[str, Any] | None = None) 
                         if abs(parsed - float(val)) > tol:
                             errors.append(f"B5 numeric mismatch at {ref}: display={disp} ({parsed}) vs data={val}")
 
-    # B6: exact news coverage & no invented news
+    # B6: exact news coverage & no invented/modified news
     data_news_ids: set[str] = set()
     data_news_pairs: set[tuple[str, str, str]] = set()
+    data_by_id: dict[str, dict[str, Any]] = {}
+    data_by_pair: dict[tuple[str, str, str], dict[str, Any]] = {}
+    data_news = data.get("news") if isinstance(data.get("news"), dict) else {}
     for cat in NEWS_CATEGORIES:
-        for n in (data.get("news") or {}).get(cat) or []:
+        cat_items = data_news.get(cat) or []
+        if not isinstance(cat_items, list):
+            continue
+        for n in cat_items:
+            if not isinstance(n, dict):
+                continue
+            pair = (cat, str(n.get("title", "")), str(n.get("source", "")))
+            data_news_pairs.add(pair)
+            data_by_pair.setdefault(pair, n)
             if n.get("id"):
                 data_news_ids.add(n["id"])
-            data_news_pairs.add((cat, str(n.get("title", "")), str(n.get("source", ""))))
+                data_by_id[str(n["id"])] = n
 
     report_news_ids: list[str] = []
+    missing_id_keys: list[tuple[str, str, str]] = []
     for b in blocks:
         if b["type"] == "news_group":
             cat = b.get("category")
-            for item in b.get("items") or []:
-                if item.get("id"):
-                    report_news_ids.append(item["id"])
+            items = b.get("items") or []
+            if not isinstance(items, list):
+                errors.append(f"B6 news_group items must be list in {b.get('id')}")
+                continue
+            for item in items:
+                if not isinstance(item, dict):
+                    errors.append(f"B6 news item must be object in {b.get('id')}")
+                    continue
                 pair = (cat, str(item.get("title", "")), str(item.get("source", "")))
+                if item.get("id"):
+                    rid = str(item["id"])
+                    report_news_ids.append(rid)
+                    matched = data_by_id.get(rid)
+                else:
+                    missing_id_keys.append(pair)
+                    matched = data_by_pair.get(pair)
                 if pair not in data_news_pairs:
                     errors.append(f"B6 invented or modified news item: {pair}")
+                if matched is not None:
+                    # render may drop non-http(s) source URLs to None; flag substituted/different URLs.
+                    if item.get("url") is not None and item.get("url") != matched.get("url"):
+                        errors.append(f"B6 news url mismatch for {item.get('id') or pair[:1]}")
+                    if item.get("published_at") is not None and item.get("published_at") != matched.get("published_at"):
+                        errors.append(f"B6 news published_at mismatch for {item.get('id')}")
 
+    if len(missing_id_keys) != len(set(missing_id_keys)):
+        errors.append("B6 duplicate news item without id in report")
     if data_news_ids and set(report_news_ids) != data_news_ids:
         missing = sorted(data_news_ids - set(report_news_ids))
         extra = sorted(set(report_news_ids) - data_news_ids)
@@ -323,54 +538,76 @@ def validate_report(report: dict[str, Any], data: dict[str, Any] | None = None) 
     if len(report_news_ids) != len(set(report_news_ids)):
         errors.append("B6 duplicate news id in report")
 
-    return errors
-
 
 def validate_site(site_dir: str | Path) -> list[str]:
-    """Validate rendered public/ directory (B10: inline JSON, zero external scripts/CSS, links exist, no undefined/NaN)."""
+    """Validate rendered public/ directory (B10: inline JSON, zero external scripts/CSS/img, links exist)."""
     root = Path(site_dir)
     errors: list[str] = []
     if not (root / "index.html").is_file():
         return [f"B10 missing {root / 'index.html'}"]
     if not (root / ".nojekyll").is_file():
         errors.append("B10 missing public/.nojekyll")
+    root_resolved = root.resolve()
 
     html_files = sorted(root.rglob("*.html"))
     for hf in html_files:
+        hf_resolved = hf.resolve()
+        if hf_resolved != root_resolved and root_resolved not in hf_resolved.parents:
+            errors.append(f"B10 html file escapes site root via symlink: {hf}")
+            continue
         text = hf.read_text(encoding="utf-8")
         rel = hf.relative_to(root).as_posix()
         if _EXT_SCRIPT_RE.search(text):
             errors.append(f"B10 external <script src=http...> found in {rel}")
         if _EXT_LINK_RE.search(text):
             errors.append(f"B10 external <link href=http...> found in {rel}")
-        bad_m = _BAD_RENDER_RE.search(re.sub(r"<script[^>]*>.*?</script>", "", text, flags=re.S | re.I))
+        if _EXT_RESOURCE_SRC_RE.search(text):
+            errors.append(f"B10 external resource src=http... or // found in {rel}")
+
+        visible_html = _SCRIPT_STRIP_RE.sub("", text)
+        bad_m = _BAD_RENDER_RE.search(visible_html)
         if bad_m:
             errors.append(f"B10 suspicious template artifact '{bad_m.group(0)}' in {rel}")
 
-        if rel == "index.html" or (rel.startswith("issues/") and rel.endswith("/index.html")):
-            m = _SCRIPT_REPORT_RE.search(text)
-            if not m:
+        # Parse every #report JSON script explicitly (parse_constant rejects NaN/Infinity).
+        report_scripts = [
+            m for m in _SCRIPT_TAG_RE.finditer(text)
+            if _ID_REPORT_RE.search(m.group(1)) and _TYPE_JSON_RE.search(m.group(1))
+        ]
+        is_issue_page = rel == "index.html" or (rel.startswith("issues/") and rel.endswith("/index.html"))
+        if is_issue_page and not report_scripts:
+            if not _SCRIPT_REPORT_RE.search(text):
                 errors.append(f"B10 missing inline <script id='report'> in {rel}")
-            else:
-                try:
-                    parsed = json.loads(m.group(1))
-                    if not isinstance(parsed, dict) or "blocks" not in parsed:
-                        errors.append(f"B10 invalid #report JSON structure in {rel}")
-                except json.JSONDecodeError as exc:
-                    errors.append(f"B10 #report JSON parse failed in {rel}: {exc}")
+        for m in report_scripts:
+            raw_json = m.group(2)
+            try:
+                parsed = _loads_strict(raw_json)
+                if is_issue_page and (not isinstance(parsed, dict) or "blocks" not in parsed):
+                    errors.append(f"B10 invalid #report JSON structure in {rel}")
+            except ValueError as exc:
+                errors.append(f"B10 #report JSON parse failed in {rel}: {str(exc)[:160]}")
 
-        # Verify local relative href/src targets exist (skip http, #, mailto, data:, file:)
+        # Verify local relative href/src targets exist and stay inside root
         for pat, attr in ((_HREF_RE, "href"), (_SRC_RE, "src")):
             for m in pat.finditer(text):
                 target = m.group(1).strip()
-                if not target or target.startswith(("#", "http://", "https://", "mailto:", "data:", "javascript:", "file:")):
+                if target.startswith("//"):
+                    errors.append(f"B10 protocol-relative external {attr}='{target[:80]}' in {rel}")
+                    continue
+                if not target or target.startswith(("#", "http://", "https://", "mailto:", "data:", "file:")):
+                    continue
+                if target.lower().startswith("javascript:"):
+                    errors.append(f"B10 javascript: URL in {attr} in {rel}")
                     continue
                 clean = target.split("#", 1)[0].split("?", 1)[0]
                 if not clean:
                     continue
                 resolved = (hf.parent / clean).resolve() if not clean.startswith("/") else (root / clean.lstrip("/")).resolve()
                 if resolved.is_dir():
-                    resolved = resolved / "index.html"
+                    resolved = (resolved / "index.html").resolve()
+                if resolved != root_resolved and root_resolved not in resolved.parents:
+                    errors.append(f"B10 local {attr}='{target}' escapes site root in {rel}")
+                    continue
                 if not resolved.exists():
                     errors.append(f"B10 broken local {attr}='{target}' in {rel}")
 

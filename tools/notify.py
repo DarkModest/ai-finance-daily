@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,15 @@ if str(ROOT) not in sys.path:
 
 from tools.lib.constants import EDITION_LABELS, EDITION_SLOTS, EXIT_OK, EXIT_VALIDATE_FAIL, INLINE_DISCLAIMER
 from tools.lib.logger import redact_text
+
+
+_CONTROL_WS_RE = re.compile(r"[\x00-\x1f\x7f-\x9f\s]+")
+
+
+def _clean_field(value: Any, max_len: int = 120) -> str:
+    """Collapse control/whitespace to single spaces, redact secrets, and bound length."""
+    collapsed = _CONTROL_WS_RE.sub(" ", str(value)).strip()
+    return redact_text(collapsed, max_len=max_len)
 
 
 def _fmt_num(val: float | int | None, digits: int = 2) -> str:
@@ -47,8 +57,8 @@ def format_success_card(
 ) -> str:
     """Format 6-line OK card (or 7-line degraded card with 数据提示 row)."""
     meta = data["meta"]
-    dstr = meta["issue_date"]
-    wd = meta["weekday"]
+    dstr = _clean_field(meta["issue_date"], 20)
+    wd = _clean_field(meta["weekday"], 8)
     ed = meta["edition"]
     ed_label = EDITION_LABELS[ed]
     slot = EDITION_SLOTS[ed]
@@ -69,11 +79,11 @@ def format_success_card(
     line3 = f"两市成交 {_fmt_yi_or_trillion(t_yi)}{t_chg} ｜ 涨 {br.get('up') if br.get('up') is not None else '—'} / 跌 {br.get('down') if br.get('down') is not None else '—'} ｜ 涨停 {lu_str}"
 
     mls = (data.get("mainlines") or [])[:3]
-    ml_parts = [f"{m['name']} {_fmt_pct(m.get('chg_pct'))}" for m in mls]
+    ml_parts = [f"{_clean_field(m.get('name', ''), 20)} {_fmt_pct(m.get('chg_pct'))}" for m in mls]
     line4 = f"主线：{'、'.join(ml_parts) if ml_parts else '暂无主线数据'}"
 
     policy = (data.get("news") or {}).get("policy") or []
-    line5 = f"政策：{policy[0]['title'][:36]}" if policy else "政策：今日暂无入栏政策（来源已核对）"
+    line5 = f"政策：{_clean_field(policy[0].get('title', ''), 36)}" if policy else "政策：今日暂无入栏政策（来源已核对）"
 
     lines = [
         f"【AI 财经日报】{dstr} {wd} · {ed_label} {slot}",
@@ -84,7 +94,7 @@ def format_success_card(
     ]
     if degraded_hint or meta.get("data_status") != "ok":
         hint = degraded_hint or "部分源降级，缺失项已标 —"
-        lines.append(f"数据提示：{redact_text(hint, 48)}｜{INLINE_DISCLAIMER}")
+        lines.append(f"数据提示：{_clean_field(hint, 48)}｜{INLINE_DISCLAIMER}")
     lines.append(f"阅读：{url}")
     return "\n".join(lines)
 
@@ -98,16 +108,19 @@ def format_failure_card(
     completed: str = "无",
     pending: str = "report.json 与站点未生成",
     log_ref: str = "见本地 .runtime/logs/",
+    status_line: str | None = None,
 ) -> str:
-    """Format 8-line redacted failure alert card."""
+    """Format 8-line redacted failure alert card (all fields single-line sanitized)."""
+    status = status_line or "状态：已停止发布，未推送，未覆盖历史期次"
+    ed_label = EDITION_LABELS.get(edition, edition)
     lines = [
-        f"AI 财经日报 · {issue_date} · {EDITION_LABELS.get(edition, edition)} 发布失败",
-        f"失败环节：{redact_text(stage, 44)}",
-        f"错误摘要：{redact_text(error, 48)}",
-        f"已完成：{redact_text(completed, 48)}",
-        f"未完成：{redact_text(pending, 48)}",
-        "状态：已停止发布，未推送，未覆盖历史期次",
-        f"排查：{redact_text(log_ref, 48)}",
+        f"AI 财经日报 · {_clean_field(issue_date, 20)} · {_clean_field(ed_label, 12)} 发布失败",
+        f"失败环节：{_clean_field(stage, 44)}",
+        f"错误摘要：{_clean_field(error, 120)}",
+        f"已完成：{_clean_field(completed, 80)}",
+        f"未完成：{_clean_field(pending, 80)}",
+        _clean_field(status, 80),
+        f"排查：{_clean_field(log_ref, 80)}",
         "请 owner 确认是否手动补跑。",
     ]
     return "\n".join(lines)

@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -35,6 +37,37 @@ REQUIRED_FILES = (
     "LICENSE",
     "public/.nojekyll",
 )
+
+
+def _read_dotenv(path: Path) -> dict[str, str]:
+    """Read .env key names/values locally for presence checks only; never print values."""
+    entries: dict[str, str] = {}
+    try:
+        if not path.is_file():
+            return entries
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return entries
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        key = key.strip()
+        val = val.strip().strip("\"'")
+        if key:
+            entries[key] = val
+    return entries
+
+
+def _env_or_dotenv(key: str, dotenv: dict[str, str]) -> tuple[str | None, str]:
+    env_val = os.environ.get(key)
+    if env_val is not None and env_val.strip():
+        return env_val.strip(), "env"
+    dv = dotenv.get(key)
+    if dv is not None and dv.strip():
+        return dv.strip(), ".env"
+    return None, "missing"
 
 
 def run_preflight(offline: bool = True) -> dict:
@@ -67,8 +100,47 @@ def run_preflight(offline: bool = True) -> dict:
     covers_today = cal.covers(today)
     add("calendar_coverage", covers_today, f"source={cal.source}, covers_{today}={covers_today}")
 
-    now_iso = datetime.now(TZ_SHANGHAI).isoformat(timespec="seconds")
-    add("clock_iso", "+08:00" in now_iso, f"Asia/Shanghai {now_iso}")
+    sh_tz = ZoneInfo("Asia/Shanghai")
+    now_sh = datetime.now(sh_tz)
+    offset = now_sh.utcoffset()
+    from_utc = datetime.now(timezone.utc).astimezone(sh_tz)
+    clock_ok = (
+        now_sh.tzinfo is not None
+        and offset == timedelta(hours=8)
+        and from_utc.utcoffset() == timedelta(hours=8)
+        and getattr(sh_tz, "key", "Asia/Shanghai") == "Asia/Shanghai"
+        and TZ_SHANGHAI.utcoffset(now_sh) == timedelta(hours=8)
+    )
+    add("clock_iso", clock_ok, f"Asia/Shanghai {now_sh.isoformat(timespec='seconds')} offset={offset}")
+
+    dotenv = _read_dotenv(ROOT / ".env")
+    sn_val, sn_src = _env_or_dotenv("SENSENOVA_API_KEY", dotenv)
+    sn_detail = (
+        f"SENSENOVA_API_KEY present via {sn_src} (len={len(sn_val)})"
+        if sn_val is not None
+        else "SENSENOVA_API_KEY missing (set in env or .env before fetch/rank)"
+    )
+    add("sensenova_api_key", sn_val is not None, sn_detail, fatal=False)
+
+    legacy_key, legacy_src = _env_or_dotenv("LLM_API_KEY", dotenv)
+    a6api_hit = False
+    for src_map in (os.environ, dotenv):
+        for k, v in src_map.items():
+            kl = str(k).upper()
+            if "a6api" in str(k).lower() or (kl in ("LLM_BASE_URL", "OPENAI_BASE_URL", "SENSENOVA_BASE_URL", "LLM_API_BASE") and "a6api" in str(v).lower()):
+                a6api_hit = True
+    legacy_found = legacy_key is not None or a6api_hit
+    legacy_parts = []
+    if legacy_key is not None:
+        legacy_parts.append(f"LLM_API_KEY present via {legacy_src}")
+    if a6api_hit:
+        legacy_parts.append("a6api remnant in LLM endpoint config")
+    add(
+        "legacy_llm_credentials",
+        not legacy_found,
+        "; ".join(legacy_parts) if legacy_parts else "no legacy LLM_API_KEY / a6api remnants",
+        fatal=False,
+    )
 
     if not offline:
         add("egress_check", True, "online egress check deferred to fetch/publish", fatal=False)

@@ -33,12 +33,12 @@ def atomic_write(path: str | Path, text: str) -> Path:
 
 
 def atomic_write_json(path: str | Path, obj: Any) -> Path:
-    text = json.dumps(obj, ensure_ascii=False, indent=2) + "\n"
+    text = json.dumps(obj, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
     return atomic_write(path, text)
 
 
 def canonical_json(obj: Any) -> str:
-    return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
 def strip_volatile_fields(data: dict[str, Any]) -> dict[str, Any]:
@@ -126,6 +126,7 @@ class FileLock:
                     "started_at": time.time(),
                 },
                 ensure_ascii=False,
+                allow_nan=False,
             )
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 fh.write(payload)
@@ -173,49 +174,71 @@ class FileLock:
         self.release()
 
 
-_TOKEN_RE = re.compile(r"([^[.\]]+)|\[([^\]]+)\]")
+_TOKEN_RE = re.compile(r"([^[.\]]+)|\[([^\]]*)\]")
 
 
 def resolve_ref(data: Any, ref: str) -> tuple[bool, Any]:
-    """Resolve dotted/bracket ref paths like 'a.b[0].c' or 'us.indices[SOX].chg_pct'."""
+    """Resolve dotted/bracket ref paths like 'a.b[0].c' or 'us.indices[SOX].chg_pct'.
+
+    Strict grammar: segments separated by single dots, brackets immediately after
+    a segment, non-empty bracket selectors, ASCII integer indices. Malformed refs
+    return ``(False, None)`` and never raise.
+    """
     if not ref or not isinstance(ref, str):
         return False, None
-    cur = data
-    pos = 0
-    for match in _TOKEN_RE.finditer(ref):
-        key, bracket = match.group(1), match.group(2)
-        if key is not None:
-            if not isinstance(cur, dict) or key not in cur:
-                return False, None
-            cur = cur[key]
-        else:
-            if not isinstance(cur, list):
-                return False, None
-            if bracket.isdigit():
-                idx = int(bracket)
-                if idx >= len(cur):
+    try:
+        matches = list(_TOKEN_RE.finditer(ref))
+        if not matches or matches[0].start() != 0:
+            return False, None
+        cur = data
+        for i, match in enumerate(matches):
+            start, end = match.span()
+            if i == 0:
+                if start != 0:
                     return False, None
-                cur = cur[idx]
-            elif "=" in bracket:
-                field, expected = bracket.split("=", 1)
-                found = None
-                for item in cur:
-                    if isinstance(item, dict) and str(item.get(field)) == expected:
-                        found = item
-                        break
-                if found is None:
-                    return False, None
-                cur = found
             else:
-                found = None
-                for item in cur:
-                    if isinstance(item, dict) and str(item.get("code")) == bracket:
-                        found = item
-                        break
-                if found is None:
+                prev_end = matches[i - 1].end()
+                if match.group(1) is not None:
+                    if ref[prev_end:start] != ".":
+                        return False, None
+                elif start != prev_end:
                     return False, None
-                cur = found
-        pos = match.end()
-    if pos == 0:
+            key, bracket = match.group(1), match.group(2)
+            if key is not None:
+                if not isinstance(cur, dict) or key not in cur:
+                    return False, None
+                cur = cur[key]
+            else:
+                if not bracket or not isinstance(cur, list):
+                    return False, None
+                if bracket.isascii() and bracket.isdigit():
+                    idx = int(bracket)
+                    if idx >= len(cur):
+                        return False, None
+                    cur = cur[idx]
+                elif "=" in bracket:
+                    field, expected = bracket.split("=", 1)
+                    if not field:
+                        return False, None
+                    found = None
+                    for item in cur:
+                        if isinstance(item, dict) and str(item.get(field)) == expected:
+                            found = item
+                            break
+                    if found is None:
+                        return False, None
+                    cur = found
+                else:
+                    found = None
+                    for item in cur:
+                        if isinstance(item, dict) and str(item.get("code")) == bracket:
+                            found = item
+                            break
+                    if found is None:
+                        return False, None
+                    cur = found
+        if matches[-1].end() != len(ref):
+            return False, None
+        return True, cur
+    except Exception:
         return False, None
-    return True, cur

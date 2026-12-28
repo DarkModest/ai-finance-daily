@@ -10,23 +10,43 @@ from typing import Any
 
 from tools.lib.constants import TZ_SHANGHAI
 
+_SENSITIVE_WORDS = (
+    r"api[_\-]?key|token|secret|password|passwd|authorization|cookie|session|credential"
+)
+_KV_KEY = rf"[\"']?[A-Za-z0-9_\-]*(?:{_SENSITIVE_WORDS})[A-Za-z0-9_\-]*[\"']?"
+
+# Order matters: whole-line cookies and authorization headers run before the
+# generic key=value rule; query strings run last and never eat userinfo.
+_COOKIE_FULL_RE = re.compile(
+    rf"(?i)((?:[\"']?[A-Za-z0-9_\-]*cookie[A-Za-z0-9_\-]*[\"']?)\s*[:=]\s*)"
+    r"(?:\"[^\"\r\n]*\"|'[^'\r\n]*'|[^\r\n]+)"
+)
+
 _SENSITIVE_PATTERNS = [
-    re.compile(r"(?i)(authorization\s*[:=]\s*)(?:bearer\s+)?[^\s,;\"']+"),
-    re.compile(r"(?i)(cookie\s*[:=]\s*)[^\r\n;\"']+"),
-    re.compile(r"(?i)((?:access_)?token\s*[:=]\s*)[^\s&,;\"']+"),
-    re.compile(r"(?i)(api[_-]?key\s*[:=]\s*)[^\s&,;\"']+"),
-    re.compile(r"(?i)(secret\s*[:=]\s*)[^\s&,;\"']+"),
-    re.compile(r"(?i)(password\s*[:=]\s*)[^\s&,;\"']+"),
+    re.compile(r"(?i)(https?://)[^\s/@?#\"']+@"),  # 0: URL userinfo (special sub below)
+    _COOKIE_FULL_RE,
+    re.compile(
+        rf"(?i)((?:[\"']?[A-Za-z0-9_\-]*authorization[A-Za-z0-9_\-]*[\"']?)\s*[:=]\s*)"
+        r"(?:\"(?:bearer\s+)?[^\"\r\n]*\"|'(?:bearer\s+)?[^'\r\n]*'|(?:bearer\s+)?[^\s,;\"']+)"
+    ),
+    re.compile(r"(?i)(\bbearer\s+)[A-Za-z0-9._\-~+/]+=*"),
+    re.compile(rf"(?i)({_KV_KEY}\s*[:=]\s*)(?:\"[^\"\r\n]*\"|'[^'\r\n]*'|[^\s&,;\"'}}]+)"),
     re.compile(r"(https?://[^\s?\"']+)\?[^\s\"']+"),
 ]
 
-_SENSITIVE_KEY_PARTS = ("token", "secret", "cookie", "authorization", "password", "api_key", "apikey")
+# Substrings for dict keys; matching normalizes hyphens/underscores away first.
+_SENSITIVE_KEY_PARTS = (
+    "token", "secret", "cookie", "authorization", "password",
+    "apikey", "api_key", "api-key", "passwd", "credential", "session",
+)
 
 
 def redact_text(value: str, max_len: int = 500) -> str:
     text = str(value)
     for idx, pat in enumerate(_SENSITIVE_PATTERNS):
-        if idx == len(_SENSITIVE_PATTERNS) - 1:
+        if idx == 0:
+            text = pat.sub(r"\1[REDACTED]@", text)
+        elif idx == len(_SENSITIVE_PATTERNS) - 1:
             text = pat.sub(r"\1?[REDACTED]", text)
         else:
             text = pat.sub(r"\1[REDACTED]", text)
@@ -41,7 +61,7 @@ def redact_obj(obj: Any) -> Any:
     if isinstance(obj, dict):
         out: dict[str, Any] = {}
         for k, v in obj.items():
-            kl = str(k).lower()
+            kl = re.sub(r"[-_\s]+", "", str(k).lower())
             if any(part in kl for part in _SENSITIVE_KEY_PARTS):
                 out[k] = "[REDACTED]"
             else:

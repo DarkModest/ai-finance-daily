@@ -20,6 +20,7 @@ if str(ROOT) not in sys.path:
 
 from tools.lib.calendar_gate import load_calendar
 from tools.lib.constants import EXIT_ENV_FAIL, EXIT_HARD_FAIL, EXIT_OK, EXIT_PARTIAL, TZ_SHANGHAI
+from tools.lib.logger import redact_text
 from tools.notify import format_failure_card, format_success_card
 
 BASE_URL = "https://darkmodest.github.io/ai-finance-daily/"
@@ -60,8 +61,25 @@ def _run(
     return code, out.strip()
 
 
-def _fail(issue_date: str, slot: str, stage: str, error: str) -> tuple[int, str]:
-    card = format_failure_card(issue_date=issue_date, edition=slot, stage=stage, error=error)
+def _snippet(out: str, limit: int = 300) -> str:
+    """Redact full output before slicing the tail so secrets never leak by truncation."""
+    return redact_text(out, max_len=max(len(out), 1) + 1)[-limit:]
+
+
+def _fail(
+    issue_date: str,
+    slot: str,
+    stage: str,
+    error: str,
+    status_line: str | None = None,
+) -> tuple[int, str]:
+    card = format_failure_card(
+        issue_date=issue_date,
+        edition=slot,
+        stage=stage,
+        error=error,
+        status_line=status_line,
+    )
     return EXIT_HARD_FAIL, card
 
 
@@ -104,29 +122,32 @@ def run_daily(
     code, out = _run(fetch_cmd, repo_root=repo_root, runner=runner)
     print(f"[daily] stage=fetch exit={code}", file=sys.stderr)
     if code not in (EXIT_OK, EXIT_PARTIAL):
-        return _fail(issue_date, slot, "fetch", f"exit={code} {out[-300:]}")
+        return _fail(issue_date, slot, "fetch", f"exit={code} {_snippet(out)}")
     if code == EXIT_PARTIAL:
-        print(f"[daily] stage=fetch warning=partial {out[-300:]}", file=sys.stderr)
+        print(f"[daily] stage=fetch warning=partial {_snippet(out)}", file=sys.stderr)
 
     render_cmd = [py, str(tools / "render.py"), "--data", str(data_path)]
     code, out = _run(render_cmd, repo_root=repo_root, runner=runner)
     print(f"[daily] stage=render exit={code}", file=sys.stderr)
     if code != EXIT_OK:
-        return _fail(issue_date, slot, "render", f"exit={code} {out[-300:]}")
+        return _fail(issue_date, slot, "render", f"exit={code} {_snippet(out)}")
 
     validate_cmd = [py, str(tools / "validate.py"), "--site", "public"]
     code, out = _run(validate_cmd, repo_root=repo_root, runner=runner)
     print(f"[daily] stage=validate exit={code}", file=sys.stderr)
     if code != EXIT_OK:
-        return _fail(issue_date, slot, "validate", f"exit={code} {out[-300:]}")
+        return _fail(issue_date, slot, "validate", f"exit={code} {_snippet(out)}")
 
+    published = False
+    pushed = False
     publish_cmd = [py, str(tools / "publish.py"), "--date", issue_date, "--slot", slot]
     publish_env = os.environ.copy()
     publish_env["FIN_DAILY_PUBLISH"] = "1" if enable_publish else "0"
     code, out = _run(publish_cmd, repo_root=repo_root, runner=runner, env=publish_env)
     print(f"[daily] stage=publish exit={code}", file=sys.stderr)
     if code != EXIT_OK:
-        return _fail(issue_date, slot, "publish", f"exit={code} {out[-300:]}")
+        return _fail(issue_date, slot, "publish", f"exit={code} {_snippet(out)}")
+    published = True
 
     if enable_publish and push:
         code, out = _run(["git", "push", "origin", "HEAD:main"], repo_root=repo_root, runner=runner)
@@ -136,13 +157,19 @@ def run_daily(
             code, out = _run(["git", "push", "origin", "HEAD:main"], repo_root=repo_root, runner=runner)
         print(f"[daily] stage=push exit={code}", file=sys.stderr)
         if code != EXIT_OK:
-            return _fail(issue_date, slot, "push", f"exit={code} {out[-300:]}")
+            return _fail(issue_date, slot, "push", f"exit={code} {_snippet(out)}")
+        pushed = True
 
     try:
         data = json.loads(data_path.read_text(encoding="utf-8"))
         card = format_success_card(data, base_url=base_url)
     except Exception as exc:  # card formatting must never turn a good publish into a silent success
-        return _fail(issue_date, slot, "notify", f"{type(exc).__name__}: {exc}")
+        status_line = None
+        if pushed:
+            status_line = "状态：已推送成功，仅通知发送失败"
+        elif published:
+            status_line = "状态：发布阶段已完成（未推送），仅通知发送失败"
+        return _fail(issue_date, slot, "notify", f"{type(exc).__name__}: {exc}", status_line=status_line)
     return EXIT_OK, card
 
 

@@ -20,8 +20,8 @@ config.local.*
 cache/
 Temp/
 
-# Local fetched raw data (regenerated locally, not a public artifact)
-data/fetched/
+# Local data scratch / fetched raw data / rank logs (regenerated locally, not public artifacts)
+/data/
 
 # OS / Editor
 .DS_Store
@@ -33,6 +33,3 @@ Thumbs.db
 _verify_shots/
 _verify_notes/
 _probe_*.py
-
-# News-rank decision logs (per-issue runtime audit)
-data/rank_log/
