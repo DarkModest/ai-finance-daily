@@ -394,15 +394,23 @@ def run_fetch(
         provenance: dict[str, dict[str, Any]] = {}
         degraded_reasons: list[str] = []
 
-        # 1. A-share indices (L0 akshare spot -> L1 easyquotation.sina -> L2 akshare daily)
+        # 1. A-share indices: static build de-push2 — Tencent qt.gtimg.cn primary,
+        # direct Sina hq.sinajs.cn (Referer) backup. Legacy adapters-only namespaces
+        # without the new hooks keep their legacy chain for injected test doubles.
         # Circuit breaker keys are per upstream service so one site's block/captcha
-        # never cascades to THS, legulegu, or an unrelated fallback endpoint.
+        # never cascades to THS, CLS, or an unrelated fallback endpoint.
         indices: list[dict[str, Any]] = []
-        idx_chain = (
-            ("akshare.index_zh_spot_em", "eastmoney_push2", lambda: adapters.fetch_indices_akshare(date_str)),
-            ("easyquotation.sina", "easyquotation_sina", lambda: adapters.fetch_indices_easyquotation(date_str)),
-            ("akshare.index_zh_daily_em", "eastmoney_push2his", lambda: adapters.fetch_indices_akshare_daily(date_str)),
-        )
+        idx_chain: list[tuple[str, str, Any]] = []
+        if callable(getattr(adapters, "fetch_indices_tencent", None)):
+            idx_chain.append(("tencent.gtimg", "tencent_gtimg", lambda: adapters.fetch_indices_tencent(date_str)))
+        if callable(getattr(adapters, "fetch_indices_sina", None)):
+            idx_chain.append(("sina.hq", "sina_hq", lambda: adapters.fetch_indices_sina(date_str)))
+        if not idx_chain:
+            idx_chain = [
+                ("akshare.index_zh_spot_em", "eastmoney_push2", lambda: adapters.fetch_indices_akshare(date_str)),
+                ("easyquotation.sina", "easyquotation_sina", lambda: adapters.fetch_indices_easyquotation(date_str)),
+                ("akshare.index_zh_daily_em", "eastmoney_push2his", lambda: adapters.fetch_indices_akshare_daily(date_str)),
+            ]
         for prov_name, circuit_key, fn in idx_chain:
             try:
                 res, attempts, lat = call_with_retry(
@@ -437,22 +445,30 @@ def run_fetch(
             provenance["a_share.sectors"] = _prov("akshare.stock_board_industry_summary_ths", "unavailable", 1, 0, reason=str(exc))
             logger.emit(level="WARN", stage="fetch", event="sectors_fail", provider="ths", outcome="error", message=str(exc))
 
-        # 3. Breadth (legulegu upstream via akshare + legulegu.com HTML)
+        # 3. Breadth: static build primary CLS emotion (涨停口径含 ST up_num),
+        # fallback CLS limit_pool_cls / Tencent snapshot / legulegu cold backup.
         breadth: dict[str, Any] = {
             "up": None, "down": None, "flat": None, "limit_up": None,
             "limit_down": None, "limit_broken": None, "limit_up_estimated": False, "total_stocks": None,
+            "limit_up_ex_st": None, "paused": None,
         }
+        breadth_fn = getattr(adapters, "fetch_breadth_full", None)
+        if not callable(breadth_fn):
+            breadth_fn = adapters.fetch_breadth_akshare
+            breadth_circuit = "legulegu"
+        else:
+            breadth_circuit = "breadth_chain"
         try:
             breadth, attempts, lat = call_with_retry(
-                "legulegu", lambda: adapters.fetch_breadth_akshare(), retries=1, backoff=backoff, breaker=breaker, sleep_fn=sleep
+                breadth_circuit, lambda: breadth_fn(), retries=1, backoff=backoff, breaker=breaker, sleep_fn=sleep
             )
-            b_src = str(breadth.get("source") or "akshare.stock_market_activity_legu")
-            b_status = "ok" if b_src == "akshare.stock_market_activity_legu" else "fallback"
+            b_src = str(breadth.get("source") or "cls")
+            b_status = "ok" if b_src in ("cls", "akshare.stock_market_activity_legu") else "fallback"
             provenance["a_share.breadth"] = _prov(b_src, b_status, attempts, lat)
-            logger.emit(stage="fetch", event="breadth", provider=b_src, attempt=attempts, duration_ms=lat, outcome=b_status, counts={"up": breadth.get("up"), "down": breadth.get("down")})
+            logger.emit(stage="fetch", event="breadth", provider=b_src, attempt=attempts, duration_ms=lat, outcome=b_status, counts={"up": breadth.get("up"), "down": breadth.get("down"), "limit_up": breadth.get("limit_up")})
         except Exception as exc:
-            provenance["a_share.breadth"] = _prov("akshare.stock_market_activity_legu+legulegu.html", "unavailable", 1, 0, reason=str(exc))
-            logger.emit(level="WARN", stage="fetch", event="breadth_fail", provider="akshare", outcome="error", message=str(exc))
+            provenance["a_share.breadth"] = _prov("cls+cls_pool+legulegu", "unavailable", 1, 0, reason=str(exc))
+            logger.emit(level="WARN", stage="fetch", event="breadth_fail", provider="cls_breadth", outcome="error", message=str(exc))
 
         # 4. Sentiment (zt/zbgc pools)
         sentiment: dict[str, Any] = {
@@ -469,13 +485,27 @@ def run_fetch(
         except Exception as exc:
             provenance["a_share.sentiment"] = _prov("akshare.stock_zt_pool_em", "unavailable", 1, 0, reason=str(exc))
             logger.emit(level="WARN", stage="fetch", event="sentiment_fail", provider="akshare", outcome="error", message=str(exc))
+        # Non-EM fallback seal_rate from real CLS breadth fields when push2ex pools unavailable.
+        if sentiment.get("limit_broken") is None and breadth.get("limit_broken") is not None:
+            sentiment["limit_broken"] = breadth["limit_broken"]
+        if (
+            sentiment.get("seal_rate_pct") is None
+            and isinstance(breadth.get("limit_up"), (int, float)) and not isinstance(breadth.get("limit_up"), bool)
+            and isinstance(sentiment.get("limit_broken"), (int, float)) and not isinstance(sentiment.get("limit_broken"), bool)
+        ):
+            lu = breadth["limit_up"]
+            lb = sentiment["limit_broken"]
+            if (lu + lb) > 0:
+                sentiment["seal_rate_pct"] = round(lu / (lu + lb) * 100.0, 1)
 
         # 5. Capital (main flow + hsgt/north)
-        # 主力净流入降级链: 东财 push2 fflow -> akshare -> efinance（见 adapters.fetch_fund_flow_akshare 注释）。
+        # 主力净流入低频降级链: tencent.market_snapshot -> push2his fflow -> akshare -> efinance
+        # （见 adapters.fetch_fund_flow_akshare 注释；绝不进 60s 轮询，不放南向）。
         # 北向单日净买入自 2024-08 停披露: north_net_yi 保持 null/unavailable 并写明原因，
         # 成交额替代口径另存 north_turnover_yi，绝不伪造、不补 0。
         capital: dict[str, Any] = {
             "main_net_yi": None, "main_net_pct": None,
+            "main_net_source": None, "main_net_caliber": None,
             "north_net_yi": None, "north_available": False,
             "north_status": "unavailable",
             "north_reason": "2024-08-19 起交易所停止披露北向单日净买入额（接口返回 0/null），净买入口径不可得，故标 null 不补 0",
@@ -511,7 +541,7 @@ def run_fetch(
                         "north_turnover_yi": capital.get("north_turnover_yi")},
             )
         except Exception as exc:
-            provenance["a_share.capital"] = _prov("eastmoney.push2+akshare+efinance", "unavailable", 1, 0, reason=str(exc))
+            provenance["a_share.capital"] = _prov("tencent.market_snapshot+eastmoney.push2his+akshare+efinance", "unavailable", 1, 0, reason=str(exc))
             logger.emit(level="WARN", stage="fetch", event="capital_fail", provider="fund_flow", outcome="error", message=str(exc))
 
         # 6. News (CLS primary -> Eastmoney fallback; failure degrades without blocking)
@@ -722,6 +752,21 @@ def run_fetch(
                 )
             prev_td = strict_prev
         try:
+            if current_session_date is not None and _pos_finite_amt(turnover.get("total_yi")):
+                from tools.sources import turnover as _turnover_mod
+
+                rec_fn = getattr(_turnover_mod, "record_today_turnover", None)
+                if callable(rec_fn):
+                    try:
+                        rec_fn(
+                            turnover["total_yi"],
+                            sh_amt if _pos_finite_amt(sh_amt) else None,
+                            sz_amt if _pos_finite_amt(sz_amt) else None,
+                            session_date=current_session_date,
+                            full_day=(not is_td or edition != "morning"),
+                        )
+                    except Exception as rec_exc:  # noqa: BLE001 - local cache write is best effort
+                        logger.emit(level="WARN", stage="fetch", event="turnover_snapshot_write_fail", outcome="degraded", message=str(rec_exc)[:160])
             if prev_td is not None:
                 attach_prev_turnover(turnover, prev_td)
             prev_date_raw = turnover.get("prev_date")
@@ -751,7 +796,7 @@ def run_fetch(
                 turnover.pop("prev_date", None)
                 turnover.pop("prev_source", None)
                 provenance["a_share.turnover_prev"] = _prov(
-                    "eastmoney_kline+sse_szse", "unavailable", 1, 0, reason=conflict_reason
+                    "local_snapshot+tencent_kline+sse_szse", "unavailable", 1, 0, reason=conflict_reason
                 )
             elif stale_prev or stale_current:
                 reasons: list[str] = []
@@ -768,19 +813,22 @@ def run_fetch(
                 turnover.pop("prev_date", None)
                 turnover.pop("prev_source", None)
                 provenance["a_share.turnover_prev"] = _prov(
-                    "eastmoney_kline+sse_szse", "unavailable", 1, 0, reason="; ".join(reasons)
+                    "local_snapshot+tencent_kline+sse_szse", "unavailable", 1, 0, reason="; ".join(reasons)
                 )
             elif turnover.get("prev_yi") is not None:
+                # Use a stable chain label so cold fallback fetch vs warm local-snapshot hit
+                # hash identically (upstream detail stays in cache/turnover JSON snapshots).
+                turnover["prev_source"] = "local_snapshot+tencent_kline+ths_kline+sse_szse"
                 provenance["a_share.turnover_prev"] = _prov(
-                    str(turnover.get("prev_source") or "prev_turnover"), "ok", 1, 0, reason=shift_note
+                    turnover["prev_source"], "ok", 1, 0, reason=shift_note
                 )
             else:
                 provenance["a_share.turnover_prev"] = _prov(
-                    "eastmoney_kline+sse_szse", "unavailable", 1, 0,
+                    "local_snapshot+tencent_kline+sse_szse", "unavailable", 1, 0,
                     reason=shift_note or f"prev turnover unavailable for {prev_td.isoformat() if prev_td else 'n/a'}",
                 )
         except Exception as exc:
-            provenance["a_share.turnover_prev"] = _prov("eastmoney_kline+sse_szse", "unavailable", 1, 0, reason=str(exc))
+            provenance["a_share.turnover_prev"] = _prov("local_snapshot+tencent_kline+sse_szse", "unavailable", 1, 0, reason=str(exc))
         logger.emit(stage="fetch", event="turnover", counts={"total_yi": turnover["total_yi"], "prev_yi": turnover["prev_yi"], "chg_pct": turnover["chg_pct"]})
 
         # Compute money_effect_pct from breadth when missing
@@ -860,8 +908,10 @@ def run_fetch(
 
         notes = [
             "两市成交额为沪深两市（上证+深证）合计，不含北交所；创业板、科创50 为所属市场子集，不参与加总。",
-            "主力净流入口径为东方财富全市场（沪深两市）主力净额（push2 fflow），降级链 push2 直连→akshare→efinance。",
-            "2024-08-19 起北向资金不再披露单日净买入额，north_net_yi 标 null/unavailable 不补 0；北向成交额见 north_turnover_yi（非净买入口径）。",
+            "A股指数静态构建主源为腾讯 qt.gtimg.cn（含 is_stale 标志与成交额），与新浪 hq.sinajs.cn 互备，不走东财 push2。",
+            "市场宽度与涨停家数主源为财联社 emotion（limit_up 采用含 ST 口径 up_num，另附 limit_up_ex_st 不含 ST 供参考）。",
+            "主力净流入主源为腾讯 market_snapshot 沪深聚合（main_net_source=tencent，腾讯主力口径 ≠ 东财口径，绝不混比），低频降级参考东财 push2his fflow 等。",
+            "2024-08-19 起北向资金不再披露单日净买入额，north_net_yi 标 null/unavailable 不补 0；北向成交额见 north_turnover_yi（非净买入口径，datacenter 失败时 HKEX 官方日统计兜底），资金卡不放南向。",
         ]
         if late_flag:
             notes.append("本期为补跑/非标准窗口抓取，数据截止时间以 generated_at 为准。")

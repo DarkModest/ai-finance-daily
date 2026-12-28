@@ -329,7 +329,8 @@ def test_r_p1_05_main_flow_push2_no_breaker_trip_on_bad_json_or_404(monkeypatch)
     monkeypatch.setattr(A.urllib.request, "urlopen", raise_429)
     with pytest.raises(A.Push2RateLimited):
         A._main_flow_push2()
-    assert is_push2_blocked() is True
+    assert is_push2_blocked("push2his") is True
+    assert is_push2_blocked("push2") is False
 
 
 def test_r_p1_05_turnover_em_text_no_trip_on_404_or_missing_curl(monkeypatch):
@@ -794,7 +795,9 @@ def test_r_p2_15_sectors_fallback_updates_sub_provenance_and_main_status(tmp_pat
 
     # Other network-touching A functions stubbed offline; real fetch_sectors_full runs.
     monkeypatch.setattr(A, "fetch_indices_akshare", lambda d: _good_indices(d))
+    monkeypatch.setattr(A, "fetch_indices_tencent", lambda d: _good_indices(d))
     monkeypatch.setattr(A, "fetch_breadth_akshare", lambda: {"up": 3000, "down": 1800, "flat": 200, "total_stocks": 5000})
+    monkeypatch.setattr(A, "fetch_breadth_full", lambda: {"up": 3000, "down": 1800, "flat": 200, "limit_up": 50, "limit_down": 5, "total_stocks": 5000, "source": "cls"})
     monkeypatch.setattr(A, "fetch_sentiment_akshare", lambda d, lu: {"money_effect_pct": 60.0, "seal_rate_pct": 80.0, "max_streak": 4})
     monkeypatch.setattr(A, "fetch_fund_flow_akshare", lambda: {"main_net_yi": 1.0, "north_turnover_yi": 100.0})
     monkeypatch.setattr(A, "fetch_news_multi", lambda n=300: [
@@ -993,6 +996,7 @@ def test_r_p3_08_capital_flow_efinance_fallback_preserved(monkeypatch):
     def boom():
         raise RuntimeError("push2 unavailable")
 
+    monkeypatch.setattr(A, "_main_flow_tencent_snapshot", lambda: None)
     monkeypatch.setattr(A, "_main_flow_push2", boom)
     monkeypatch.setattr(A, "_main_flow_akshare", lambda: None)
     monkeypatch.setattr(A, "_main_flow_efinance", lambda: {"main_net_yi": 23.4, "main_net_pct": None, "main_net_date": "2026-12-28"})

@@ -7,6 +7,7 @@ import hashlib
 import re
 import time
 from typing import Any, Callable, Iterator, TypeVar
+from urllib.parse import urlsplit
 
 from tools.lib.title_clean import _unescape_text, clean_news_title
 
@@ -350,10 +351,13 @@ class ProviderCircuitBreaker:
             self._open_reasons[provider] = reason
 
 
-# Per-context Eastmoney push2/push2his circuit breaker state. ContextVars isolate
+# Per-context Eastmoney host circuit breaker state. ContextVars isolate
 # concurrent runs/threads so one run's block/reset never leaks into another.
-_PUSH2_BLOCKED: contextvars.ContextVar[bool] = contextvars.ContextVar("push2_blocked", default=False)
-_PUSH2_BLOCK_REASON: contextvars.ContextVar[str] = contextvars.ContextVar("push2_block_reason", default="")
+# Stored as a copy-on-write dict {canonical_host: reason} so contextvars
+# isolation (threads and copy_context) holds without in-place mutation.
+_PUSH2_BLOCKS: contextvars.ContextVar[dict[str, str] | None] = contextvars.ContextVar(
+    "push2_blocks", default=None
+)
 _PUSH2_STATUS_RE = re.compile(r"\b(403|429)\b|\b10054\b")
 _PUSH2_POS_RE = re.compile(
     r"(?i)\b(?:row|line|col|column|pos|position|byte|char(?:acter)?|index|id)\s*(?:[:=#]\s*|\s+)(?:index\s+)?\d+\b"
@@ -386,45 +390,101 @@ _PUSH2_BLOCK_MARKERS = (
 )
 
 
-def reset_push2_blocked() -> None:
-    """Clear the push2 block flag/reason in the current context only."""
-    _PUSH2_BLOCKED.set(False)
-    _PUSH2_BLOCK_REASON.set("")
+def _host_key_from_hostname(hostname: str) -> str | None:
+    host = hostname.lower()
+    if host.startswith("www."):
+        host = host[4:]
+    if host == "push2his" or host.startswith("push2his."):
+        return "push2his"
+    if host == "push2ex" or host.startswith("push2ex."):
+        return "push2ex"
+    if host == "push2" or host.startswith("push2."):
+        return "push2"
+    if host == "datacenter" or host.startswith("datacenter.") or host.startswith("datacenter-"):
+        return "datacenter"
+    return None
+
+
+def em_host_for_url(url_or_host: str) -> str | None:
+    """Map an Eastmoney URL or hostname to its canonical breaker host key."""
+    raw = str(url_or_host or "").strip()
+    if not raw:
+        return None
+    lowered = raw.lower()
+    if "://" in lowered:
+        try:
+            hostname = urlsplit(lowered).hostname or ""
+        except ValueError:
+            return None
+    else:
+        hostname = lowered
+    hostname = hostname.split("/", 1)[0].split("?", 1)[0].split(":", 1)[0]
+    return _host_key_from_hostname(hostname)
+
+
+def _canon_host(host: str | None) -> str:
+    if host is None:
+        return "push2"
+    text = str(host).strip()
+    if not text:
+        return "push2"
+    mapped = em_host_for_url(text)
+    return mapped if mapped is not None else text
+
+
+def _push2_blocks() -> dict[str, str]:
+    return _PUSH2_BLOCKS.get() or {}
+
+
+def reset_push2_blocked(host: str | None = None) -> None:
+    """Clear one host (or all hosts when host is None) in the current context."""
+    current = _push2_blocks()
+    if host is None:
+        if current:
+            _PUSH2_BLOCKS.set({})
+        return
+    key = _canon_host(host)
+    if key in current:
+        updated = dict(current)
+        updated.pop(key, None)
+        _PUSH2_BLOCKS.set(updated)
 
 
 def reset_push2_breaker() -> None:
-    """Clear the current context's Eastmoney push2/push2his circuit breaker."""
-    reset_push2_blocked()
+    """Clear every Eastmoney host breaker in the current context."""
+    _PUSH2_BLOCKS.set({})
 
 
 @contextlib.contextmanager
 def push2_breaker_scope() -> Iterator[None]:
-    """Isolate push2 breaker state inside a fetch run; restore prior state on exit."""
-    t1 = _PUSH2_BLOCKED.set(False)
-    t2 = _PUSH2_BLOCK_REASON.set("")
+    """Isolate breaker state for a fetch run; restore prior per-host state on exit."""
+    token = _PUSH2_BLOCKS.set({})
     try:
         yield
     finally:
-        _PUSH2_BLOCK_REASON.reset(t2)
-        _PUSH2_BLOCKED.reset(t1)
+        _PUSH2_BLOCKS.reset(token)
 
 
-def is_push2_blocked() -> bool:
-    """Return True if Eastmoney push2/push2his was marked blocked in this context."""
-    return _PUSH2_BLOCKED.get()
+def is_push2_blocked(host: str = "push2") -> bool:
+    """Return True if the given Eastmoney host was marked blocked in this context."""
+    return _canon_host(host) in _push2_blocks()
 
 
-def push2_blocked_reason() -> str:
-    """Return the first reason recorded when push2/push2his tripped in this context."""
-    return _PUSH2_BLOCK_REASON.get()
+def push2_blocked_reason(host: str = "push2") -> str:
+    """Return the first reason recorded for the given host in this context."""
+    return _push2_blocks().get(_canon_host(host), "")
 
 
-def mark_push2_blocked(reason: str) -> None:
-    """Trip the current context's push2/push2his breaker (keeps the first reason)."""
+def mark_push2_blocked(reason: str, host: str = "push2") -> None:
+    """Trip the given host breaker for this context (keeps the first reason)."""
+    key = _canon_host(host)
+    current = _push2_blocks()
+    if key in current:
+        return
     text = str(reason or "push2 blocked")[:200]
-    if not _PUSH2_BLOCKED.get():
-        _PUSH2_BLOCKED.set(True)
-        _PUSH2_BLOCK_REASON.set(text)
+    updated = dict(current)
+    updated[key] = text
+    _PUSH2_BLOCKS.set(updated)
 
 
 def is_push2_block_error(exc: Exception | str) -> bool:

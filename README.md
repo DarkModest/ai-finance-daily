@@ -6,9 +6,12 @@
 
 ## 数据来源与更新机制
 
-- **行情/指数**：AkShare、东方财富（push2 直连）、新浪财经、腾讯行情等公开接口；失败时按数据源链路降级，缺失字段标 `—`，绝不补 0。指数侧已移除 `efinance` 源（不在指数降级链中）；`efinance` 仅保留在主力资金净流入的兜底函数 `_main_flow_efinance()`（push2 fflow → akshare → `efinance` 实时行情主力净流入求和，见 `R-P3-08`）。
+- **行情/指数**：静态构建 A股指数主源为腾讯 `qt.gtimg.cn`（含 `is_stale` 与成交额），新浪 `hq.sinajs.cn`（带 `Referer`）互备，不走东财 `push2`；失败时按数据源链路降级，缺失字段标 `—`，绝不补 0。
+- **市场宽度与涨跌停**：静态构建主源为财联社 `emotion`（`limit_up` 用含 ST 的 `up_num`，另附 `limit_up_ex_st` 不含 ST 参考），备胎 `limit_pool_cls` / 腾讯快照聚合 → 乐咕乐股冷备。
+- **昨日成交额与同期对比**：当日分时累计曲线与收盘全天总额落盘到本地 `cache/turnover/`（gitignored），次日稳态 0 次昨日上游请求；仅冷启动/昨日快照缺失或中断时走 `tencent_kline` / `ths_kline` / 交易所官方 `sse_szse` 兜底一次并落盘（绕开 `push2his`）。
+- **东财熔断分域**：`push2` / `push2his` / `push2ex` / `datacenter` 各自独立熔断，单个子域 502/429 不再连坐其它子域。VPS `quote.service` 独立适配与参考补丁见 `deploy/quote_service/`（`quote.service` 源码不在仓内，待 `#168` 合并后按 README 部署）。
 - **海外行情**：优先 `overseas_multi` 多源链（Yahoo/Stooq/新浪/腾讯/push2 直连等）与 `yfinance` / `akshare.global` 兜底；配置符号仅含美股宽基（`^GSPC`/`^IXIC`/`^DJI`/`^SOX`）、美债 10Y `^TNX`、美元指数 `DX-Y.NYB`、日经 `^N225`、韩国 KOSPI `^KS11`，不配置 `^TYX`/`^IRX`/`^KQ11`（无对应口径源时如实标 `null`/`—`，不编造）。
-- **资金口径**：资金卡展示「北向成交额」（标注「成交额（非净买入）」）与主力资金净额，不展示南向资金净买入卡片或南向线索文案。
+- **资金口径**：资金卡展示「北向成交额」（标注「成交额（非净买入）」，东财 `datacenter` 失败时 HKEX 官方日统计兜底）与主力资金净额（主源腾讯 `market_snapshot()` 沪深聚合 `main_net_source="tencent"`，腾讯口径 ≠ 东财口径，绝不混比；低频降级 `tencent.market_snapshot → push2his fflow → akshare → efinance`，绝不进 60s 实时轮询），不放南向资金净买入字段。
 - **新闻**：财联社、东方财富、新浪财经、金十数据、巨潮/交易所公告、澎湃、央视等公开 RSS/接口，经财经相关性门控、去重与时间窗过滤后进入日报。
 - **大模型（今日要闻）**：全站唯一 LLM 为 SenseNova **`sensenova-6.9-flash`**（`provider: openai_compatible`，`base_url: https://token.sensenova.cn/v1`），通过环境变量 **`SENSENOVA_API_KEY`** 提供密钥（支持运行时读取 gitignored `.env`，真实环境变量优先），`llm.timeout_sec: 60`。`news_rank` 通过 `use_llm: llm` 复用该全局配置，不单独配置模型。原 `rule_fallback` 机械兜底与 `a6api` 网关均已移除：LLM 未配置、缺 key、超时、HTTP 错误或坏 JSON 时，`news_rank` 返回 `mode="failed"`、`status="error"`、`items=[]`、`llm_available=false`，页面顶部与 `02 今日要闻` 区块显式渲染 `LLM 生成失败` 告警横幅（`role="alert"`），**绝不降级生成规则兜底摘要**。
 - **更新机制**：数据抓取与渲染在本地/受控环境执行，工作日按早刊/晚刊生成；生成后的静态站点通过 GitHub Actions 部署 `public/` 到 GitHub Pages。仓库不保存抓取原始数据目录 `data/fetched/`。
