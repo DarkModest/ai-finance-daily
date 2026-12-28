@@ -1,0 +1,2839 @@
+{
+  "schema_version": "1.0",
+  "meta": {
+    "issue_id": "2026-12-28.morning",
+    "issue_date": "2026-12-28",
+    "weekday": "周一",
+    "edition": "morning",
+    "slot": "08:15",
+    "data_ref": "data/fetched/2026/12/2026-12-28-morning.json",
+    "data_hash": "sha256:485744e259b3932518841e1f9f7983a0f7e8a7bfa2f3c5cf8b8eec939d005186",
+    "title": "元件领涨，上证指数+0.10%",
+    "dek": "上证指数3561.27点（+0.10%），两市成交5645.3亿，涨2533跌2438。",
+    "published_at": "2026-12-28T10:28:46+08:00",
+    "sections_present": [
+      "overview",
+      "watchlist",
+      "mainlines",
+      "news_group",
+      "markets",
+      "mapping",
+      "archive_nav"
+    ],
+    "label": null,
+    "disclaimer": "本刊内容由程序自动抓取公开信息并整理，仅供研究参考，不构成投资建议。市场有风险，投资需谨慎；任何依据本刊内容作出的决策，其风险由决策者自行承担。所有数据以交易所及官方发布为准；如与官方数据不一致，以官方为准。"
+  },
+  "blocks": [
+    {
+      "type": "overview",
+      "id": "b_overview",
+      "heading": "盘面总览",
+      "source_refs": [
+        "overview"
+      ],
+      "cells": [
+        {
+          "label": "上证指数",
+          "display": "3561.27",
+          "delta_display": "+0.10%",
+          "tone": "up",
+          "ref": "overview.lead_index.value"
+        },
+        {
+          "label": "两市成交",
+          "display": "5645.3亿",
+          "delta_display": "-54.00%",
+          "tone": "down",
+          "ref": "overview.turnover_total_yi"
+        },
+        {
+          "label": "涨跌家数",
+          "display": "2533 / 2438",
+          "delta_display": "涨停36",
+          "tone": "neutral",
+          "ref": "overview.breadth.up"
+        },
+        {
+          "label": "北向成交额",
+          "display": "1249.1亿",
+          "delta_display": "成交额（非净买入）",
+          "tone": "neutral",
+          "ref": null
+        },
+        {
+          "label": "赚钱效应",
+          "display": "48.6%",
+          "delta_display": "最高3板",
+          "tone": "neutral",
+          "ref": "overview.sentiment.money_effect_pct"
+        }
+      ],
+      "lede": "上证指数报 3561.27 点，涨跌幅 +0.10%。沪深两市成交额合计 5645.3亿（不含北交所）。全市场上涨 2533 家、下跌 2438 家，涨停 36 家。",
+      "clues": [
+        "板块涨幅居前：元件 +3.03%，领涨 威尔高。",
+        "两市成交 5645.3亿，后续量能变化待观察。",
+        "美债10Y 收益率 5.03%，海外利率波动需跟踪。"
+      ]
+    },
+    {
+      "type": "watchlist",
+      "id": "b_watchlist",
+      "heading": "我的关注",
+      "source_refs": [
+        "watchlist_sectors"
+      ],
+      "items": [
+        {
+          "sector_id": "semiconductor",
+          "name": "半导体",
+          "display_chg": "+0.54%",
+          "leader": "羲禾科技 +11.96%",
+          "badge": "★关注",
+          "ref": "watchlist_sectors[0]"
+        },
+        {
+          "sector_id": "solar",
+          "name": "光伏",
+          "display_chg": "+0.98%",
+          "leader": "弘元绿能 +6.69%",
+          "badge": "★关注",
+          "ref": "watchlist_sectors[1]"
+        },
+        {
+          "sector_id": "innovative_drug",
+          "name": "创新药",
+          "display_chg": "-0.39%",
+          "leader": "万泽股份 +4.56%",
+          "badge": "★关注",
+          "ref": "watchlist_sectors[2]"
+        },
+        {
+          "sector_id": "broker",
+          "name": "券商",
+          "display_chg": "-0.55%",
+          "leader": "中银证券 +0.49%",
+          "badge": "★关注",
+          "ref": "watchlist_sectors[3]"
+        }
+      ]
+    },
+    {
+      "type": "mainlines",
+      "id": "b_mainlines",
+      "heading": "动态主线",
+      "source_refs": [
+        "mainlines"
+      ],
+      "edit_note": "主线按板块涨跌幅与关注配置排序，仅提示观察顺序，不构成建议。",
+      "items": [
+        {
+          "rank": 1,
+          "name": "半导体",
+          "display_chg": "+0.54%",
+          "leaders": [
+            "羲禾科技"
+          ],
+          "note": null,
+          "news_ids": [
+            "n_5fd8e43606"
+          ],
+          "tags": [
+            "半导体"
+          ],
+          "is_watch": true
+        },
+        {
+          "rank": 2,
+          "name": "元件",
+          "display_chg": "+3.03%",
+          "leaders": [
+            "威尔高"
+          ],
+          "note": null,
+          "news_ids": [],
+          "tags": [
+            "元件"
+          ],
+          "is_watch": false
+        },
+        {
+          "rank": 3,
+          "name": "通信设备",
+          "display_chg": "+2.46%",
+          "leaders": [
+            "长进光子"
+          ],
+          "note": null,
+          "news_ids": [],
+          "tags": [
+            "通信设备"
+          ],
+          "is_watch": false
+        },
+        {
+          "rank": 4,
+          "name": "电子化学品",
+          "display_chg": "+2.21%",
+          "leaders": [
+            "宏和科技"
+          ],
+          "note": null,
+          "news_ids": [
+            "n_0e51d33071",
+            "n_f1a92f71bb",
+            "n_71cd5e4f07",
+            "n_36f48ba429"
+          ],
+          "tags": [
+            "电子化学品"
+          ],
+          "is_watch": false
+        },
+        {
+          "rank": 5,
+          "name": "非金属材料",
+          "display_chg": "+1.98%",
+          "leaders": [
+            "坤彩科技"
+          ],
+          "note": null,
+          "news_ids": [],
+          "tags": [
+            "非金属材料"
+          ],
+          "is_watch": false
+        }
+      ]
+    },
+    {
+      "type": "news_group",
+      "id": "b_news_policy",
+      "heading": "政策",
+      "category": "policy",
+      "source_refs": [
+        "news.policy"
+      ],
+      "total": 6,
+      "items": [
+        {
+          "id": "n_c04b26c504",
+          "title": "中国人民银行货币政策委员会召开2026年第四季度例会",
+          "source": "央行",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "http://www.pbc.gov.cn/goutongjiaoliu/113456/113469/2026122518032163180/index.html",
+          "badge": null,
+          "tier": "lead"
+        },
+        {
+          "id": "n_c6b905c709",
+          "title": "中国人民银行有关部门负责人就《储值账户运营Ⅱ类（预付卡发行与受理）业务...",
+          "source": "央行",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "http://www.pbc.gov.cn/goutongjiaoliu/113456/113469/2026122516115374145/index.html",
+          "badge": null,
+          "tier": "lead"
+        },
+        {
+          "id": "n_b1402dcc6d",
+          "title": "中国证监会就资本市场改革发展稳定相关工作与中国人民银行、国务院国资委、金融监管总局等交流",
+          "source": "证监会",
+          "time": "19:10（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.csrc.gov.cn/csrc/c100028/c7680206/content.shtml",
+          "badge": null,
+          "tier": "lead"
+        },
+        {
+          "id": "n_84c1606934",
+          "title": "国家统计局关于2025年国内生产总值最终核实的公告",
+          "source": "统计局",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://www.stats.gov.cn/sj/zxfb/202612/t20261228_1966164.html",
+          "badge": null,
+          "tier": "lead"
+        },
+        {
+          "id": "n_e53102a39f",
+          "title": "国家统计局关于2025年国内生产总值最终...",
+          "source": "统计局",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://www.stats.gov.cn/sj/zxfb/202612/t20261228_1966164.html",
+          "badge": null,
+          "tier": "lead"
+        },
+        {
+          "id": "n_3c566781a1",
+          "title": "国家统计局关于2026年棉花产量的公告",
+          "source": "统计局",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.stats.gov.cn/sj/zxfb/202612/t20261225_1966157.html",
+          "badge": null,
+          "tier": "lead"
+        }
+      ]
+    },
+    {
+      "type": "news_group",
+      "id": "b_news_macro",
+      "heading": "宏观",
+      "category": "macro",
+      "source_refs": [
+        "news.macro"
+      ],
+      "total": 2,
+      "items": [
+        {
+          "id": "n_1cb8872271",
+          "title": "新思想引领新征程 服务贸易提质向优 开放活力加速释放",
+          "source": "央视新闻联播",
+          "time": "19:00（前一日）",
+          "note": null,
+          "tags": [
+            "创新药"
+          ],
+          "url": null,
+          "badge": "★关注",
+          "tier": "normal"
+        },
+        {
+          "id": "n_54ecb3085f",
+          "title": "1—11月份规模以上工业企业利润同比增长14.8%",
+          "source": "央视新闻联播",
+          "time": "19:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": null,
+          "badge": null,
+          "tier": "normal"
+        }
+      ]
+    },
+    {
+      "type": "news_group",
+      "id": "b_news_company",
+      "heading": "公司公告",
+      "category": "company",
+      "source_refs": [
+        "news.company"
+      ],
+      "total": 188,
+      "items": [
+        {
+          "id": "n_594a4db77b",
+          "title": "纬德信息拟收购海晟融创51%股权 构建“安全＋数字化”业务组合",
+          "source": "中国证券报",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.cs.com.cn/ssgs/01/2026/12/27/detail_2026122710062281.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_2ff5e59070",
+          "title": "北京：支持北京银行保险产业园建设",
+          "source": "中国证券报",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.cs.com.cn/xwzx/01/2026/12/26/detail_2026122610062219.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_50eb335636",
+          "title": "北京：打造债券“中关村科技板”",
+          "source": "中国证券报",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.cs.com.cn/xwzx/01/2026/12/26/detail_2026122610062218.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_e90df82c77",
+          "title": "北京：引导银行机构经营思路向“质效引领”转变",
+          "source": "中国证券报",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.cs.com.cn/xwzx/01/2026/12/26/detail_2026122610062214.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_19cfe169f9",
+          "title": "中国证监会就《加强资信评级机构从事证券评级业务备案管理的规定（征求意见稿）》公开征求意见",
+          "source": "证监会",
+          "time": "17:54（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.csrc.gov.cn/csrc/c100028/c7680149/content.shtml",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_cdf96d34a3",
+          "title": "元旦将至 消费市场持续升温",
+          "source": "央视新闻联播",
+          "time": "19:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": null,
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_2c061f4a9d",
+          "title": "古巴国家主席：古巴不会投降 也不会措手不及",
+          "source": "央视新闻联播",
+          "time": "19:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": null,
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_d0a36b6967",
+          "title": "期货周评：美元指数维持横盘，黄金白银做多情绪回升",
+          "source": "每日经济新闻",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.nbd.com.cn/articles/2026-12-26/4688162.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_bdbae4239a",
+          "title": "华西证券：控股股东拟协议转让占总4.9%公司股份；新模式浮动费率基金规模接近1300亿元",
+          "source": "每日经济新闻",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://www.nbd.com.cn/articles/2026-12-28/4688724.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_0bc28eff41",
+          "title": "多只ETF公告延长募集期；王彦杰离任国投瑞银总经理",
+          "source": "每日经济新闻",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.nbd.com.cn/articles/2026-12-27/4688471.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_680c510903",
+          "title": "《胜利女神：NIKKE》公告PC启动器域名存在异常；米哈游打击账号非法租售｜游戏早参",
+          "source": "每日经济新闻",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.nbd.com.cn/articles/2026-12-27/4688555.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_ba07da5edb",
+          "title": "康诺亚司普奇拜单抗结节性痒疹新适应证获批；海思科拟不超11亿元买楼 | 医药早参",
+          "source": "每日经济新闻",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.nbd.com.cn/articles/2026-12-27/4688468.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_57be7bdb40",
+          "title": "直播预告：人民网“透明工厂”将走进东阳光药宜昌生产基地",
+          "source": "人民网财经",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "http://finance.people.com.cn/n1/2026/1228/c1004-40859024.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_6d0b07ec50",
+          "title": "凯大催化:关于收到中国证券监督管理委员会冻结决定书暨部分银行账户被冻结的公告",
+          "source": "北交所公告",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.bse.cn/disclosure/2026/2026-12-25/a3c768af60ec46c48bdec7b30bbadd4e.pdf",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_17200cc300",
+          "title": "凯大催化:关于公司收到中国证券监督管理委员会立案告知书暨风险提示的公告",
+          "source": "北交所公告",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.bse.cn/disclosure/2026/2026-12-25/6a96401078044e11b095d2ef23662808.pdf",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_64704d4b4a",
+          "title": "*ST田野:关于公司股票可能被实施重大违法强制退市的第四次风险提示公告",
+          "source": "北交所公告",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.bse.cn/disclosure/2026/2026-12-25/b4a3f946990d4699ac88a11ea49f64c8.pdf",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_d677ecce33",
+          "title": "*ST田野:第六届董事会第八次会议决议公告",
+          "source": "北交所公告",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.bse.cn/disclosure/2026/2026-12-25/d680f3a568b64416adafd5f4d7ad82ca.pdf",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_7ceb7c364f",
+          "title": "*ST田野:高级管理人员变动公告",
+          "source": "北交所公告",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.bse.cn/disclosure/2026/2026-12-25/185fd90db7c347ed82e8700be981d734.pdf",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_551ed16adb",
+          "title": "骑士乳业:股票解除限售公告",
+          "source": "北交所公告",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.bse.cn/disclosure/2026/2026-12-25/ff8df1be4978418b9ac0bffad190ff6d.pdf",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_38914c8c72",
+          "title": "海希通讯:内部控制整改进展暨股票可能被实施退市风险警示的风险提示公告",
+          "source": "北交所公告",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.bse.cn/disclosure/2026/2026-12-25/ff2696d2ee954102a7c53c35ee3a7bdf.pdf",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_f03c8386dc",
+          "title": "海希通讯:关于公司及下属公司完成工商变更登记并取得营业执照的公告",
+          "source": "北交所公告",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.bse.cn/disclosure/2026/2026-12-25/aba3c684224f4176b4974a65c6b86c20.pdf",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_898f63826f",
+          "title": "*ST康乐:北京市尚公律师事务所关于北京康乐卫士生物技术股份有限公司2026年第四次临时股东会的法律意见书",
+          "source": "北交所公告",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.bse.cn/disclosure/2026/2026-12-25/e7f238ed23db4fdc9c26aea5b8232dec.pdf",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_6641b8bd16",
+          "title": "*ST康乐:关于对北京证券交易所问询函的回复公告",
+          "source": "北交所公告",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.bse.cn/disclosure/2026/2026-12-25/b041a51f4bc145adbc0ec14dd5e208f9.pdf",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_951a919e20",
+          "title": "*ST康乐:2026年第四次临时股东会决议公告",
+          "source": "北交所公告",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.bse.cn/disclosure/2026/2026-12-25/1690906ff11444c3a41db5bdbcbd4ed3.pdf",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_cf8aabd4e8",
+          "title": "*ST同辉:北京颐泰律师事务所关于同辉佳视（北京）信息技术股份有限公司2026年第二次临时股东会的法律意见书",
+          "source": "北交所公告",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.bse.cn/disclosure/2026/2026-12-25/7ba5ec2c6df64f78b0b2cd91e137db8c.pdf",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_a969c88740",
+          "title": "*ST同辉:2026年第二次临时股东会决议公告",
+          "source": "北交所公告",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.bse.cn/disclosure/2026/2026-12-25/76748a3aa8af4ffe97236cf90782204f.pdf",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_9502ca0221",
+          "title": "罗博特科：H股公告（翌日披露报表）",
+          "source": "深交所公告",
+          "time": "07:51",
+          "note": null,
+          "tags": [],
+          "url": "https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-12-28/1c8f8e2f-91a8-460b-884b-d6d7cdd53881.PDF",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_7fbe0c7a5c",
+          "title": "宇隆科技：首次公开发行股票并在创业板上市发行结果公告",
+          "source": "深交所公告",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-12-28/fb742f53-5781-429d-a261-be8a0cf7c496.PDF",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_2d022d3b3a",
+          "title": "宇隆科技：首次公开发行股票并在创业板上市招股说明书",
+          "source": "深交所公告",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-12-28/142cddae-4bb6-4b09-aba3-e215bfd09ae8.PDF",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_91fb9d9368",
+          "title": "冀中能源：关于收到《行政处罚事先告知书》的公告",
+          "source": "深交所公告",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-12-28/2f324a59-cd24-4073-96b2-029d41599b04.PDF",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_a840081433",
+          "title": "ST晨鸣：关于召开2027年第一次临时股东会的通知",
+          "source": "深交所公告",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-12-28/49b3898e-ed11-400d-8112-ed1804044dc3.PDF",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_65ce5547fe",
+          "title": "ST晨鸣：关于公司获得债务豁免的公告",
+          "source": "深交所公告",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-12-28/dfa44b06-288e-4424-9f24-24135a1028f8.PDF",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_356921d893",
+          "title": "ST晨鸣：第十一届董事会第五次临时会议决议公告",
+          "source": "深交所公告",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-12-28/ebff5762-1544-4ce0-b305-100c1d805399.PDF",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_2a7ecaf398",
+          "title": "ST晨鸣：关于为控股子公司提供担保的公告",
+          "source": "深交所公告",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-12-28/7dccda44-e964-426f-a9e9-21ef97601d75.PDF",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_9dae6e5bec",
+          "title": "德明利：关于与关联方共同投资暨关联交易及签订《战略合作协议》的进展公告",
+          "source": "深交所公告",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-12-28/a7d6ac47-d805-485d-88df-6d1d617030c0.PDF",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_ee4687b888",
+          "title": "广东鸿图：关于变更财务总监代行人员的公告",
+          "source": "深交所公告",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-12-28/c67fd611-ffba-474e-946a-f6f76a13ba8a.PDF",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_2692de8674",
+          "title": "岱勒新材：投资者关系活动记录表",
+          "source": "深交所公告",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-12-28/36d97734-e03b-449f-8bc1-2cbf777e7b74.PDF",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_99d62288c0",
+          "title": "通灵股份：关于公司股价异动的公告",
+          "source": "深交所公告",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-12-28/500340d4-67eb-415b-89a2-37635bb91496.PDF",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_030689f9c3",
+          "title": "广东鸿图：第九届董事会第十五次会议决议公告",
+          "source": "深交所公告",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-12-28/8e584bb6-2d17-4b1f-b620-3149f496e786.PDF",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_b77bbce4b8",
+          "title": "视涯科技:视涯科技股份有限公司关于公司实际控制人、董事长提议回购公司股份的提示性公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/688781/AN202612271833195159.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_616a7d9bd2",
+          "title": "鼎通科技:关于可转债投资者适当性要求的风险提示性公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/688668/AN202612271833195160.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_4a394b9e08",
+          "title": "神州细胞:神州细胞关于控股子公司与云顶新耀签署授权许可协议的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/688520/AN202612281833205005.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_5205c2a66f",
+          "title": "益方生物:益方生物关于签订诺美昔替尼(D-2570)商业权益合作协议等协议的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/688382/AN202612271833196242.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_2aa5b0ba76",
+          "title": "华峰测控:华峰测控关于可转债投资者适当性要求的风险提示性公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/688200/AN202612271833197298.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_149b6b36e1",
+          "title": "希荻微:希荻微关于实施回购股份注销暨股份变动的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/688173/AN202612271833195163.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_c0c75540d1",
+          "title": "莱特光电:陕西莱特光电材料股份有限公司关于向控股子公司提供财务资助展期并增加额度暨向控股合伙企业提供财务资助的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/688150/AN202612271833195770.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_23ae5475ce",
+          "title": "莱特光电:中信证券股份有限公司关于陕西莱特光电材料股份有限公司向控股子公司提供财务资助展期并增加额度暨向控股合伙企业提供财务资助的核查意见",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [
+            "券商"
+          ],
+          "url": "https://data.eastmoney.com/notices/detail/688150/AN202612271833195769.html",
+          "badge": "★关注",
+          "tier": "normal"
+        },
+        {
+          "id": "n_503f2ed152",
+          "title": "英科再生:英科再生资源股份有限公司关于完成工商变更并取得营业执照的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/688087/AN202612271833195157.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_a4da3a83cf",
+          "title": "福莱新材:福莱新材关于“福新转债”2026年付息的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/605488/AN202612271833195152.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_43d537ec65",
+          "title": "盛泰集团:盛泰智造集团股份有限公司关于“盛泰转债”可选择回售的第五次提示性公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/605138/AN202612271833195161.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_0c1672e009",
+          "title": "ST百利:关于债务豁免事项暨公司庭外重组进展的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/603959/AN202612271833195844.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_0a914c9428",
+          "title": "美诺华:宁波美诺华药业股份有限公司关于向特定对象发行股票申请文件的审核问询函的回复修订的提示性公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/603538/AN202612271833197220.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_a1ebc0d710",
+          "title": "美诺华:关于宁波美诺华药业股份有限公司向特定对象发行股票申请文件的审核问询函的回复(修订稿)",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/603538/AN202612271833197219.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_73035d8339",
+          "title": "美诺华:立信会计师事务所(特殊普通合伙)关于宁波美诺华药业股份有限公司向特定对象发行股票申请文件的审核问询函的回复(修订稿)",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/603538/AN202612271833197221.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_f46b79fa89",
+          "title": "美诺华:宁波美诺华药业股份有限公司关于全资子公司获得马昔腾坦片药品注册证书的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/603538/AN202612271833197222.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_3c9ac50b37",
+          "title": "科沃斯:科沃斯股权激励限制性股票回购注销实施公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/603486/AN202612271833195164.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_dca691a013",
+          "title": "勘设股份:勘设股份关于公司第一大股东部分股份质押展期的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/603458/AN202612271833195811.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_a11ce0508c",
+          "title": "陕西旅游:关于预计2027年1-4月日常关联交易的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/603402/AN202612271833195808.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_37af0a3cac",
+          "title": "陕西旅游:中国国际金融股份有限公司关于陕西旅游文化产业股份有限公司部分募集资金投资项目重新论证并继续实施的核查意见",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/603402/AN202612271833195807.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_c92cd6dd3f",
+          "title": "陕西旅游:会计师事务所选聘制度",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/603402/AN202612271833195810.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_d20649d0a5",
+          "title": "陕西旅游:关于部分募集资金投资项目重新论证并继续实施的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/603402/AN202612271833195809.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_18f3b141a1",
+          "title": "陕西旅游:第四届董事会第十七次会议决议公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/603402/AN202612271833195803.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_49acb22042",
+          "title": "陕西旅游:中国国际金融股份有限公司关于陕西旅游文化产业股份有限公司预计2027年1-4月日常关联交易的核查意见",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/603402/AN202612271833195805.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_d649dc401a",
+          "title": "陕西旅游:关于部分募集资金投资项目重新论证并暂缓实施的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/603402/AN202612271833195806.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_163558c03e",
+          "title": "陕西旅游:中国国际金融股份有限公司关于陕西旅游文化产业股份有限公司部分募集资金投资项目重新论证并暂缓实施的核查意见",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/603402/AN202612271833195804.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_6e78d5443f",
+          "title": "保伦股份:保伦股份首次公开发行股票并在主板上市网上路演公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/603295/AN202612271833195148.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_bf17f87e63",
+          "title": "镇洋发展:浙江镇洋发展股份有限公司关于浙江沪杭甬高速公路股份有限公司换股吸收合并浙江镇洋发展股份有限公司暨关联交易事项可转债还本付息申报结果的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/603213/AN202612271833195155.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_1d1491a844",
+          "title": "镇洋发展:浙江镇洋发展股份有限公司关于浙江沪杭甬高速公路股份有限公司换股吸收合并浙江镇洋发展股份有限公司暨关联交易事项可转债还本付息清算与交割的提示性公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/603213/AN202612271833195167.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_f85a067f26",
+          "title": "润本股份:润本生物技术股份有限公司关于中证中小投资者服务中心有限责任公司公开征集投票权的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/603193/AN202612271833195158.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_ba18ab170a",
+          "title": "金海通:向不特定对象发行可转换公司债券发行提示性公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/603061/AN202612271833195149.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_6e55717ccd",
+          "title": "中国石油:中国石油天然气股份有限公司关于吸收合并全资子公司通知债权人的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/601857/AN202612271833195156.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_50cd307b76",
+          "title": "中国化学:中国化学关于经营情况简报的公告(2026年1-11月)",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/601117/AN202612271833195162.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_db31baf9c0",
+          "title": "渝农商行:重庆农村商业银行股份有限公司2026年半年度A股权益分派实施公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/601077/AN202612271833195153.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_b1670afbe9",
+          "title": "重庆钢铁:关于以集中竞价交易方式回购A股股份的回购方案暨回购报告书",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/601005/AN202612271833197004.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_75c98f1c5d",
+          "title": "安徽合力:安徽合力股份有限公司关于使用暂时闲置募集资金进行现金管理的进展公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/600761/AN202612271833196243.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_db6880f62d",
+          "title": "ST龙元:龙元建设关于部分董事、高级管理人员及核心骨干增持公司股份计划的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/600491/AN202612271833195150.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_386290be60",
+          "title": "平高电气:河南平高电气股份有限公司中标公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/600312/AN202612271833195151.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_e2e9e30f96",
+          "title": "酒钢宏兴:酒钢宏兴关于控股股东取得增持专项贷款承诺函的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/600307/AN202612271833195165.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_508f4b26d7",
+          "title": "恒瑞医药:H股公告-翌日披露报表",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/600276/AN202612271833196418.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_0e51d33071",
+          "title": "铜峰电子:铜峰电子2026年第一次临时股东会会议资料(更新后)",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/600237/AN202612271833197217.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_f1a92f71bb",
+          "title": "铜峰电子:铜峰电子第十届董事会第二十一次会议决议公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/600237/AN202612271833195154.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_71cd5e4f07",
+          "title": "铜峰电子:铜峰电子关于2026年第一次临时股东会取消部分子提案暨股东会补充通知的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/600237/AN202612271833195169.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_d0960c20b0",
+          "title": "生益科技:生益科技2026年前三季度权益分派实施公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/600183/AN202612271833195168.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_a8aef9083a",
+          "title": "生益科技:北京市康达(广州)律师事务所关于生益科技差异化分红的法律意见书",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/600183/AN202612271833195166.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_dac6702952",
+          "title": "永泰能源:永泰能源集团股份有限公司关于以集中竞价交易方式回购公司股份方案的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/600157/AN202612271833195672.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_37c512c612",
+          "title": "永泰能源:永泰能源集团股份有限公司第十三届董事会第九次会议决议公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/600157/AN202612271833195673.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_b1b957e876",
+          "title": "永泰能源:永泰能源集团股份有限公司关于召开2027年第一次临时股东会的通知",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/600157/AN202612271833195671.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_fa898241e8",
+          "title": "兴发集团:湖北兴发化工集团股份有限公司关于持股5%以上股东以专项贷款及自有资金增持公司股份计划的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/600141/AN202612271833195451.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_be144cb54e",
+          "title": "宇隆科技:首次公开发行股票并在创业板上市招股说明书",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/301698/AN202612271833199138.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_0e7ff69b56",
+          "title": "宇隆科技:首次公开发行股票并在创业板上市发行结果公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/301698/AN202612271833199139.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_4535eb5173",
+          "title": "新广益:关于部分首次公开发行前已发行股份及首次公开发行战略配售股份上市流通的提示性公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/301687/AN202612271833195259.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_36f48ba429",
+          "title": "新广益:中信证券股份有限公司关于苏州市新广益电子股份有限公司部分首次公开发行前已发行股份及首次公开发行战略配售股份上市流通的核查意见",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [
+            "券商"
+          ],
+          "url": "https://data.eastmoney.com/notices/detail/301687/AN202612271833195286.html",
+          "badge": "★关注",
+          "tier": "normal"
+        },
+        {
+          "id": "n_3f454a81a0",
+          "title": "壹连科技:向不特定对象发行可转换公司债券网上发行中签率及优先配售结果公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/301631/AN202612271833195266.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_5153b52e17",
+          "title": "金禄电子:投资者关系活动记录表",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/301282/AN202612271833195616.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_5685186874",
+          "title": "通灵股份:关于公司股价异动的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/301168/AN202612271833195625.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_418155e30f",
+          "title": "华润材料:关于聘任高级管理人员的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/301090/AN202612271833195261.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_bca8f72217",
+          "title": "华润材料:第三届董事会第九次会议决议公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/301090/AN202612271833195283.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_989092ed90",
+          "title": "罗博特科:H股公告(翌日披露报表)",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/300757/AN202612281833205196.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_bcca1fe704",
+          "title": "岱勒新材:投资者关系活动记录表",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/300700/AN202612271833195623.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_20b688f9cb",
+          "title": "拓斯达:关于召开2027年第一次临时股东会的通知",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/300607/AN202612271833195262.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_d440a3a6ae",
+          "title": "汇中股份:投资者关系活动记录表",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/300371/AN202612271833195615.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_ad2449ff11",
+          "title": "百纳千成:关于公司办公地址变更的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/300291/AN202612271833195269.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_4d09594ce9",
+          "title": "迪安诊断:股东会议事规则(2026年12月)",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/300244/AN202612271833195223.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_864c8fa0d5",
+          "title": "迪安诊断:关于召开2027年第一次临时股东会的通知",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/300244/AN202612271833195243.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_6eb0f00ad5",
+          "title": "迪安诊断:公司章程(2026年12月)",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/300244/AN202612271833195237.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_54aa4d3e8c",
+          "title": "迪安诊断:第六届董事会第二次会议决议公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/300244/AN202612271833195256.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_9cb1ddcb3e",
+          "title": "迪安诊断:关于拟变更公司名称、证券简称、经营范围并修订《公司章程》的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/300244/AN202612271833195290.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_e608301004",
+          "title": "迪安诊断:董事会议事规则(2026年12月)",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/300244/AN202612271833195214.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_73358a98ac",
+          "title": "*ST动力:关于公司股票存在可能因股价低于面值被终止上市的第三次风险提示公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/300152/AN202612271833195263.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_9a4ac51097",
+          "title": "和远气体:关于5%以上股东持股比例被动稀释触及1%刻度的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002971/AN202612271833195227.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_837effa82c",
+          "title": "和远气体:泰和泰(武汉)律师事务所关于《湖北和远气体股份有限公司收购报告书》的法律意见书",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002971/AN202612271833195291.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_24464b4a1d",
+          "title": "和远气体:湖北和远气体股份有限公司关于公司仍符合向特定对象发行股票并上市发行条件的说明",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002971/AN202612271833195280.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_c86f79ab1b",
+          "title": "和远气体:湖北和远气体股份有限公司关于董事、高级管理人员持股情况变动的报告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002971/AN202612271833195253.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_613f7c74f0",
+          "title": "和远气体:关于控股股东及其一致行动人权益变动的提示性公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002971/AN202612271833195219.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_ccf17f9f59",
+          "title": "和远气体:湖北和远气体股份有限公司收购报告书",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002971/AN202612271833195268.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_6f58780663",
+          "title": "和远气体:华林证券股份有限公司关于湖北和远气体股份有限公司2024年度向特定对象发行A股股票上市保荐书",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [
+            "券商"
+          ],
+          "url": "https://data.eastmoney.com/notices/detail/002971/AN202612271833195273.html",
+          "badge": "★关注",
+          "tier": "normal"
+        },
+        {
+          "id": "n_59eeaad910",
+          "title": "和远气体:泰和泰(武汉)律师事务所关于湖北和远气体向特定对象发行股票认购对象免于发出要约事宜法律意见书",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002971/AN202612271833195254.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_71f65f5442",
+          "title": "和远气体:湖北和远气体股份有限公司向特定对象发行股票上市公告书",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002971/AN202612271833195242.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_096dd9ab46",
+          "title": "和远气体:关于向特定对象发行A股股票上市公告书及相关文件披露的提示性公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002971/AN202612271833195251.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_482ea0d45a",
+          "title": "日丰股份:投资者关系活动记录表",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002953/AN202612271833195258.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_5dadab71db",
+          "title": "金时科技:第四届董事会第四次会议决议公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002951/AN202612271833195252.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_d93cf2d404",
+          "title": "金时科技:关于公司内部审计机构负责人离职的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002951/AN202612271833195288.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_41dae42dd8",
+          "title": "金时科技:关于拟为参股公司提供担保的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002951/AN202612271833195239.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_79cfaf78b0",
+          "title": "金时科技:关于房屋租赁暨关联交易的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002951/AN202612271833195238.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_6ccc40a5ed",
+          "title": "光洋股份:非公开发行限售股份上市流通的提示性公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002708/AN202612271833195282.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_2adbd9af4a",
+          "title": "光洋股份:国金证券股份有限公司关于常州光洋轴承股份有限公司非公开发行限售股份上市流通的核查意见",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [
+            "券商"
+          ],
+          "url": "https://data.eastmoney.com/notices/detail/002708/AN202612271833195287.html",
+          "badge": "★关注",
+          "tier": "normal"
+        },
+        {
+          "id": "n_034d142ff5",
+          "title": "*ST冀凯:第五届董事会第十六次会议决议公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002691/AN202612271833195231.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_a30f05a97d",
+          "title": "*ST冀凯:独立董事提名人声明与承诺(冯乃秋)",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002691/AN202612271833195272.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_c76b8d8cb7",
+          "title": "*ST冀凯:董事会议事规则",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002691/AN202612271833195230.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_67d624317b",
+          "title": "*ST冀凯:关于董事会换届选举的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002691/AN202612271833195234.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_06a56c4b64",
+          "title": "*ST冀凯:总经理工作细则",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002691/AN202612271833195247.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_239407ee42",
+          "title": "*ST冀凯:独立董事候选人声明与承诺(高红科)",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002691/AN202612271833195278.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_18fdf8c57f",
+          "title": "*ST冀凯:独立董事候选人声明与承诺(冯乃秋)",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002691/AN202612271833195228.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_bbdbcea9a7",
+          "title": "*ST冀凯:关于召开2027年第一次临时股东会的通知",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002691/AN202612271833195245.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_5bad283ecd",
+          "title": "*ST冀凯:董事会秘书工作细则",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002691/AN202612271833195226.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_4d35130b4c",
+          "title": "*ST冀凯:独立董事提名人声明与承诺(徐超智)",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002691/AN202612271833195246.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_c12d6ffdb2",
+          "title": "*ST冀凯:独立董事候选人声明与承诺(徐超智)",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002691/AN202612271833195217.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_72e9474a93",
+          "title": "*ST冀凯:独立董事提名人声明与承诺(高红科)",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002691/AN202612271833195229.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_78e86515f1",
+          "title": "*ST冀凯:信息披露管理制度",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002691/AN202612271833195279.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_379bdded5e",
+          "title": "海思科:中信证券股份有限公司关于海思科医药集团股份有限公司2025年度向特定对象发行A股股票使用自有资金支付募投项目部分款项并以募集资金等额置换的核查意见",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [
+            "券商"
+          ],
+          "url": "https://data.eastmoney.com/notices/detail/002653/AN202612271833195220.html",
+          "badge": "★关注",
+          "tier": "normal"
+        },
+        {
+          "id": "n_5bcb6fa860",
+          "title": "海思科:关于2025年度向特定对象发行A股股票使用自有资金支付募投项目部分款项并以募集资金等额置换的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002653/AN202612271833195225.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_b53dffde8b",
+          "title": "海思科:关于拟购买房产的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002653/AN202612271833195232.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_cfd78085cb",
+          "title": "海思科:第六届董事会第三次会议决议公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002653/AN202612271833195235.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_66fdb4e872",
+          "title": "中公教育:股票交易异常波动公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002607/AN202612271833195267.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_0b009648c7",
+          "title": "姚记科技:关于“姚记转债”回售的第一次提示性公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002605/AN202612271833195222.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_6c640dfc3b",
+          "title": "*ST步森:关于重大诉讼进展的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002569/AN202612271833195240.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_abff4d8c49",
+          "title": "*ST利源:关于公司股票存在可能因股价低于面值被终止上市的第六次风险提示公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002501/AN202612271833195241.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_ded08851ac",
+          "title": "长高电气:关于全资子公司在国家电网中标的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002452/AN202612271833195617.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_72f4840903",
+          "title": "中南文化:关于现金收购江阴天力控股权重大资产重组的进展公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002445/AN202612271833195236.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_ff80a33c7a",
+          "title": "ST棕榈:要约收购报告书摘要",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002431/AN202612271833195260.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_092d51cf20",
+          "title": "ST棕榈:关于收到要约收购报告书摘要的提示性公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002431/AN202612271833195276.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_86f6026171",
+          "title": "英威腾:公告【092】-关于高级管理人员离任的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002334/AN202612271833195244.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_3eb54a6408",
+          "title": "荣盛发展:股票交易严重异常波动的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002146/AN202612271833195265.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_a75f142eb9",
+          "title": "荣盛发展:关于公司股票存在可能因股价低于面值被终止上市的第六次风险提示公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002146/AN202612271833195277.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_cb099db175",
+          "title": "广东鸿图:关于变更财务总监代行人员的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002101/AN202612271833195624.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_dd4a2e0221",
+          "title": "广东鸿图:第九届董事会第十五次会议决议公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002101/AN202612271833195618.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_31bda97fc9",
+          "title": "凯瑞德:关于董事长、总经理增持公司股份的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002072/AN202612271833195289.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_868fcb4200",
+          "title": "凯瑞德:关于董事长、总经理增持公司股份计划的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/002072/AN202612271833195285.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_d46e0f36de",
+          "title": "德明利:关于与关联方共同投资暨关联交易及签订《战略合作协议》的进展公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/001309/AN202612271833195626.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_636e1edd88",
+          "title": "好上好:关于公司董事和高级管理人员持股情况变动的报告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/001298/AN202612271833195233.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_3426932151",
+          "title": "好上好:深圳市好上好信息科技股份有限公司向特定对象发行股票上市公告书",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/001298/AN202612271833195249.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_45a32e0918",
+          "title": "好上好:国信证券股份有限公司关于深圳市好上好信息科技股份有限公司主板向特定对象发行股票的上市保荐书",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [
+            "券商"
+          ],
+          "url": "https://data.eastmoney.com/notices/detail/001298/AN202612271833195275.html",
+          "badge": "★关注",
+          "tier": "normal"
+        },
+        {
+          "id": "n_d0491b4d27",
+          "title": "好上好:关于向特定对象发行股票上市公告书披露的提示性公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/001298/AN202612271833195271.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_07135b9e47",
+          "title": "好上好:关于控股股东、实际控制人因公司向特定对象发行股票持股比例被动稀释触及1%整数倍的权益变动公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/001298/AN202612271833195250.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_22dc4c5a49",
+          "title": "冀中能源:关于收到《行政处罚事先告知书》的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/000937/AN202612271833196053.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_7fa63c6437",
+          "title": "大亚圣象:关于董事会延期换届的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/000910/AN202612271833195270.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_42f987da6a",
+          "title": "*ST发展:控股股东部分股份司法拍卖流拍的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/000838/AN202612271833195248.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_777185b20f",
+          "title": "*ST发展:关于公司股票异常波动、严重异常波动暨存在可能因股价低于面值被终止上市的第四次风险提示公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/000838/AN202612271833195216.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_0fa31ba8b3",
+          "title": "荣丰控股:荣丰控股集团关于收到要约收购报告书的提示性公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/000668/AN202612271833195284.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_ccc3094b97",
+          "title": "荣丰控股:上海市锦天城(深圳)律师事务所关于《荣丰控股集团股份有限公司要约收购报告书》之法律意见书",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/000668/AN202612271833195218.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_23bdc37b26",
+          "title": "荣丰控股:北京博星证券投资顾问有限公司关于广州昕图企业发展有限公司要约收购荣丰控股集团股份有限公司之财务顾问报告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/000668/AN202612271833195264.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_df36668e50",
+          "title": "荣丰控股:荣丰控股集团关于广州昕图企业发展有限公司要约收购公司股份的申报公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/000668/AN202612271833195281.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_be51fab9f5",
+          "title": "荣丰控股:荣丰控股集团股份有限公司要约收购报告书",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/000668/AN202612271833195221.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_b257c14874",
+          "title": "*ST西旅:关于重整计划资本公积金转增股本实施进展暨公司股票复牌的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/000610/AN202612271833195257.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_7011d93256",
+          "title": "*ST西旅:关于资本公积金转增股本实施后首个交易日开盘参考价调整的提示公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/000610/AN202612271833195274.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_fc8d349757",
+          "title": "*ST西旅:华泰联合证券有限责任公司关于西安旅游股份有限公司调整资本公积金转增股本股权登记日次一交易日股票开盘参考价格的专项意见",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/000610/AN202612271833195215.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_5497d60445",
+          "title": "韶能股份:广东韶能集团股份有限公司第十一届董事会第十一次会议决议公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/000601/AN202612271833195224.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_f2766ec4b9",
+          "title": "韶能股份:关于在印尼设立公司暨投资建设生态纸餐具生产线项目的对外投资公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/000601/AN202612271833195255.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_e1a97973d6",
+          "title": "ST晨鸣:第十一届董事会第五次临时会议决议公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/000488/AN202612271833195765.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_323ffa3b80",
+          "title": "ST晨鸣:关于为控股子公司提供担保的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/000488/AN202612271833195766.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_dbfb80cf80",
+          "title": "ST晨鸣:关于公司获得债务豁免的公告",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/000488/AN202612271833195763.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_134802bfe6",
+          "title": "ST晨鸣:关于召开2027年第一次临时股东会的通知",
+          "source": "东方财富",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://data.eastmoney.com/notices/detail/000488/AN202612271833195764.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_8ba2096359",
+          "title": "中国平安H股公告",
+          "source": "巨潮资讯",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "http://www.cninfo.com.cn/new/disclosure/detail?stockCode=601318&announcementId=1225743494&orgId=9900002221&announcementTime=2026-12-25",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_c8c8c33dbb",
+          "title": "独立董事提名人声明与承诺",
+          "source": "巨潮资讯",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "http://www.cninfo.com.cn/new/disclosure/detail?stockCode=600000&announcementId=1225743462&orgId=gssh0600000&announcementTime=2026-12-25",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_64d2261484",
+          "title": "独立董事候选人声明与承诺",
+          "source": "巨潮资讯",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "http://www.cninfo.com.cn/new/disclosure/detail?stockCode=600000&announcementId=1225743459&orgId=gssh0600000&announcementTime=2026-12-25",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_0407bfdd2a",
+          "title": "上海浦东发展银行股份有限公司董事会2026年第十三次会议决议公告",
+          "source": "巨潮资讯",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "http://www.cninfo.com.cn/new/disclosure/detail?stockCode=600000&announcementId=1225743456&orgId=gssh0600000&announcementTime=2026-12-25",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_167d60cf35",
+          "title": "关于在交易商协会披露《关于2022年度第五期中期票据2026年第二次持有人会议的答复公告》的提示性公告",
+          "source": "巨潮资讯",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "http://www.cninfo.com.cn/new/disclosure/detail?stockCode=000002&announcementId=1225743825&orgId=gssz0000002&announcementTime=2026-12-25",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_77a4c29e0b",
+          "title": "关于在交易商协会披露《关于2022年度第五期中期票据宽限期内本息偿付安排的公告》的提示性公告",
+          "source": "巨潮资讯",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "http://www.cninfo.com.cn/new/disclosure/detail?stockCode=000002&announcementId=1225743824&orgId=gssz0000002&announcementTime=2026-12-25",
+          "badge": null,
+          "tier": "normal"
+        }
+      ]
+    },
+    {
+      "type": "news_group",
+      "id": "b_news_flash",
+      "heading": "快讯",
+      "category": "flash",
+      "source_refs": [
+        "news.flash"
+      ],
+      "total": 29,
+      "items": [
+        {
+          "id": "n_e674aa0660",
+          "title": "西安奕材启动武汉、合肥双基地扩产",
+          "source": "中国证券报",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.cs.com.cn/ssgs/01/2026/12/27/detail_2026122710062265.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_30ef6c34dc",
+          "title": "规划年产能200万台 长虹美菱绵阳洗衣机生产基地正式投产",
+          "source": "中国证券报",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.cs.com.cn/ssgs/01/2026/12/27/detail_2026122710062264.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_5fd8e43606",
+          "title": "SVAC国标与XPU芯片架构双轮筑底 中星微科创板IPO获受理",
+          "source": "中国证券报",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [
+            "半导体"
+          ],
+          "url": "https://www.cs.com.cn/ssgs/01/2026/12/26/detail_2026122610062217.html",
+          "badge": "★关注",
+          "tier": "normal"
+        },
+        {
+          "id": "n_09519fa8e5",
+          "title": "中冶重机五款新品集中亮相 冶金矿山装备出海提速",
+          "source": "中国证券报",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.cs.com.cn/ssgs/01/2026/12/26/detail_2026122610062215.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_76fa1cfe0b",
+          "title": "《北京市“十五五”时期金融业发展规划》发布 做好金融五篇大文章“北京篇章”",
+          "source": "中国证券报",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.cs.com.cn/xwzx/01/2026/12/26/detail_2026122610062208.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_1199516a45",
+          "title": "全国财政工作会议在北京召开",
+          "source": "财政部",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "http://www.mof.gov.cn/zhengwuxinxi/caizhengxinwen/202612/t20261225_4007323.htm",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_54a0affd98",
+          "title": "2025年长三角区域发展指数持续提升 一体化高质量发展扎实推进",
+          "source": "统计局",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.stats.gov.cn/sj/zxfb/202612/t20261227_1966162.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_ee997e98b0",
+          "title": "2025年长三角区域发展指数持续提升 一体...",
+          "source": "统计局",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.stats.gov.cn/sj/zxfb/202612/t20261227_1966162.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_fb458ddcb1",
+          "title": "2026年1—11月份全国规模以上工业企业利润增长14.8%",
+          "source": "统计局",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.stats.gov.cn/sj/zxfb/202612/t20261227_1966160.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_608058c7e4",
+          "title": "2026年1—11月份全国规模以上工业企业利...",
+          "source": "统计局",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.stats.gov.cn/sj/zxfb/202612/t20261227_1966160.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_6f693b96ba",
+          "title": "国家发展改革委召开基础设施REITs工作协调推进会",
+          "source": "发改委",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.ndrc.gov.cn/xwdt/xwfb/202612/t20261225_1410824.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_9446ea1e75",
+          "title": "工业软件加速突破 筑牢新型工业化底座",
+          "source": "央视新闻联播",
+          "time": "19:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": null,
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_aab97bd728",
+          "title": "我国油气产业韧性持续提升 有力保障能源安全",
+          "source": "央视新闻联播",
+          "time": "19:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": null,
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_96a7cde9ef",
+          "title": "总书记的人民情怀 | “促进民营经济健康发展、高质量发展”",
+          "source": "中国政府网",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://www.gov.cn/yaowen/liebiao/202612/content_7089795.htm",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_3db6d1c473",
+          "title": "引领创新 为世界经济开辟更广阔发展空间——深入学习领会习近平主席二十国集团领导人峰会重要讲话述评之三",
+          "source": "中国政府网",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://www.gov.cn/yaowen/liebiao/202612/content_7089788.htm",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_ed65724433",
+          "title": "国投证券总经理廖笑非：以“大投保”格局守住信任，让保护与价值共生",
+          "source": "每日经济新闻",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://www.nbd.com.cn/articles/2026-12-28/4688720.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_4748daeaee",
+          "title": "宁夏再通报“企业盘活烂尾楼后手续被卡”：对平罗县住建局局长王某某予以免职，对其个",
+          "source": "每日经济新闻",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://www.nbd.com.cn/articles/2026-12-28/4688766.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_911ddf3b11",
+          "title": "深圳100跑山赛女子冠军因“充电宝未配充电线”被取消成绩，组委会回应：通讯设备关系参",
+          "source": "每日经济新闻",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://www.nbd.com.cn/articles/2026-12-28/4688704.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_a4dad1684b",
+          "title": "12月25日主动ETF调仓总览",
+          "source": "每日经济新闻",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://www.nbd.com.cn/articles/2026-12-28/4688689.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_f0282faa06",
+          "title": "国家税务总局回应“个人所得税App更名为个人税费”：本次只做了名字和标识的更新，办税",
+          "source": "每日经济新闻",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://www.nbd.com.cn/articles/2026-12-28/4688674.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_60d759dcb3",
+          "title": "日韩股市集体低开 | 日韩股市",
+          "source": "每日经济新闻",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://www.nbd.com.cn/articles/2026-12-28/4688670.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_df6aa65ee3",
+          "title": "多家支付机构银企直连端口遭入侵；SK海力士宣布完成HBM4E的研发并提前启动量产｜全球科",
+          "source": "每日经济新闻",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://www.nbd.com.cn/articles/2026-12-28/4688645.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_8f4398d1fd",
+          "title": "ERP、财务软件与银行直连的安全被AI攻破了！金蝶要求银企服务器立即断电；我国成功发射",
+          "source": "每日经济新闻",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://www.nbd.com.cn/articles/2026-12-28/4688624.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_1ac5138346",
+          "title": "“促进民营经济健康发展、高质量发展”",
+          "source": "人民网财经",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "http://politics.people.com.cn/n1/2026/1228/c461001-40858693.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_f0637655bf",
+          "title": "财米油盐｜鱼油涨价近八成背后，超强厄尔尼诺还会影响什么？",
+          "source": "人民网财经",
+          "time": "00:00（前一日）",
+          "note": null,
+          "tags": [],
+          "url": "https://finance.people.com.cn/n1/2026/1227/c1004-40858536.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_a40fdb352e",
+          "title": "安徽创新发展四记",
+          "source": "人民网财经",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "http://politics.people.com.cn/n1/2026/1228/c461001-40858695.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_93a19f69bf",
+          "title": "哪些证书可享个税专项附加扣除",
+          "source": "人民网财经",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "http://politics.people.com.cn/n1/2026/1228/c461001-40858697.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_7af1aa1643",
+          "title": "外资企业缘何选择扎根重庆？",
+          "source": "人民网财经",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://world.people.com.cn/n1/2026/1228/c1002-40858706.html",
+          "badge": null,
+          "tier": "normal"
+        },
+        {
+          "id": "n_896c8112d5",
+          "title": "年轻人造车，更懂年轻人",
+          "source": "人民网财经",
+          "time": "00:00",
+          "note": null,
+          "tags": [],
+          "url": "https://finance.people.com.cn/n1/2026/1228/c1004-40858731.html",
+          "badge": null,
+          "tier": "normal"
+        }
+      ]
+    },
+    {
+      "type": "markets",
+      "id": "b_markets_us",
+      "heading": "美股与美债汇率",
+      "region": "us",
+      "source_refs": [
+        "us"
+      ],
+      "items": [
+        {
+          "name": "标普500",
+          "display_value": "7430.93",
+          "display_chg": "—",
+          "tone": "flat"
+        },
+        {
+          "name": "纳斯达克",
+          "display_value": "25187.15",
+          "display_chg": "—",
+          "tone": "flat"
+        },
+        {
+          "name": "道琼斯",
+          "display_value": "50539.15",
+          "display_chg": "—",
+          "tone": "flat"
+        },
+        {
+          "name": "费城半导体",
+          "display_value": "9743.25",
+          "display_chg": "—",
+          "tone": "flat"
+        }
+      ]
+    },
+    {
+      "type": "markets",
+      "id": "b_markets_jp",
+      "heading": "日韩收盘",
+      "region": "jp",
+      "source_refs": [
+        "jpkr"
+      ],
+      "items": [
+        {
+          "name": "日经225",
+          "display_value": "60004.68",
+          "display_chg": "-0.40%",
+          "tone": "down"
+        },
+        {
+          "name": "KOSPI",
+          "display_value": "5178.35",
+          "display_chg": "-1.30%",
+          "tone": "down"
+        }
+      ]
+    },
+    {
+      "type": "mapping",
+      "id": "b_mapping",
+      "heading": "A股板块映射参考",
+      "source_refs": [
+        "mapping"
+      ],
+      "items": [
+        {
+          "from": "日经225 -0.40%",
+          "to": "A股设备链",
+          "direction": "negative",
+          "note": null
+        },
+        {
+          "from": "KOSPI -1.30%",
+          "to": "A股存储链",
+          "direction": "negative",
+          "note": null
+        }
+      ]
+    },
+    {
+      "type": "archive_nav",
+      "id": "b_archive_nav",
+      "heading": null,
+      "source_refs": [
+        "archive"
+      ],
+      "prev": null,
+      "next": null,
+      "archive_url": "archive/index.html"
+    }
+  ]
+}
