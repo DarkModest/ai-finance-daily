@@ -1061,3 +1061,130 @@ def test_r_p3_21_fetch_overseas_accepts_explicit_now_and_asof(monkeypatch):
     # Fixed `asof` overrides wall clock so Dec 24 session stays fresh on Dec 28.
     us, _, _, _ = om.fetch_overseas_multi(asof="2026-12-28T18:00:00+08:00")
     assert us["indices"][0]["chg_pct"] is not None
+
+
+# --------------------------------------------------------------------------- #
+# Round 3 Slice B regressions (NR-P2-06, NR-P3-08, R-P1-05, R-P2-15)
+# --------------------------------------------------------------------------- #
+
+
+@pytest.mark.parametrize("raw,prev,chg,exp_pct,exp_bp", [
+    (42.5, 42.3, None, 4.25, 2),
+    (4.25, 4.20, None, 4.25, 5),
+    (4.25, 4.15, None, 4.25, 10),
+    (0, 4.20, None, None, None),
+    (-1, 4.20, None, None, None),
+    (4.25, 0, None, 4.25, None),
+    (4.25, -1, None, 4.25, None),
+    (4.25, None, None, 4.25, None),
+    (4.25, float("nan"), None, 4.25, None),
+    (4.25, float("inf"), None, 4.25, None),
+    (4.25, True, None, 4.25, None),
+    (4.25, False, None, 4.25, None),
+    (15.0, 1.5, None, 15.0, None),
+    (1.2, 12.0, None, 1.2, None),
+    (20.0, 20.1, None, 20.0, None),
+    (20.1, 20.0, None, 2.01, None),
+    (19.9, 2.0, None, 19.9, None),
+    (20.0, 2.0, None, 20.0, None),
+    (14.9, 1.5, None, 14.9, None),
+    (15.1, 1.5, None, 15.1, None),
+    (42.5, 4.20, 0.2, 4.25, None),
+    (None, 4.20, None, None, None),
+    (float("nan"), 4.20, None, None, None),
+    (float("inf"), 4.20, None, None, None),
+    (True, 4.20, None, None, None),
+    (False, 4.20, None, None, None),
+])
+def test_r3_nr_p2_06_us10y_scale_and_positive_matrix(raw, prev, chg, exp_pct, exp_bp):
+    tnx = {"TNX": {"value": raw, "prev_close": prev, "chg": chg, "stale": False}}
+    us = om._build_us_obj(tnx, "2026-12-28T18:00:00+08:00")
+    if exp_pct is None:
+        assert us is None or us["bond_fx"]["us10y_pct"] is None
+        if us is not None:
+            assert us["bond_fx"]["us10y_bp"] is None
+    else:
+        assert us["bond_fx"]["us10y_pct"] == exp_pct
+        assert us["bond_fx"]["us10y_bp"] == exp_bp
+
+
+def test_r3_nr_p2_06_us10y_stale_yields_none_bp():
+    tnx = {"TNX": {"value": 42.5, "prev_close": 42.3, "chg": 0.2, "stale": True}}
+    assert om._build_us_obj(tnx, "2026-12-28T18:00:00+08:00")["bond_fx"]["us10y_bp"] is None
+
+
+@pytest.mark.parametrize("bad_total", [True, False])
+def test_r3_turnover_total_yi_bool_rejected(monkeypatch, bad_total):
+    monkeypatch.setattr(tv, "fetch_prev_turnover", lambda d: {"prev_yi": 8000.0, "date": "2026-12-25"})
+    t = {"total_yi": bad_total, "prev_yi": None, "chg_pct": None}
+    tv.attach_prev_turnover(t, date(2026, 12, 25))
+    assert t["prev_yi"] is None and t["chg_pct"] is None
+
+
+@pytest.mark.parametrize("got_date", [None, "", "   ", "2026-12-24", "bad"])
+def test_r3_attach_prev_turnover_missing_or_empty_date_rejected(monkeypatch, got_date):
+    monkeypatch.setattr(tv, "fetch_prev_turnover", lambda d: {"prev_yi": 8000.0, "date": got_date})
+    t = {"total_yi": 8000.0, "prev_yi": None, "chg_pct": None}
+    tv.attach_prev_turnover(t, date(2026, 12, 25))
+    assert t["prev_yi"] is None and t["chg_pct"] is None
+
+
+@pytest.mark.parametrize("sh_date", ["2026-12-29", "", "2026-02-29", "not-a-date"])
+def test_r3_fetch_live_sh_sz_drops_bad_date_amounts(monkeypatch, sh_date):
+    sina_body = (
+        'var hq_str_sh000001="上证指数,1,2,3,4,5,6,7,8,500000000000,'
+        + ",".join(["0"] * 20) + f',{sh_date},15:00:00,00";\n'
+        'var hq_str_sz399001="深证成指,1,2,3,4,5,6,7,8,600000000000,'
+        + ",".join(["0"] * 20) + ',2026-12-25,15:00:00,00";\n'
+    )
+    monkeypatch.setattr(tv.requests, "get", lambda *a, **k: SimpleNamespace(status_code=200, content=sina_body.encode("gb18030")))
+    out = tv.fetch_live_sh_sz_amounts(target_date=date(2026, 12, 28))
+    assert out == {"sh_yi": None, "sz_yi": 6000.0, "date": "2026-12-25"}
+
+
+def test_r3_run_fetch_turnover_sum_overflow_rejected(tmp_path, cfg, monkeypatch):
+    monkeypatch.setattr(F, "attach_prev_turnover", lambda t, d: t)
+
+    def _no_amt_indices(d):
+        rows = _good_indices(d)
+        for r in rows:
+            r["amount_yi"] = None
+        return rows
+
+    fake = _base_fake_adapters(
+        fetch_indices_akshare=_no_amt_indices,
+        fetch_indices_easyquotation=_no_amt_indices,
+        fetch_indices_akshare_daily=_no_amt_indices,
+        fetch_turnover_amounts=lambda: {"sh_yi": 1e308, "sz_yi": 1e308},
+    )
+    code, data = _run_fetch(tmp_path / "ovf", cfg, fake)
+    assert data["a_share"]["turnover"]["total_yi"] is None
+
+
+def test_r3_push2_reset_regex_connection_scoped():
+    for s in ("please reset cache", "reset password failed", "obj.reset()", "cache reset", "button.reset: clicked"):
+        assert is_push2_block_error(s) is False, s
+    for s in ("connection reset", "Connection reset by peer", "ECONNRESET", "read: connection reset",
+              "push2.eastmoney.com reset", "ConnectionResetError: [WinError 10054] boom"):
+        assert is_push2_block_error(s) is True, s
+
+
+def test_r3_scoped_dict_json_serializable_and_both_extras_isolated():
+    assert isinstance(A.LAST_OVERSEAS_EXTRAS, dict) and isinstance(om.LAST_OVERSEAS_EXTRAS, dict)
+    A.LAST_OVERSEAS_EXTRAS.clear()
+    om.LAST_OVERSEAS_EXTRAS.clear()
+    A.LAST_OVERSEAS_EXTRAS["k"] = 1
+    om.LAST_OVERSEAS_EXTRAS["ok"] = 1
+    assert json.dumps(A.LAST_OVERSEAS_EXTRAS) == '{"k": 1}'
+    assert json.dumps(om.LAST_OVERSEAS_EXTRAS) == '{"ok": 1}'
+    with A.fetch_run_scope():
+        assert json.dumps(A.LAST_OVERSEAS_EXTRAS) == "{}"
+        assert json.dumps(om.LAST_OVERSEAS_EXTRAS) == "{}"
+        A.LAST_OVERSEAS_EXTRAS["in_a"] = 2
+        om.LAST_OVERSEAS_EXTRAS["in_om"] = 2
+        assert json.dumps(A.LAST_OVERSEAS_EXTRAS) == '{"in_a": 2}'
+        assert json.dumps(om.LAST_OVERSEAS_EXTRAS) == '{"in_om": 2}'
+    assert json.dumps(A.LAST_OVERSEAS_EXTRAS) == '{"k": 1}'
+    assert json.dumps(om.LAST_OVERSEAS_EXTRAS) == '{"ok": 1}'
+    A.LAST_OVERSEAS_EXTRAS.clear()
+    om.LAST_OVERSEAS_EXTRAS.clear()

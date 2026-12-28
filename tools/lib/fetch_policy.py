@@ -12,6 +12,107 @@ from tools.lib.title_clean import _unescape_text, clean_news_title
 
 T = TypeVar("T")
 
+
+class ScopedDict(dict):
+    """Real ``dict`` subclass delegating to a ContextVar dict, keeping C storage synced.
+
+    Outside fetch_run_scope() all callers share the fallback dict; inside each
+    fetch_run_scope() context every actor gets its own isolated dict.
+    Underlying dict storage is kept in sync with the active target so C-level
+    consumers (``json.dumps``, ``dict.copy``) always see the active scope's entries.
+    """
+
+    def __init__(self, var_name: str) -> None:
+        super().__init__()
+        self._var: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar(var_name, default=None)
+        self._fallback: dict[str, Any] = {}
+
+    def _target(self) -> dict[str, Any]:
+        cur = self._var.get()
+        return self._fallback if cur is None else cur
+
+    def _sync_storage(self) -> None:
+        dict.clear(self)
+        dict.update(self, self._target())
+
+    def _push(self):
+        token = self._var.set({})
+        self._sync_storage()
+        return token
+
+    def _pop(self, token) -> None:
+        self._var.reset(token)
+        self._sync_storage()
+
+    def __getitem__(self, key: Any) -> Any:
+        return self._target()[key]
+
+    def __setitem__(self, key: Any, value: Any) -> None:
+        self._target()[key] = value
+        self._sync_storage()
+
+    def __delitem__(self, key: Any) -> None:
+        del self._target()[key]
+        self._sync_storage()
+
+    def __contains__(self, key: Any) -> bool:
+        return key in self._target()
+
+    def __iter__(self):
+        return iter(self._target())
+
+    def __len__(self) -> int:
+        return len(self._target())
+
+    def __repr__(self) -> str:
+        return repr(dict(self._target().items()))
+
+    def __eq__(self, other: Any) -> bool:
+        return dict.__eq__(self._target(), other)
+
+    def __ne__(self, other: Any) -> bool:
+        return not self.__eq__(other)
+
+    __hash__ = None  # type: ignore[assignment]
+
+    def get(self, key: Any, default: Any = None) -> Any:
+        return self._target().get(key, default)
+
+    def keys(self):
+        return dict.keys(self._target())
+
+    def items(self):
+        return dict.items(self._target())
+
+    def values(self):
+        return dict.values(self._target())
+
+    def copy(self) -> dict[str, Any]:
+        return dict(self._target())
+
+    def clear(self) -> None:
+        self._target().clear()
+        self._sync_storage()
+
+    def update(self, *args: Any, **kwargs: Any) -> None:
+        self._target().update(*args, **kwargs)
+        self._sync_storage()
+
+    def pop(self, key: Any, *default: Any) -> Any:
+        res = self._target().pop(key, *default)
+        self._sync_storage()
+        return res
+
+    def popitem(self) -> tuple[Any, Any]:
+        res = self._target().popitem()
+        self._sync_storage()
+        return res
+
+    def setdefault(self, key: Any, default: Any = None) -> Any:
+        res = self._target().setdefault(key, default)
+        self._sync_storage()
+        return res
+
 _CAPTCHA_RE = re.compile(
     r"(?i)(captcha|recaptcha|hcaptcha|turnstile|cf-turnstile|cf-chl|"
     r"verify you are human|are you a robot|人机验证|验证您是人类|"
@@ -260,8 +361,8 @@ _PUSH2_POS_RE = re.compile(
 _PUSH2_BLOCKED_RE = re.compile(r"(?<!un)\bblocked\b", re.I)
 _PUSH2_NEG_BLOCKED_RE = re.compile(r"(?i)\b(?:not|never|isn't|is not|wasn't|no longer)\s+(?:\w+\s+){0,2}blocked\b")
 _PUSH2_RESET_RE = re.compile(
-    r"(?i)(connection\s*reset|reset\s+by\s+peer|remote\s+reset|[\s.]reset(?=\s|$|[(\[,:])|"
-    r"远程主机强迫关闭|连接被重置|连接已重置|连接重置)"
+    r"(?i)(connection\s*reset|reset\s+by\s+peer|\beconnreset\b|remote\s+host\s+reset|"
+    r"eastmoney\.com\s+reset|远程主机强迫关闭|连接被重置|连接已重置|连接重置)"
 )
 _PUSH2_BLOCK_EXC_NAMES = frozenset({
     "ConnectionError", "RemoteDisconnected", "ConnectionResetError", "ConnectionAbortedError",

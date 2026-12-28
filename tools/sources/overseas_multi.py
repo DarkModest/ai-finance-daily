@@ -41,6 +41,7 @@ import requests
 
 from tools.lib.constants import TZ_SHANGHAI
 from tools.lib.fetch_policy import (
+    ScopedDict,
     is_push2_block_error,
     is_push2_blocked,
     mark_push2_blocked,
@@ -55,8 +56,11 @@ SINA_REFERER = "https://finance.sina.com.cn"
 HTTP_TIMEOUT = 8
 log = logging.getLogger(__name__)
 EASTMONEY_KLINE_URL = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
-# Module-level dict kept for cross-slice conftest reset semantics (`.clear()`).
-LAST_OVERSEAS_EXTRAS: dict[str, Any] = {}
+_ScopedDict = ScopedDict
+
+
+# Run-scoped dict (also reset via `.clear()` by cross-slice conftest).
+LAST_OVERSEAS_EXTRAS: dict[str, Any] = _ScopedDict("overseas_multi_last_overseas_extras")
 
 
 class BlockedSource(Exception):
@@ -1209,7 +1213,7 @@ def _build_us_obj(filled: dict[str, dict[str, Any]], asof: str) -> dict[str, Any
         # ^TNX quotes yield in percent*10 (e.g. 42.5 -> 4.25%); normalise value and
         # change with the SAME scale factor so us10y_bp is never 10x too large.
         raw = tnx["value"]
-        raw_ok = isinstance(raw, (int, float)) and not isinstance(raw, bool) and math.isfinite(raw)
+        raw_ok = isinstance(raw, (int, float)) and not isinstance(raw, bool) and math.isfinite(raw) and raw > 0
         prev = tnx.get("prev_close")
         prev_ok = (
             isinstance(prev, (int, float)) and not isinstance(prev, bool)
@@ -1220,12 +1224,13 @@ def _build_us_obj(filled: dict[str, dict[str, Any]], asof: str) -> dict[str, Any
             bond_fx["us10y_pct"] = _r(raw / scale, 2)
         chg = tnx.get("chg")
         chg_ok = isinstance(chg, (int, float)) and not isinstance(chg, bool) and math.isfinite(chg)
-        # Require a positive finite prev_close on the same >20 unit scale as raw;
-        # otherwise bp deltas are bogus (zero baseline or mixed 10x scales).
+        # Require positive finite raw/prev_close on the same >20 unit scale, close
+        # in relative ratio (reject 10x mixed scales), and a plausible bp delta.
         if prev_ok and raw_ok and (raw > 20) == (prev > 20) and not tnx.get("stale"):
+            ratio = raw / prev
             delta = chg if chg_ok else (raw - prev)
             bp = (delta / scale) * 100.0
-            if math.isfinite(bp):
+            if 0.8 <= ratio <= 1.25 and math.isfinite(bp) and abs(bp) <= 50.0:
                 bond_fx["us10y_bp"] = int(round(bp))
         if tnx.get("stale"):
             bond_fx["us10y_stale"] = True

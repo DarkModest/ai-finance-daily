@@ -686,7 +686,11 @@ def run_fetch(
         def _pos_finite_amt(v: Any) -> bool:
             return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0
 
-        total_yi = round(sh_amt + sz_amt, 1) if (_pos_finite_amt(sh_amt) and _pos_finite_amt(sz_amt)) else None
+        total_yi = None
+        if _pos_finite_amt(sh_amt) and _pos_finite_amt(sz_amt):
+            _amt_sum = sh_amt + sz_amt
+            if math.isfinite(_amt_sum):
+                total_yi = round(_amt_sum, 1)
         turnover = {"total_yi": total_yi, "prev_yi": None, "chg_pct": None, "scope": "sh_sz"}
         # Previous trading day SH+SZ turnover: Eastmoney klines, official exchange fallback.
         # On closed days / pre-open quotes, index session_date equals cal.prev_trading_day(issue_date),

@@ -22,6 +22,7 @@ log = logging.getLogger(__name__)
 from tools.lib.constants import A_SHARE_INDEX_CODES, A_SHARE_INDICES, TZ_SHANGHAI, US_SYMBOLS
 from tools.lib.fetch_policy import (
     CaptchaError,
+    ScopedDict,
     EmptyDataError,
     NonRetryableError,
     RetryableError,
@@ -44,58 +45,25 @@ _INDUSTRY_BOARDS_CACHE: contextvars.ContextVar[dict[str, tuple[list[dict[str, An
 _PROV_LOCK = threading.RLock()
 
 
-class _ScopedDict(MutableMapping):
-    """Dict-like proxy delegating to a ContextVar dict with a module fallback dict.
-
-    Outside fetch_run_scope() all callers share the fallback dict; inside each
-    fetch_run_scope() context every actor gets its own isolated dict and reset token.
-    """
-
-    def __init__(self, var_name: str) -> None:
-        self._var: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar(var_name, default=None)
-        self._fallback: dict[str, Any] = {}
-
-    def _target(self) -> dict[str, Any]:
-        cur = self._var.get()
-        return self._fallback if cur is None else cur
-
-    def _push(self):
-        return self._var.set({})
-
-    def _pop(self, token) -> None:
-        self._var.reset(token)
-
-    def __getitem__(self, key: Any) -> Any:
-        return self._target()[key]
-
-    def __setitem__(self, key: Any, value: Any) -> None:
-        self._target()[key] = value
-
-    def __delitem__(self, key: Any) -> None:
-        del self._target()[key]
-
-    def __iter__(self):
-        return iter(self._target())
-
-    def __len__(self) -> int:
-        return len(self._target())
-
-    def __repr__(self) -> str:
-        return repr(self._target())
+_ScopedDict = ScopedDict
 
 
 @contextlib.contextmanager
 def fetch_run_scope():
     """Activate per-run adapter caches and push2 breaker scope (isolated per context)."""
+    from tools.sources import overseas_multi as _overseas_multi
+
     token = _INDUSTRY_BOARDS_CACHE.set({})
     t_prov = LAST_SUB_PROVENANCE._push()
     t_extras = LAST_OVERSEAS_EXTRAS._push()
+    t_om_extras = _overseas_multi.LAST_OVERSEAS_EXTRAS._push()
     t_meta = SECTORS_RUN_META._push()
     try:
         with push2_breaker_scope():
             yield
     finally:
         SECTORS_RUN_META._pop(t_meta)
+        _overseas_multi.LAST_OVERSEAS_EXTRAS._pop(t_om_extras)
         LAST_OVERSEAS_EXTRAS._pop(t_extras)
         LAST_SUB_PROVENANCE._pop(t_prov)
         _INDUSTRY_BOARDS_CACHE.reset(token)

@@ -208,15 +208,16 @@ def fetch_live_sh_sz_amounts(target_date: date | None = None) -> dict[str, Any]:
             continue
         m = _SINA_DATE_RE.search(parts[30]) if len(parts) > 30 else _SINA_DATE_RE.search(body[-60:])
         d_str = m.group(0) if m else None
+        d_val = _parse_iso_day(d_str) if d_str else None
+        if d_val is None or d_val > target_day:
+            continue
         if "sh000001" in head:
             out["sh_yi"] = round(amt, 1)
         elif "sz399001" in head:
             out["sz_yi"] = round(amt, 1)
         else:
             continue
-        d_val = _parse_iso_day(d_str) if d_str else None
-        if d_val is not None and d_val <= target_day:
-            dates.append(d_val.isoformat())
+        dates.append(d_val.isoformat())
     out["date"] = max(dates) if dates else None
     return out
 
@@ -232,23 +233,20 @@ def fetch_prev_turnover(prev_date: date) -> dict[str, Any] | None:
 def attach_prev_turnover(turnover: dict[str, Any], prev_date: date | None) -> dict[str, Any]:
     """Fill prev_yi/chg_pct in-place from fetch_prev_turnover; leave None if unavailable/stale."""
     total = turnover.get("total_yi")
-    if prev_date is None or not isinstance(total, (int, float)) or not (math.isfinite(total) and total > 0):
+    if prev_date is None or isinstance(total, bool) or not isinstance(total, (int, float)) or not (math.isfinite(total) and total > 0):
         return turnover
     got = fetch_prev_turnover(prev_date)
     if not got:
         return turnover
     got_date_raw = got.get("date")
-    if got_date_raw is not None and str(got_date_raw).strip() != "":
-        got_d = _parse_iso_day(got_date_raw)
-        if got_d is None or got_d != prev_date:
-            log.warning(
-                "turnover invalid/mismatched prev date: got=%s target=%s",
-                got_date_raw, prev_date.isoformat(),
-            )
-            return turnover
-        got_day = got_d.isoformat()
-    else:
-        got_day = prev_date.isoformat()
+    got_d = _parse_iso_day(got_date_raw)
+    if got_d is None or got_d != prev_date:
+        log.warning(
+            "turnover invalid/mismatched prev date: got=%s target=%s",
+            got_date_raw, prev_date.isoformat(),
+        )
+        return turnover
+    got_day = got_d.isoformat()
     prev_yi = got.get("prev_yi")
     if isinstance(prev_yi, (int, float)) and not isinstance(prev_yi, bool) and math.isfinite(prev_yi) and prev_yi > 0:
         turnover["prev_yi"] = prev_yi
