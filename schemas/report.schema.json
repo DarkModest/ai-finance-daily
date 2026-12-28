@@ -4,7 +4,7 @@
   "title": "AI Finance Daily Report Layer",
   "type": "object",
   "required": ["schema_version", "meta", "blocks"],
-  "additionalProperties": true,
+  "additionalProperties": false,
   "properties": {
     "schema_version": { "type": "string", "pattern": "^1\\." },
     "meta": {
@@ -14,7 +14,7 @@
         "data_ref", "data_hash", "title", "dek", "published_at",
         "sections_present", "disclaimer"
       ],
-      "additionalProperties": true,
+      "additionalProperties": false,
       "properties": {
         "issue_id": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}\\.(morning|evening|single)$" },
         "issue_date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
@@ -37,7 +37,7 @@
       "items": {
         "type": "object",
         "required": ["type", "id", "source_refs"],
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "type": {
             "type": "string",
@@ -46,8 +46,92 @@
           "id": { "type": "string", "minLength": 1 },
           "heading": { "type": ["string", "null"] },
           "kicker": { "type": ["string", "null"] },
-          "source_refs": { "type": "array", "items": { "type": "string" } }
-        }
+          "source_refs": { "type": "array", "items": { "type": "string" } },
+          "cells": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": { "type": "string" },
+                "display": { "type": "string" },
+                "delta_display": { "type": ["string", "null"] },
+                "tone": { "type": ["string", "null"] },
+                "ref": { "type": ["string", "null"] }
+              }
+            }
+          },
+          "clues": { "type": "array", "items": { "type": "string" } },
+          "lede": { "type": "string" },
+          "edit_note": { "type": ["string", "null"] },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sector_id": { "type": ["string", "null"] },
+                "name": { "type": ["string", "null"] },
+                "display_chg": { "type": ["string", "null"] },
+                "display_value": { "type": ["string", "null"] },
+                "leader": { "type": ["string", "null"] },
+                "leaders": { "type": "array" },
+                "badge": { "type": ["string", "null"] },
+                "ref": { "type": ["string", "null"] },
+                "rank": { "type": ["integer", "null"] },
+                "news_ids": { "type": "array" },
+                "tags": { "type": "array" },
+                "is_watch": { "type": "boolean" },
+                "category": { "type": ["string", "null"] },
+                "tone": { "type": ["string", "null"] },
+                "from": { "type": ["string", "null"] },
+                "to": { "type": ["string", "null"] },
+                "direction": { "type": ["string", "null"] },
+                "note": { "type": ["string", "null"] },
+                "id": { "type": ["string", "null"] },
+                "title": { "type": "string" },
+                "source": { "type": "string" },
+                "time": { "type": "string" },
+                "tier": { "type": ["string", "null"] },
+                "url": { "type": ["string", "null"], "pattern": "^https?://" }
+              }
+            }
+          },
+          "category": { "type": "string", "enum": ["policy", "macro", "company", "flash"] },
+          "total": { "type": "integer", "minimum": 0 },
+          "region": { "type": ["string", "null"] },
+          "prev": { "type": ["object", "string", "null"] },
+          "next": { "type": ["object", "string", "null"] },
+          "archive_url": { "type": "string" }
+        },
+        "allOf": [
+          {
+            "if": { "properties": { "type": { "const": "overview" } }, "required": ["type"] },
+            "then": { "required": ["lede", "cells"] }
+          },
+          {
+            "if": { "properties": { "type": { "const": "watchlist" } }, "required": ["type"] },
+            "then": { "required": ["items"] }
+          },
+          {
+            "if": { "properties": { "type": { "const": "mainlines" } }, "required": ["type"] },
+            "then": { "required": ["items"] }
+          },
+          {
+            "if": { "properties": { "type": { "const": "markets" } }, "required": ["type"] },
+            "then": { "required": ["items", "region"] }
+          },
+          {
+            "if": { "properties": { "type": { "const": "mapping" } }, "required": ["type"] },
+            "then": { "required": ["items"] }
+          },
+          {
+            "if": { "properties": { "type": { "const": "news_group" } }, "required": ["type"] },
+            "then": { "required": ["category", "items"] }
+          },
+          {
+            "if": { "properties": { "type": { "const": "archive_nav" } }, "required": ["type"] },
+            "then": { "required": ["archive_url"] }
+          }
+        ]
       }
     }
   }

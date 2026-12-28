@@ -1,6 +1,14 @@
 # Slice C — 海外行情多源适配 + owner 侧 exit=20 冒烟诊断
 
-- 仓库：`F:\git-repo\ai-finance-daily`（git main，HEAD `ba79ff0`）
+> **【过期 / 历史存档说明（2026-12-28 全仓审查 `R-P2-32` 标注）】**
+> 本文记录的是 **2026-12-24 14:1x（Asia/Shanghai）、历史提交 `ba79ff0`** 时的一次性冒烟与多源诊断结果，**不是当前流水线现状描述**。
+> 后续代码已发生以下关键变化，文中与之冲突的结论均已过期：
+> - 全站 LLM 已切换为唯一的 **SenseNova `sensenova-6.9-flash`**（环境变量 `SENSENOVA_API_KEY`，`timeout_sec: 60`），`rule_fallback` 与 `a6api` 均已移除；LLM 失败时返回 `mode="failed"` 并由页面显式展示失败横幅，**不存在机械/规则摘要兜底**。
+> - A 股**指数侧已移除 `efinance`**（仅主力资金净流入兜底 `_main_flow_efinance()` 有意保留 `efinance`）；海外源链、板块全行业抓取（不再固定截断 20 条）、多源新闻与 `push2` 熔断/降级策略均已演进，文中 §7 的链路顺序与行号（如 `fetch.py` 522–528）为当时快照。
+> - 当前页面固定为 **7 节**（新增 `02 今日要闻`），资金卡**不展示南向资金**（仅北向成交额/成交额非净买入）；`config.yaml` 海外符号不含 `^TYX`/`^IRX`/`^KQ11`。
+> 下文保留的终端输出与失败数字是真实历史证据，未做篡改；引用其中的链路或状态结论时请以当前代码与 `README.md` 为准。
+
+- 仓库：`F:\git-repo\ai-finance-daily`（历史采集时 git main，HEAD `ba79ff0`；非当前分支 HEAD）
 - 解释器：`F:\git-repo\ai-finance-daily\.venv\Scripts\python.exe`（Python 3.12.13）
 - 依赖：akshare 1.20.94 · yfinance 1.9.0 · pandas 3.1.2 · requests 2.34.2
 - 采集环境时间：2026-12-24 14:1x（Asia/Shanghai）
@@ -9,6 +17,8 @@
 ---
 
 ## 1. 真实运行摘要（本次 owner 冒烟，来自 `.runtime/runs/latest-2026-12-24-evening.json`）
+
+> 【历史存档】以下为 2026-12-24 14:1x 冒烟输出快照，不能代表当前运行的 `indices/sectors/news/jpkr/data_status` 表现。
 
 ```
 exit_code=20  data_status=partial
@@ -124,6 +134,8 @@ $ PYTHONUTF8=1 .venv/Scripts/python.exe -c "print('中文测试')" | xxd
 
 ## 7. fetch 链路 / gate 规则 / 为何 exit=20
 
+> 【部分过期 · 历史存档】§7.1 的源链顺序（如「A 股指数 akshare spot → efinance → easyquotation」「板块截断到 20 条」「新闻 CLS 主 → 东财 em_news 兜底」）与行号引用（`fetch.py` 522–528）反映 `ba79ff0` 时期实现；指数侧 `efinance` 后续已移除，板块全行业与多源新闻链路亦已调整。§7.2 日历 gate 原则仅作当时参考，具体以 `tools/lib/calendar_gate.py` 当前代码为准。
+
 ### 7.1 `tools/fetch.py::run_fetch` 顶层链路（按阶段）
 
 1. **锁**：`FileLock(.runtime/locks/<date>-<slot>.lock)`，忙 → `EXIT_LOCK_BUSY=50`；陈旧锁回收。
@@ -169,6 +181,8 @@ else:
 ---
 
 ## 8. 本切片实测：6 条源链实际可用性（逐组）
+
+> 【历史存档】本节网络实测结果与 `provenance` 样本为 2026-12-24 出口网络与源端限流状态下的观测；各源端点可用性随时间与出口 IP 变化，且后续海外新鲜度/熔断逻辑已更新（如美债 10Y 通过 `TNX` 多源获取，`^TYX`/`^IRX`/`^KQ11` 不在当前配置符号内）。
 
 `tools/sources/overseas_multi.py` 按序尝试：Yahoo chart → Stooq → sina → tencent → akshare/push2 → yfinance，逐符号「首个成功即用」。以下为本次真实网络实测（`-X utf8`）：
 

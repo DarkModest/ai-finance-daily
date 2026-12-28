@@ -6,20 +6,24 @@
 
 ## 数据来源与更新机制
 
-- **行情/指数**：AkShare、东方财富、新浪财经、腾讯行情等公开接口；失败时按数据源链路降级，缺失字段标 `—`，绝不补 0。
-- **新闻**：财联社、东方财富、新浪财经、澎湃、央视等公开 RSS/接口，经财经相关性门控与标题清洗后进入日报。
+- **行情/指数**：AkShare、东方财富（push2 直连）、新浪财经、腾讯行情等公开接口；失败时按数据源链路降级，缺失字段标 `—`，绝不补 0。指数侧已移除 `efinance` 源（不在指数降级链中）；`efinance` 仅保留在主力资金净流入的兜底函数 `_main_flow_efinance()`（push2 fflow → akshare → `efinance` 实时行情主力净流入求和，见 `R-P3-08`）。
+- **海外行情**：优先 `overseas_multi` 多源链（Yahoo/Stooq/新浪/腾讯/push2 直连等）与 `yfinance` / `akshare.global` 兜底；配置符号仅含美股宽基（`^GSPC`/`^IXIC`/`^DJI`/`^SOX`）、美债 10Y `^TNX`、美元指数 `DX-Y.NYB`、日经 `^N225`、韩国 KOSPI `^KS11`，不配置 `^TYX`/`^IRX`/`^KQ11`（无对应口径源时如实标 `null`/`—`，不编造）。
+- **资金口径**：资金卡展示「北向成交额」（标注「成交额（非净买入）」）与主力资金净额，不展示南向资金净买入卡片或南向线索文案。
+- **新闻**：财联社、东方财富、新浪财经、金十数据、巨潮/交易所公告、澎湃、央视等公开 RSS/接口，经财经相关性门控、去重与时间窗过滤后进入日报。
+- **大模型（今日要闻）**：全站唯一 LLM 为 SenseNova **`sensenova-6.9-flash`**（`provider: openai_compatible`，`base_url: https://token.sensenova.cn/v1`），通过环境变量 **`SENSENOVA_API_KEY`** 提供密钥（支持运行时读取 gitignored `.env`，真实环境变量优先），`llm.timeout_sec: 60`。`news_rank` 通过 `use_llm: llm` 复用该全局配置，不单独配置模型。原 `rule_fallback` 机械兜底与 `a6api` 网关均已移除：LLM 未配置、缺 key、超时、HTTP 错误或坏 JSON 时，`news_rank` 返回 `mode="failed"`、`status="error"`、`items=[]`、`llm_available=false`，页面顶部与 `02 今日要闻` 区块显式渲染 `LLM 生成失败` 告警横幅（`role="alert"`），**绝不降级生成规则兜底摘要**。
 - **更新机制**：数据抓取与渲染在本地/受控环境执行，工作日按早刊/晚刊生成；生成后的静态站点通过 GitHub Actions 部署 `public/` 到 GitHub Pages。仓库不保存抓取原始数据目录 `data/fetched/`。
 
-## 页面结构（与原型及规划对齐）
+## 页面结构（与模板 `templates/issue.html.j2` 对齐）
 
-严格按以下六节顺序渲染：
+严格按以下七节顺序渲染（节号与 `h2` 标题取自模板）：
 
 1. `01 盘面总览`（五大宽基指数、涨跌家数分布、量能与昨日对比、资金/情绪）
-2. `02 我的关注`（置顶墨色专区：半导体、光伏、创新药、券商；正文相关处标 `★关注`）
-3. `03 动态主线`（主线行业全展开、龙头、看点、编辑观察与跳转锚点）
-4. `04 全量快讯清单`（政策 / 宏观 / 公司公告 / 快讯 四类折叠分组，全量保留不删减）
-5. `05 美日韩市场`（美股、美债与汇率、日韩股市 + A 股板块映射参考）
-6. `06 365 天归档`（关键词搜索、刊次/行业筛选、分页、上一期/下一期步进）
+2. `02 今日要闻`（LLM 辅助筛选的精选要闻卡片；LLM 失败时显示显式失败横幅，无要闻且非失败时提示无重大基本面要闻）
+3. `03 我的关注`（置顶墨色专区：半导体、光伏、创新药、券商；正文相关处标 `★关注`）
+4. `04 动态主线行业`（主线行业全展开、龙头、看点与跳转锚点）
+5. `05 全量快讯清单`（政策 / 宏观 / 公司公告 / 快讯 四类折叠分组，全量保留不删减）
+6. `06 美日韩`（美股、美债收益率与汇率、日韩股市 + A 股板块映射参考）
+7. `07 365 天归档`（关键词搜索、刊次/行业筛选、分页、上一期/下一期步进）
 
 ## 环境要求与依赖
 
@@ -48,11 +52,12 @@ tools/
   fetch.py                     # 抓数编排、gate、重试退避熔断、原子落盘
   validate.py                  # A/B 组 schema、数字回查零容差、禁词与渲染门禁
   render.py                    # 静态站点渲染（内联 report.json，file:// 可开）
+  rank_news.py                 # 今日要闻筛选（唯一 LLM：SenseNova；失败显式告警，无规则文案兜底）
   build_archive_index.py       # 扫描磁盘生成 archive/index.json 与 365 天滚动清理
   publish.py                   # 默认 preview-only；FIN_DAILY_PUBLISH=1 才允许白名单提交
-  notify.py                    # 离线卡片格式化（6/7/8 行）与脱敏检查
+  notify.py                    # 离线卡片格式化（行数受 card_lines 约束）与脱敏检查
   lib/                         # 配置、日历 gate、日志脱敏、锁、原子写、禁词与数据校验
-  sources/                     # akshare / efinance / easyquotation / cls / yfinance 适配层
+  sources/                     # akshare / efinance(仅资金流兜底) / easyquotation / news_cn / overseas_multi 适配层
 data/fetched/                  # 抓取数据事实层（本地生成）
 content/issues/                # 报告展示层 JSON（本地生成）
 public/                        # Pages 托管产物根（含 .nojekyll）
