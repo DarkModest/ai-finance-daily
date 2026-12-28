@@ -207,17 +207,15 @@
           {% set cap = (data.a_share.capital or {}) if data.a_share else {} %}
           {% set mny = cap.get('main_net_yi') %}
           {% set mny_ok = mny is number and mny is not boolean and mny == mny and mny|abs < 1e308 %}
+          {% set disp_mny = (0.0 if (mny_ok and (mny|abs) < 0.05) else mny) if mny_ok else none %}
           {% set mns = (cap.get('main_net_source') or cap.get('main_source') or '')|string|lower %}
           {% set mny_tencent = 'tencent' in mns or 'gtimg' in mns %}
-          <div class="stat">
+          <div class="stat" data-quote-main-flow>
             <div class="stat-k meta">资金</div>
             <dl class="kv">
+              <div class="main-flow-row" data-quote-main-flow-row><dt>主力净流入<span class="tag" style="margin-left:4px" title="腾讯口径与东财口径不同，不可直接混比" data-quote-main-flow-tag{% if not mny_tencent %} hidden{% endif %}>腾讯口径</span><span class="main-flow-stale meta" data-quote-main-flow-stale hidden>（延迟）</span></dt><dd class="{{ chgcls(disp_mny) }}" data-quote-main-flow-value>{{ '%+.1f 亿'|format(disp_mny) if mny_ok else '—' }}</dd></div>
               <div><dt>北向成交额</dt><dd>{{ '%.1f 亿'|format(north_turnover_yi) if north_turnover_yi is not none else '—' }}</dd></div>
-              {% if mny_ok %}
-              <div><dt>主力净流入{% if mny_tencent %}<span class="tag" style="margin-left:4px" title="腾讯口径与东财口径不同，不可直接混比">腾讯口径</span>{% endif %}</dt><dd>{{ '%+.1f'|format(mny) }} 亿</dd></div>
-              {% endif %}
             </dl>
-            <p class="stat-sub meta">成交额（非净买入）{% if north_turnover_date is defined and north_turnover_date %} · 截至 {{ north_turnover_date }}{% endif %}</p>
           </div>
         </aside>
 

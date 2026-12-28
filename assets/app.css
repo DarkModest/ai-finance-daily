@@ -1656,6 +1656,9 @@ h2,.sec-head h2,.watch-head h2{margin:0;font-family:var(--serif);font-weight:900
 /* ---------- 实时行情状态提示 ---------- */
 .quote-live-status{color:var(--muted);font-variant-numeric:tabular-nums lining-nums;white-space:nowrap}
 .quote-live-status.is-stale{opacity:.85}
+.main-flow-stale{font-size:12px;font-weight:400;color:var(--muted);margin-left:4px}
+.main-flow-row.is-stale [data-quote-main-flow-value]{opacity:.75}
+[data-quote-main-flow].is-stale .main-flow-tag{opacity:.8}
 #overview .ov-asof{margin:0 0 0 auto;text-align:right;flex:none}
 
 /* ---------- 今日要闻 LLM 失败显式提示（无机械降级） ---------- */

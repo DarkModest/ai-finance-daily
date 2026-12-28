@@ -249,13 +249,16 @@ def test_owner_v2_revision_overview_and_wire(tmp_path):
     tape_names = re.findall(r'class="t-nm ticker">([^<]+)<', tape)
     assert tape_names == ["上证指数", "科创综指", "创业板指", "标普500", "纳斯达克", "费城半导体", "日经225", "KOSPI"]
     assert "赚钱效应" not in ov and "封板率" not in ov and "最高连板" not in ov
-    assert "北向净流入" not in ov and "南向净流入" not in ov and "主力净流入" not in ov
-    assert "北向成交额" in ov and "成交额（非净买入）" in ov and "总净流入" not in ov
+    assert "北向净流入" not in ov and "南向净流入" not in ov and "南向" not in ov
+    assert "成交额（非净买入）" not in ov and "总净流入" not in ov
     assert "165 板块热力带" not in html and 'class="heat-grid"' not in html
     assert "dist-rows" in ov  # 直方图保留
 
-    # 资金区只保留北向成交额（成交额（非净买入）），净流入子块已删除
-    assert "资金 · 净流入" not in ov and "总净流入" not in ov
+    # 资金卡第一行主力净流入（含腾讯口径轻量徽标），第二行北向成交额，底部说明已删除
+    fund_html = ov.split('data-quote-main-flow', 1)[1].split('</aside>', 1)[0]
+    assert "主力净流入" in fund_html and "腾讯口径" in fund_html
+    assert fund_html.index("主力净流入") < fund_html.index("北向成交额")
+    assert "data-quote-main-flow-value" in fund_html and "成交额（非净买入）" not in fund_html
 
     # Dirty real-data items cleaned in rendered HTML
     assert "-->" not in ov_clean
