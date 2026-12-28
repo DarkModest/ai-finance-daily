@@ -204,10 +204,18 @@
             <p class="stat-sub meta" data-quote-turnover-sub><span class="turnover-empty"{% if t_yest_same is not none or t_prev_chg is not none %} hidden{% endif %}>—</span><span class="turnover-prev-chg {{ chgcls(disp_prev_chg) }}"{% if t_prev_chg is none %} hidden{% endif %}{% if t_prev_chg is not none and t_prev_date %} title="对比前交易日 {{ t_prev_date }}"{% endif %}>较前日 <span data-quote-turnover-prev-chg>{% if t_prev_chg is not none %}{{ '%+.1f%%'|format(disp_prev_chg) }}{% else %}—{% endif %}</span></span><span class="turnover-same"{% if t_yest_same is none %} hidden{% endif %}>昨日同期 <span data-quote-turnover-yest-same>{% if t_yest_same is not none %}{{ '%.1f'|format(t_yest_same) }} 亿{% else %}—{% endif %}</span></span><span class="turnover-sep"{% if t_yest_same is none %} hidden{% endif %}> · </span><span class="turnover-chg {{ chgcls(disp_chg) }}"{% if t_yest_same is none %} hidden{% endif %}>较昨日同期 <span data-quote-turnover-chg>{% if t_chg is not none %}{{ '%+.2f%%'|format(disp_chg) }}{% else %}—{% endif %}</span></span></p>
             <p class="turnover-full meta">昨日全天 <span data-quote-turnover-yest-full>{% if t_yest_full is not none %}{{ '%.1f'|format(t_yest_full) }} 亿{% else %}—{% endif %}</span></p>
           </div>
+          {% set cap = (data.a_share.capital or {}) if data.a_share else {} %}
+          {% set mny = cap.get('main_net_yi') %}
+          {% set mny_ok = mny is number and mny is not boolean and mny == mny and mny|abs < 1e308 %}
+          {% set mns = (cap.get('main_net_source') or cap.get('main_source') or '')|string|lower %}
+          {% set mny_tencent = 'tencent' in mns or 'gtimg' in mns %}
           <div class="stat">
             <div class="stat-k meta">资金</div>
             <dl class="kv">
               <div><dt>北向成交额</dt><dd>{{ '%.1f 亿'|format(north_turnover_yi) if north_turnover_yi is not none else '—' }}</dd></div>
+              {% if mny_ok %}
+              <div><dt>主力净流入{% if mny_tencent %}<span class="tag" style="margin-left:4px" title="腾讯口径与东财口径不同，不可直接混比">腾讯口径</span>{% endif %}</dt><dd>{{ '%+.1f'|format(mny) }} 亿</dd></div>
+              {% endif %}
             </dl>
             <p class="stat-sub meta">成交额（非净买入）{% if north_turnover_date is defined and north_turnover_date %} · 截至 {{ north_turnover_date }}{% endif %}</p>
           </div>
@@ -565,7 +573,7 @@
             {% for l in group %}
             <article class="leader-card">
               <div class="lc-top"><span class="lc-name">{{ l.name }}</span><span class="lc-code">{{ l.code }}</span></div>
-              <div class="lc-row"><span class="lc-val num">{{ '%.2f'|format(l.value) if l.value is not none else '—' }}</span><span class="lc-chg {{ chgcls(l.chg_pct) }}">{{ pct(l.chg_pct) }}</span></div>
+              <div class="lc-row"><span class="lc-val num">{{ '%.2f'|format(l.value) if l.value is not none else '—' }}</span><span class="lc-chg {{ chgcls(l.chg_pct) }}">{{ pct(l.chg_pct) }}{% if l.stale %}<span class="gl-sub">{{ l.session_date if l.session_date else '延迟' }}</span>{% endif %}</span></div>
             </article>
             {% endfor %}
           </div>
