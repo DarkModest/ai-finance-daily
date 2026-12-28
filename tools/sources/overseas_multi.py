@@ -1131,14 +1131,90 @@ def fetch_overseas_multi(
     return us_obj, jpkr_obj, extras, provenance
 
 
-def _weekdays_between(start_d: date, end_d: date) -> int:
-    """Count Mon-Fri weekdays strictly between ``start_d`` and ``end_d``."""
+def _nth_weekday_of_month(year: int, month: int, weekday: int, nth: int) -> date:
+    first = date(year, month, 1)
+    offset = (weekday - first.weekday()) % 7
+    return first + timedelta(days=offset + 7 * (nth - 1))
+
+
+def _last_weekday_of_month(year: int, month: int, weekday: int) -> date:
+    nxt = date(year, month + 1, 1) if month < 12 else date(year + 1, 1, 1)
+    last = nxt - timedelta(days=1)
+    return last - timedelta(days=(last.weekday() - weekday) % 7)
+
+
+def _easter_sunday(year: int) -> date:
+    """Anonymous Gregorian computus for Easter Sunday (used for Good Friday)."""
+    a = year % 19
+    b, c = divmod(year, 100)
+    d, e = divmod(b, 4)
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = divmod(c, 4)
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    month = (h + l - 7 * m + 114) // 31
+    day = ((h + l - 7 * m + 114) % 31) + 1
+    return date(year, month, day)
+
+
+def _observed_fixed_holiday(year: int, month: int, day: int) -> date:
+    d = date(year, month, day)
+    if d.weekday() == 5:  # Saturday -> observed Friday (may fall in prior year for Jan 1)
+        return d - timedelta(days=1)
+    if d.weekday() == 6:  # Sunday -> observed Monday
+        return d + timedelta(days=1)
+    return d
+
+
+_US_HOLIDAY_CACHE: dict[int, frozenset[date]] = {}
+
+
+def _us_market_holidays(year: int) -> frozenset[date]:
+    """NYSE/Nasdaq full-day closures (incl. observed dates and Good Friday)."""
+    cached = _US_HOLIDAY_CACHE.get(year)
+    if cached is not None:
+        return cached
+    holidays = {
+        _observed_fixed_holiday(year, 1, 1),          # New Year's Day
+        _nth_weekday_of_month(year, 1, 0, 3),         # MLK Day
+        _nth_weekday_of_month(year, 2, 0, 3),         # Presidents' Day
+        _easter_sunday(year) - timedelta(days=2),     # Good Friday
+        _last_weekday_of_month(year, 5, 0),           # Memorial Day
+        _observed_fixed_holiday(year, 6, 19),         # Juneteenth
+        _observed_fixed_holiday(year, 7, 4),          # Independence Day
+        _nth_weekday_of_month(year, 9, 0, 1),         # Labor Day
+        _nth_weekday_of_month(year, 11, 3, 4),        # Thanksgiving (4th Thu)
+        _observed_fixed_holiday(year, 12, 25),        # Christmas Day
+    }
+    # New Year's Day of year+1 falling on Saturday is observed on Dec 31 of `year`.
+    ny_next = date(year + 1, 1, 1)
+    if ny_next.weekday() == 5:
+        holidays.add(date(year, 12, 31))
+    res = frozenset(holidays)
+    _US_HOLIDAY_CACHE[year] = res
+    return res
+
+
+def _is_us_trading_day(d: date) -> bool:
+    if d.weekday() >= 5:
+        return False
+    if d in _us_market_holidays(d.year):
+        return False
+    if d.month == 12 and d in _us_market_holidays(d.year + 1):
+        return False
+    return True
+
+
+def _us_trading_days_between(start_d: date, end_d: date) -> int:
+    """Count US market trading sessions strictly between ``start_d`` and ``end_d``."""
     if end_d <= start_d:
         return 0
     cur = start_d + timedelta(days=1)
     n = 0
     while cur < end_d:
-        if cur.weekday() < 5:
+        if _is_us_trading_day(cur):
             n += 1
         cur += timedelta(days=1)
     return n
@@ -1151,14 +1227,19 @@ def _apply_freshness(
     *,
     now: datetime | date | None = None,
 ) -> None:
-    """Mark a quote stale (blank its change) when its session gap is too large.
+    """Mark a quote stale (blank its change) only after too many missed US trading sessions.
 
-    Uses intervening weekdays (Mon-Fri) rather than raw calendar days so a
-    Christmas/weekend span (Thu 2026-12-24 -> Mon 2026-12-28 = 1 intervening weekday)
-    does not clear a valid Friday-before-holiday close, while genuinely stale
-    multi-day-old prints still get flagged and ``stale`` propagated.
-    ``max_age_days`` is retained as the parameter name for compatibility (unit:
-    intervening weekdays). ``now`` optionally overrides the reference clock/date.
+    Counts intervening US market trading days (Mon-Fri excluding NYSE/Nasdaq full-day
+    holidays such as Christmas, New Year's Day, Thanksgiving, Good Friday, MLK,
+    Presidents' Day, Memorial Day, Juneteenth, Independence Day, Labor Day) rather
+    than raw calendar days or plain weekdays. Reference date itself is excluded
+    because US session may still be pre-open when the report builds (18:00 CST).
+
+    When ``max_age_days`` intervening US trading sessions have already elapsed
+    (``>= max_age_days``) the quote has missed multiple full trading sessions and
+    is marked ``stale=True`` with ``chg``/``chg_pct`` cleared (never faked to 0).
+    Holiday/weekend spans of 4-5 calendar days have 0-1 intervening trading sessions
+    and keep valid ``chg``/``chg_pct`` (and therefore valid ``us10y_bp``).
     """
     if now is not None:
         asof_d = now.date() if isinstance(now, datetime) else now
@@ -1181,10 +1262,12 @@ def _apply_freshness(
             sd_d = date.fromisoformat(str(sd)[:10])
         except ValueError:
             continue
-        if _weekdays_between(sd_d, asof_d) > max_age_days:
+        if _us_trading_days_between(sd_d, asof_d) >= max_age_days:
             q["stale"] = True
             q["chg"] = None
             q["chg_pct"] = None
+        else:
+            q.pop("stale", None)
 
 
 def _build_us_obj(filled: dict[str, dict[str, Any]], asof: str) -> dict[str, Any] | None:
@@ -1275,7 +1358,15 @@ def _build_extras(filled: dict[str, dict[str, Any]]) -> dict[str, list[dict[str,
         if not q:
             continue
         leaders.append(
-            {"code": spec.key, "name": spec.name, "value": q["value"], "chg_pct": q["chg_pct"], "region": spec.region}
+            {
+                "code": spec.key,
+                "name": spec.name,
+                "value": q["value"],
+                "chg_pct": q["chg_pct"],
+                "region": spec.region,
+                "stale": bool(q.get("stale", False)),
+                "session_date": q.get("session_date"),
+            }
         )
     commodities: list[dict[str, Any]] = []
     for spec in COMMODITY:
