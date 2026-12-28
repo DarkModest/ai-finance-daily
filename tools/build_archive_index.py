@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import shutil
 import sys
@@ -20,22 +21,47 @@ from tools.lib.io_utils import atomic_write_json
 
 _DATE_DIR_RE = re.compile(r"^\d{4}/\d{2}/\d{2}$")
 _SLOT_NAME_RE = re.compile(r"^(morning|evening|single)$")
+_ISSUE_ID_RE = re.compile(r"^\d{4}-\d{2}-\d{2}\.(morning|evening|single)$")
 _EDITION_ORDER = {"evening": 0, "single": 1, "morning": 2}
 
 
-def _collect_sectors(report: dict[str, Any], watchlist_sectors: list[str]) -> list[str]:
+def _parse_news_total(block: dict[str, Any]) -> int | None:
+    items = block.get("items")
+    default = len(items) if isinstance(items, list) else 0
+    raw = block.get("total", default)
+    if raw is None:
+        return default
+    if isinstance(raw, bool):
+        return None
+    if isinstance(raw, int):
+        return raw
+    if isinstance(raw, float):
+        return int(raw) if math.isfinite(raw) else None
+    if isinstance(raw, str):
+        try:
+            return int(raw.strip())
+        except ValueError:
+            return None
+    return None
+
+
+def _collect_sectors(blocks: list[dict[str, Any]], watchlist_sectors: list[str]) -> list[str]:
     found: list[str] = []
-    for b in report.get("blocks") or []:
-        if b.get("type") == "mainlines":
-            for it in b.get("items") or []:
-                for t in it.get("tags") or []:
-                    if t not in found:
-                        found.append(t)
-        elif b.get("type") == "news_group":
-            for it in b.get("items") or []:
-                for t in it.get("tags") or []:
-                    if t not in found:
-                        found.append(t)
+    for b in blocks:
+        if b.get("type") not in ("mainlines", "news_group"):
+            continue
+        items = b.get("items")
+        if not isinstance(items, list):
+            continue
+        for it in items:
+            if not isinstance(it, dict):
+                continue
+            tags = it.get("tags")
+            if not isinstance(tags, list):
+                continue
+            for t in tags:
+                if t not in found:
+                    found.append(t)
     if not found:
         found.extend(watchlist_sectors[:3])
     return found[:6]
@@ -76,15 +102,29 @@ def scan_entries(public_dir: str | Path, watchlist_sectors: list[str] | None = N
         if not isinstance(rmeta, dict):
             rmeta = {}
         date_str = date_rel.replace("/", "-")
+        raw_issue_id = rmeta.get("issue_id")
         raw_date = str(rmeta.get("issue_date") or date_str)
         issue_date = raw_date if re.fullmatch(r"\d{4}-\d{2}-\d{2}", raw_date) else date_str
         # Never trust meta.edition from report.json for URLs or identity.
         edition = edition_dir.name
-        news_total = sum(
-            int(b.get("total", len(b.get("items") or [])))
-            for b in report.get("blocks") or []
-            if b.get("type") == "news_group"
-        )
+        raw_blocks = report.get("blocks")
+        if raw_blocks is not None and not isinstance(raw_blocks, list):
+            continue
+        blocks = raw_blocks or []
+        if any(not isinstance(b, dict) for b in blocks):
+            continue
+        news_total = 0
+        total_ok = True
+        for b in blocks:
+            if b.get("type") != "news_group":
+                continue
+            parsed_total = _parse_news_total(b)
+            if parsed_total is None:
+                total_ok = False
+                break
+            news_total += parsed_total
+        if not total_ok:
+            continue
         dek = str(rmeta.get("dek") or "")
         # Emit the first full semantic sentence (no fixed-width hard cut, which
         # previously clipped "涨2717跌22" out of "涨2717跌2271").
@@ -93,7 +133,7 @@ def scan_entries(public_dir: str | Path, watchlist_sectors: list[str] | None = N
             headline = dek.strip()
         entries.append(
             {
-                "id": str(rmeta.get("issue_id") or f"{issue_date}.{edition}"),
+                "id": raw_issue_id if isinstance(raw_issue_id, str) and _ISSUE_ID_RE.fullmatch(raw_issue_id) else f"{issue_date}.{edition}",
                 "date": issue_date,
                 "weekday": str(rmeta.get("weekday") or ""),
                 "edition": edition,
@@ -102,7 +142,7 @@ def scan_entries(public_dir: str | Path, watchlist_sectors: list[str] | None = N
                 "url": f"issues/{date_rel}/{edition}/",
                 "title": str(rmeta.get("title") or ""),
                 "headline": headline,
-                "sectors": _collect_sectors(report, wl),
+                "sectors": _collect_sectors(blocks, wl),
                 "news_count": news_total,
             }
         )

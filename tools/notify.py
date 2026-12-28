@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -26,9 +27,12 @@ def _clean_field(value: Any, max_len: int = 120) -> str:
 
 
 def _fmt_num(val: float | int | None, digits: int = 2) -> str:
-    if val is None:
+    if val is None or isinstance(val, bool) or not isinstance(val, (int, float)):
         return "—"
-    return f"{float(val):.{digits}f}"
+    fval = float(val)
+    if not math.isfinite(fval):
+        return "—"
+    return f"{fval:.{digits}f}"
 
 
 def _fmt_pct(val: float | None) -> str:
@@ -83,7 +87,9 @@ def format_success_card(
     line4 = f"主线：{'、'.join(ml_parts) if ml_parts else '暂无主线数据'}"
 
     policy = (data.get("news") or {}).get("policy") or []
-    line5 = f"政策：{_clean_field(policy[0].get('title', ''), 36)}" if policy else "政策：今日暂无入栏政策（来源已核对）"
+    policy_items = policy if isinstance(policy, list) else []
+    first_policy = next((p for p in policy_items if isinstance(p, dict) and p.get("title")), None)
+    line5 = f"政策：{_clean_field(first_policy['title'], 36)}" if first_policy else "政策：今日暂无入栏政策（来源已核对）"
 
     lines = [
         f"【AI 财经日报】{dstr} {wd} · {ed_label} {slot}",

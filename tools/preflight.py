@@ -91,8 +91,12 @@ def run_preflight(offline: bool = True) -> dict:
 
     try:
         cfg = load_config(ROOT / "config.yaml")
-        add("config_valid", True, f"version={cfg.get('version')}, sectors={len(cfg['watchlist']['sectors'])}")
-    except ConfigError as exc:
+        watchlist = cfg.get("watchlist") if isinstance(cfg, dict) else None
+        watchlist = watchlist if isinstance(watchlist, dict) else {}
+        sectors = watchlist.get("sectors") or []
+        sector_count = len(sectors) if isinstance(sectors, (list, tuple)) else 0
+        add("config_valid", True, f"version={cfg.get('version') if isinstance(cfg, dict) else None}, sectors={sector_count}")
+    except (ConfigError, KeyError, TypeError) as exc:
         add("config_valid", False, str(exc))
 
     cal = load_calendar(refresh=False)

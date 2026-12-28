@@ -21,16 +21,22 @@ from tools.lib.io_utils import compute_data_hash, resolve_ref
 from tools.lib.wording import check_wording, is_question_title
 
 SCHEMAS_DIR = Path(__file__).resolve().parents[2] / "schemas"
-_NUM_RE = re.compile(r"[-+]?\d+(?:\.\d+)?")
+_NUM_RE = re.compile(r"[-+]?\s*\d+(?:\.\d+)?")
 _SCRIPT_REPORT_RE = re.compile(r'<script[^>]*type="application/json"[^>]*id="report"[^>]*>(.*?)</script>', re.S | re.I)
 _SCRIPT_TAG_RE = re.compile(r'<script\b([^>]*)>(.*?)</script>', re.S | re.I)
 _ID_REPORT_RE = re.compile(r'(?<![\w\-])id=["\']report["\']', re.I)
 _TYPE_JSON_RE = re.compile(r'(?<![\w\-])type=["\']application/json["\']', re.I)
-_EXT_SCRIPT_RE = re.compile(r'<script\b[^>]*\bsrc=["\']\s*(?:https?:)?//', re.I)
-_EXT_LINK_RE = re.compile(r'<link\b[^>]*\bhref=["\']\s*(?:https?:)?//', re.I)
-_EXT_RESOURCE_SRC_RE = re.compile(r'<(?:img|iframe|embed|source|video|audio)\b[^>]*\bsrc=["\']\s*(?:https?:)?//', re.I)
-_HREF_RE = re.compile(r'href=["\']([^"\']+)["\']', re.I)
-_SRC_RE = re.compile(r'src=["\']([^"\']+)["\']', re.I)
+_EXT_SCRIPT_RE = re.compile(r'<script\b[^>]*?(?<![\w:-])src\s*=\s*["\']?\s*(?:https?:)?//', re.I)
+_EXT_LINK_RE = re.compile(r'<link\b[^>]*?(?<![\w:-])href\s*=\s*["\']?\s*(?:https?:)?//', re.I)
+_EXT_RESOURCE_SRC_RE = re.compile(
+    r'<(?:img|iframe|embed|source|video|audio)\b[^>]*?(?<![\w:-])src\s*=\s*["\']?\s*(?:https?:)?//', re.I
+)
+_SRCSET_RE = re.compile(r'(?<![\w:-])srcset\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+))', re.I)
+_OBJECT_DATA_RE = re.compile(r'<object\b[^>]*?(?<![\w:-])data\s*=\s*["\']?\s*(?:https?:|data:|//)', re.I)
+_CSS_URL_RE = re.compile(r'url\(\s*["\']?([^)\'"\s]+)["\']?\s*\)', re.I)
+_ARCHIVE_URL_RE = re.compile(r"archive/index\.html")
+_HREF_RE = re.compile(r'(?<![\w:-])href\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+))', re.I)
+_SRC_RE = re.compile(r'(?<![\w:-])src\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+))', re.I)
 _BAD_RENDER_RE = re.compile(r"(\{\{|\}\}|(?<!\w)undefined(?!\w)|(?<!\w)NaN(?!\w)|(?<!\w)Infinity(?!\w))")
 _SCRIPT_STRIP_RE = re.compile(r"<script\b[^>]*>.*?</script>", re.S | re.I)
 
@@ -117,7 +123,7 @@ def _validate_data_inner(data: dict[str, Any], *, strict_schema: bool, errors: l
             jsonschema.validate(instance=data, schema=_load_schema("data.schema.json"))
         except jsonschema.ValidationError as exc:
             errors.append(f"A0 schema: {exc.message}")
-            return errors
+            return
 
     meta = data.get("meta")
     if not isinstance(meta, dict):
@@ -331,31 +337,36 @@ def _parse_display_number(display: str) -> float | None:
     m = _NUM_RE.search(norm)
     if not m:
         return None
-    val = float(m.group(0))
+    val = float(re.sub(r"\s+", "", m.group(0)))
     if "万亿" in display:
         val *= 10000.0
     return val if math.isfinite(val) else None
 
 
-def validate_report(report: dict[str, Any], data: dict[str, Any] | None = None) -> list[str]:
+def validate_report(
+    report: dict[str, Any], data: dict[str, Any] | None = None, *, strict_schema: bool = True
+) -> list[str]:
     """Validate report.json (B-group assertions). Always returns list[str], never raises."""
     errors: list[str] = []
     try:
-        _validate_report_inner(report, data=data, errors=errors)
+        _validate_report_inner(report, data=data, strict_schema=strict_schema, errors=errors)
     except Exception as exc:
         errors.append(f"B0 validation failed on malformed input: {type(exc).__name__}: {exc}")
     return errors
 
 
-def _validate_report_inner(report: dict[str, Any], *, data: dict[str, Any] | None, errors: list[str]) -> None:
+def _validate_report_inner(
+    report: dict[str, Any], *, data: dict[str, Any] | None, strict_schema: bool, errors: list[str]
+) -> None:
     if not isinstance(report, dict):
         errors.append(f"B0 report must be an object, got {type(report).__name__}")
         return
-    try:
-        jsonschema.validate(instance=report, schema=_load_schema("report.schema.json"))
-    except jsonschema.ValidationError as exc:
-        errors.append(f"B0 schema: {exc.message}")
-        return
+    if strict_schema:
+        try:
+            jsonschema.validate(instance=report, schema=_load_schema("report.schema.json"))
+        except jsonschema.ValidationError as exc:
+            errors.append(f"B0 schema: {exc.message}")
+            return
 
     rmeta = report["meta"]
     blocks = report.get("blocks") or []
@@ -367,6 +378,11 @@ def _validate_report_inner(report: dict[str, Any], *, data: dict[str, Any] | Non
         b_url = b.get("url")
         if b_url and not _is_http_url(b_url):
             errors.append(f"B11 invalid block url (must be http/https) in {b.get('id')}: {str(b_url)[:80]}")
+        archive_url = b.get("archive_url")
+        if archive_url is not None and (
+            not isinstance(archive_url, str) or not _ARCHIVE_URL_RE.fullmatch(archive_url)
+        ):
+            errors.append(f"B11 invalid archive_url (must be archive/index.html) in {b.get('id')}: {str(archive_url)[:80]}")
         raw_items = b.get("items")
         if not isinstance(raw_items, list):
             continue
@@ -467,7 +483,7 @@ def _validate_report_inner(report: dict[str, Any], *, data: dict[str, Any] | Non
                 if val is None:
                     if disp.strip() not in ("—", "-", "暂缺"):
                         errors.append(f"B5 null data at {ref} rendered as '{disp}' instead of '—'")
-                elif isinstance(val, (int, float)) and not isinstance(val, bool):
+                elif _is_num(val):
                     if not math.isfinite(float(val)):
                         errors.append(f"B5 non-finite data value at {ref}: {val}")
                         continue
@@ -478,6 +494,8 @@ def _validate_report_inner(report: dict[str, Any], *, data: dict[str, Any] | Non
                         tol = 0.01 if "万亿" not in disp else 50.0  # 1.12万亿 vs 11200亿 rounding
                         if abs(parsed - float(val)) > tol:
                             errors.append(f"B5 numeric mismatch at {ref}: display={disp} ({parsed}) vs data={val}")
+                else:
+                    errors.append(f"B0 cell ref {ref} resolves to non-numeric {type(val).__name__} value (display='{disp}')")
 
     # B6: exact news coverage & no invented/modified news
     data_news_ids: set[str] = set()
@@ -523,10 +541,19 @@ def _validate_report_inner(report: dict[str, Any], *, data: dict[str, Any] | Non
                 if pair not in data_news_pairs:
                     errors.append(f"B6 invented or modified news item: {pair}")
                 if matched is not None:
-                    # render may drop non-http(s) source URLs to None; flag substituted/different URLs.
-                    if item.get("url") is not None and item.get("url") != matched.get("url"):
+                    # render drops URLs with whitespace/userinfo to None, and omits published_at.
+                    m_url = matched.get("url")
+                    item_url = item.get("url")
+                    if item_url is not None and item_url != m_url:
                         errors.append(f"B6 news url mismatch for {item.get('id') or pair[:1]}")
-                    if item.get("published_at") is not None and item.get("published_at") != matched.get("published_at"):
+                    elif (
+                        item_url is None
+                        and "url" in item
+                        and _is_http_url(m_url)
+                        and not any(c.isspace() for c in str(m_url))
+                    ):
+                        errors.append(f"B6 news url mismatch (dropped to None) for {item.get('id') or pair[:1]}")
+                    if "published_at" in item and item.get("published_at") != matched.get("published_at"):
                         errors.append(f"B6 news published_at mismatch for {item.get('id')}")
 
     if len(missing_id_keys) != len(set(missing_id_keys)):
@@ -563,6 +590,19 @@ def validate_site(site_dir: str | Path) -> list[str]:
             errors.append(f"B10 external <link href=http...> found in {rel}")
         if _EXT_RESOURCE_SRC_RE.search(text):
             errors.append(f"B10 external resource src=http... or // found in {rel}")
+        if _OBJECT_DATA_RE.search(text):
+            errors.append(f"B10 external/data <object data=...> found in {rel}")
+        for m in _SRCSET_RE.finditer(text):
+            raw_srcset = next(g for g in m.groups() if g is not None)
+            for cand in raw_srcset.split(","):
+                u = cand.strip().split()[0] if cand.strip() else ""
+                if u.lower().startswith(("http://", "https://", "//")):
+                    errors.append(f"B10 external srcset URL found in {rel}: {u[:80]}")
+                    break
+        for m in _CSS_URL_RE.finditer(text):
+            u = m.group(1).strip()
+            if u.lower().startswith(("http://", "https://", "//")):
+                errors.append(f"B10 external CSS url() found in {rel}: {u[:80]}")
 
         visible_html = _SCRIPT_STRIP_RE.sub("", text)
         bad_m = _BAD_RENDER_RE.search(visible_html)
@@ -590,7 +630,10 @@ def validate_site(site_dir: str | Path) -> list[str]:
         # Verify local relative href/src targets exist and stay inside root
         for pat, attr in ((_HREF_RE, "href"), (_SRC_RE, "src")):
             for m in pat.finditer(text):
-                target = m.group(1).strip()
+                target = next(g for g in m.groups() if g is not None).strip()
+                if attr == "src" and target.lower().startswith("data:text/html"):
+                    errors.append(f"B10 data:text/html src found in {rel}")
+                    continue
                 if target.startswith("//"):
                     errors.append(f"B10 protocol-relative external {attr}='{target[:80]}' in {rel}")
                     continue

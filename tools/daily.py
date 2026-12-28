@@ -63,7 +63,7 @@ def _run(
 
 def _snippet(out: str, limit: int = 300) -> str:
     """Redact full output before slicing the tail so secrets never leak by truncation."""
-    return redact_text(out, max_len=max(len(out), 1) + 1)[-limit:]
+    return redact_text(out, max_len=None)[-limit:]
 
 
 def _fail(
@@ -147,7 +147,7 @@ def run_daily(
     print(f"[daily] stage=publish exit={code}", file=sys.stderr)
     if code != EXIT_OK:
         return _fail(issue_date, slot, "publish", f"exit={code} {_snippet(out)}")
-    published = True
+    published = enable_publish
 
     if enable_publish and push:
         code, out = _run(["git", "push", "origin", "HEAD:main"], repo_root=repo_root, runner=runner)
@@ -169,6 +169,8 @@ def run_daily(
             status_line = "状态：已推送成功，仅通知发送失败"
         elif published:
             status_line = "状态：发布阶段已完成（未推送），仅通知发送失败"
+        else:
+            status_line = "状态：预览阶段已完成（已跳过发布），通知发送失败"
         return _fail(issue_date, slot, "notify", f"{type(exc).__name__}: {exc}", status_line=status_line)
     return EXIT_OK, card
 

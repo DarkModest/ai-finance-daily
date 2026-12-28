@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import sys
 from datetime import datetime
@@ -11,46 +12,56 @@ from typing import Any
 from tools.lib.constants import TZ_SHANGHAI
 
 _SENSITIVE_WORDS = (
-    r"api[_\-]?key|token|secret|password|passwd|authorization|cookie|session|credential"
+    r"api[_\-]?key|token|secret|password|passwd|pwd|authorization|cookie|session|credential|private[_\-]?key"
 )
 _KV_KEY = rf"[\"']?[A-Za-z0-9_\-]*(?:{_SENSITIVE_WORDS})[A-Za-z0-9_\-]*[\"']?"
+_JSON_STR_DQ = r'"(?:\\.|[^"\\\r\n])*"'
+_JSON_STR_SQ = r"'(?:\\.|[^'\\\r\n])*'"
 
-# Order matters: whole-line cookies and authorization headers run before the
+def _sub_kv_keep_quotes(m: re.Match[str]) -> str:
+    val = m.group(2)
+    q = val[0] if val[:1] in ('"', "'") else ""
+    return f"{m.group(1)}{q}[REDACTED]{q}"
+
+
+# Order matters: URL userinfo and whole-header/whole-cookie values run before the
 # generic key=value rule; query strings run last and never eat userinfo.
-_COOKIE_FULL_RE = re.compile(
-    rf"(?i)((?:[\"']?[A-Za-z0-9_\-]*cookie[A-Za-z0-9_\-]*[\"']?)\s*[:=]\s*)"
-    r"(?:\"[^\"\r\n]*\"|'[^'\r\n]*'|[^\r\n]+)"
-)
-
-_SENSITIVE_PATTERNS = [
-    re.compile(r"(?i)(https?://)[^\s/@?#\"']+@"),  # 0: URL userinfo (special sub below)
-    _COOKIE_FULL_RE,
-    re.compile(
-        rf"(?i)((?:[\"']?[A-Za-z0-9_\-]*authorization[A-Za-z0-9_\-]*[\"']?)\s*[:=]\s*)"
-        r"(?:\"(?:bearer\s+)?[^\"\r\n]*\"|'(?:bearer\s+)?[^'\r\n]*'|(?:bearer\s+)?[^\s,;\"']+)"
+_SENSITIVE_RULES: list[tuple[re.Pattern[str], Any]] = [
+    (re.compile(r"([A-Za-z][A-Za-z0-9+.\-]*://)([^\s/?#\"']*@)"), r"\1[REDACTED]@"),
+    (
+        re.compile(
+            rf"(?i)((?:[\"']?[A-Za-z0-9_\-]*authorization[A-Za-z0-9_\-]*[\"']?)\s*[:=]\s*)"
+            rf"(({_JSON_STR_DQ}|{_JSON_STR_SQ}|(?:bearer|basic|token|digest)[ \t]*\r?\n[^\s,;\"']+|[^\r\n]+(?:\r?\n[ \t]+[^\r\n]+)*))"
+        ),
+        _sub_kv_keep_quotes,
     ),
-    re.compile(r"(?i)(\bbearer\s+)[A-Za-z0-9._\-~+/]+=*"),
-    re.compile(rf"(?i)({_KV_KEY}\s*[:=]\s*)(?:\"[^\"\r\n]*\"|'[^'\r\n]*'|[^\s&,;\"'}}]+)"),
-    re.compile(r"(https?://[^\s?\"']+)\?[^\s\"']+"),
+    (
+        re.compile(
+            rf"(?i)((?:[\"']?[A-Za-z0-9_\-]*cookie[A-Za-z0-9_\-]*[\"']?)\s*[:=]\s*)"
+            rf"(({_JSON_STR_DQ}|{_JSON_STR_SQ}|[^\r\n]+(?:\r?\n[ \t]+[^\r\n]+)*))"
+        ),
+        _sub_kv_keep_quotes,
+    ),
+    (re.compile(r"(?i)(\bbearer\s+)[^\s,;\"']+"), r"\1[REDACTED]"),
+    (
+        re.compile(rf"(?i)({_KV_KEY}\s*[:=]\s*)({_JSON_STR_DQ}|{_JSON_STR_SQ}|[^\s&,;\"'}}]+)"),
+        _sub_kv_keep_quotes,
+    ),
+    (re.compile(r"(https?://[^\s?\"']+)\?[^\s\"']+"), r"\1?[REDACTED]"),
 ]
 
 # Substrings for dict keys; matching normalizes hyphens/underscores away first.
 _SENSITIVE_KEY_PARTS = (
     "token", "secret", "cookie", "authorization", "password",
-    "apikey", "api_key", "api-key", "passwd", "credential", "session",
+    "apikey", "api_key", "api-key", "passwd", "pwd", "credential", "session", "privatekey",
 )
 
 
-def redact_text(value: str, max_len: int = 500) -> str:
+def redact_text(value: str, max_len: int | None = 500) -> str:
     text = str(value)
-    for idx, pat in enumerate(_SENSITIVE_PATTERNS):
-        if idx == 0:
-            text = pat.sub(r"\1[REDACTED]@", text)
-        elif idx == len(_SENSITIVE_PATTERNS) - 1:
-            text = pat.sub(r"\1?[REDACTED]", text)
-        else:
-            text = pat.sub(r"\1[REDACTED]", text)
-    if len(text) > max_len:
+    for pat, repl in _SENSITIVE_RULES:
+        text = pat.sub(repl, text)
+    if max_len is not None and len(text) > max_len:
         text = text[: max_len - 3] + "..."
     return text
 
@@ -58,6 +69,10 @@ def redact_text(value: str, max_len: int = 500) -> str:
 def redact_obj(obj: Any) -> Any:
     if isinstance(obj, str):
         return redact_text(obj)
+    if isinstance(obj, bool):
+        return obj
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
     if isinstance(obj, dict):
         out: dict[str, Any] = {}
         for k, v in obj.items():
@@ -69,6 +84,12 @@ def redact_obj(obj: Any) -> Any:
         return out
     if isinstance(obj, (list, tuple)):
         return [redact_obj(x) for x in obj]
+    if isinstance(obj, (set, frozenset)):
+        return [redact_obj(x) for x in obj]
+    if isinstance(obj, bytes):
+        return redact_text(obj.decode("utf-8", errors="replace"))
+    if isinstance(obj, BaseException):
+        return redact_text(f"{type(obj).__name__}: {obj}")
     return obj
 
 
@@ -123,7 +144,7 @@ class JsonlLogger:
             "counts": redact_obj(counts or {}),
             "quality": quality,
         }
-        line = json.dumps(record, ensure_ascii=False)
+        line = json.dumps(record, ensure_ascii=False, allow_nan=False)
         if self.log_path:
             with open(self.log_path, "a", encoding="utf-8", newline="\n") as fh:
                 fh.write(line + "\n")

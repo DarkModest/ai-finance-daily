@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -14,7 +15,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools.lib.constants import EDITION_LABELS, EXIT_ENV_FAIL, EXIT_OK
+from tools.lib.logger import redact_text
 
+_GIT_TIMEOUT = 30
 WHITELIST_PREFIXES = ("content/issues", "public")  # data/fetched is gitignored and inlined into public/report.json
 COMMIT_MSG_RE = re.compile(
     r"(?:daily\((\d{4}-\d{2}-\d{2})\): (morning|evening|single) \S+|"
@@ -27,16 +30,24 @@ def is_publish_enabled(env: dict[str, str] | None = None) -> bool:
     return source.get("FIN_DAILY_PUBLISH") == "1"
 
 
+def _has_disallowed_msg_chars(text: str) -> bool:
+    return any(ord(c) < 32 or 127 <= ord(c) <= 159 or c in ("\u2028", "\u2029") for c in text)
+
+
 def format_commit_message(issue_date: str, edition: str, *, fix_reason: str | None = None) -> str:
-    if fix_reason:
+    if fix_reason is not None and _has_disallowed_msg_chars(fix_reason):
+        raise ValueError("fix_reason contains control or newline characters")
+    if fix_reason and fix_reason.strip():
         msg = f"fix(daily): {issue_date} {edition} {fix_reason.strip()}"
+    elif fix_reason is not None and fix_reason != "":
+        raise ValueError("fix_reason must not be blank")
     elif edition in EDITION_LABELS or edition == "single":
         label = "休市合刊" if edition == "single" else EDITION_LABELS[edition]
         msg = f"daily({issue_date}): {edition} {label}"
     else:
         raise ValueError(f"invalid edition: {edition!r}")
     m = COMMIT_MSG_RE.fullmatch(msg)
-    if not m or "\n" in msg or "\r" in msg or any(ord(c) < 32 for c in msg):
+    if not m or _has_disallowed_msg_chars(msg):
         raise ValueError(f"invalid commit message: {msg}")
     date_str = m.group(1) or m.group(3)
     try:
@@ -49,13 +60,22 @@ def format_commit_message(issue_date: str, edition: str, *, fix_reason: str | No
 
 
 def check_staged_paths(paths: list[str]) -> list[str]:
-    """Return any staged paths outside the allowed whitelist."""
+    """Return any staged paths outside the allowed whitelist (including '..' traversal)."""
     bad: list[str] = []
     for raw in paths:
-        norm = raw.replace("\\", "/").lstrip("./")
-        if not norm:
+        slashed = str(raw).replace("\\", "/")
+        parts = slashed.split("/")
+        norm = posixpath.normpath(slashed)
+        while norm.startswith("./"):
+            norm = norm[2:]
+        if not norm or norm == ".":
             continue
-        if not any(norm == p or norm.startswith(p + "/") for p in WHITELIST_PREFIXES):
+        if (
+            ".." in parts
+            or norm == ".."
+            or norm.startswith(("../", "/"))
+            or not any(norm == p or norm.startswith(p + "/") for p in WHITELIST_PREFIXES)
+        ):
             bad.append(norm)
     return bad
 
@@ -68,34 +88,88 @@ def _staged_paths(repo_root: Path) -> list[str]:
         check=True,
         capture_output=True,
         text=False,
+        timeout=_GIT_TIMEOUT,
     )
     raw = proc.stdout or b""
     text = raw if isinstance(raw, str) else raw.decode("utf-8", errors="strict")
     return [p for p in text.split("\0") if p]
 
 
-def _unstage_added(repo_root: Path, added_paths: list[str]) -> None:
-    """Reset only index entries we added back to HEAD, leaving pre-staged paths untouched."""
+def _pre_staged_index_entries(repo_root: Path) -> dict[str, tuple[str, str]]:
+    """Snapshot stage-0 index entries as {path: (mode, blob_sha)} before git add."""
+    proc = subprocess.run(
+        ["git", "ls-files", "--stage", "-z"],
+        cwd=repo_root,
+        check=True,
+        capture_output=True,
+        text=False,
+        timeout=_GIT_TIMEOUT,
+    )
+    entries: dict[str, tuple[str, str]] = {}
+    for rec in (proc.stdout or b"").decode("utf-8", errors="strict").split("\0"):
+        if not rec:
+            continue
+        meta, path = rec.split("\t", 1)
+        mode, sha, stage = meta.split()
+        if stage != "0":
+            raise RuntimeError(f"unmerged index entry for {path!r}")
+        entries[path] = (mode, sha)
+    return entries
+
+
+def _unstaged_paths(repo_root: Path, paths: list[str]) -> list[str]:
+    """Return pre-staged paths whose working-tree content differs from the index."""
+    proc = subprocess.run(
+        ["git", "-c", "core.quotepath=false", "diff", "--name-only", "-z", "--", *paths],
+        cwd=repo_root,
+        check=True,
+        capture_output=True,
+        text=False,
+        timeout=_GIT_TIMEOUT,
+    )
+    return [p for p in (proc.stdout or b"").decode("utf-8", errors="strict").split("\0") if p]
+
+
+def _unstage_added(repo_root: Path, added_paths: list[str]) -> bool:
+    """Reset index entries we added back to HEAD (or drop from index if untracked in HEAD)."""
     if not added_paths:
-        return
-    try:
+        return True
+    proc = subprocess.run(
+        ["git", "reset", "-q", "HEAD", "--", *added_paths],
+        cwd=repo_root,
+        check=False,
+        capture_output=True,
+        text=False,
+        timeout=_GIT_TIMEOUT,
+    )
+    if proc.returncode == 0:
+        return True
+    fallback = subprocess.run(
+        ["git", "rm", "--cached", "-r", "-f", "-q", "--", *added_paths],
+        cwd=repo_root,
+        check=False,
+        capture_output=True,
+        text=False,
+        timeout=_GIT_TIMEOUT,
+    )
+    return fallback.returncode == 0
+
+
+def _restore_index_entries(repo_root: Path, entries: dict[str, tuple[str, str]]) -> bool:
+    """Restore exact pre-staged (mode, sha) index entries without touching the worktree."""
+    ok = True
+    for path, (mode, sha) in entries.items():
         proc = subprocess.run(
-            ["git", "reset", "-q", "HEAD", "--", *added_paths],
+            ["git", "update-index", "--cacheinfo", f"{mode},{sha},{path}"],
             cwd=repo_root,
             check=False,
             capture_output=True,
             text=False,
+            timeout=_GIT_TIMEOUT,
         )
         if proc.returncode != 0:
-            subprocess.run(
-                ["git", "rm", "--cached", "-r", "-q", "--", *added_paths],
-                cwd=repo_root,
-                check=False,
-                capture_output=True,
-                text=False,
-            )
-    except Exception:
-        pass
+            ok = False
+    return ok
 
 
 def run_publish(
@@ -116,12 +190,22 @@ def run_publish(
 
     try:
         pre_staged = _staged_paths(repo_root)
+        pre_entries = _pre_staged_index_entries(repo_root)
     except Exception as exc:
-        return EXIT_ENV_FAIL, f"REFUSED: cannot inspect index before staging: {type(exc).__name__}"
+        detail = redact_text(str(exc), max_len=200)
+        return EXIT_ENV_FAIL, f"REFUSED: cannot inspect index before staging: {type(exc).__name__}: {detail}"
     pre_bad = check_staged_paths(pre_staged)
     if pre_bad:
         return EXIT_ENV_FAIL, f"REFUSED: non-whitelist paths already staged: {pre_bad}"
     pre_set = set(pre_staged)
+    if pre_staged:
+        try:
+            dirty_pre = _unstaged_paths(repo_root, pre_staged)
+        except Exception as exc:
+            detail = redact_text(str(exc), max_len=200)
+            return EXIT_ENV_FAIL, f"REFUSED: cannot check pre-staged worktree state: {type(exc).__name__}: {detail}"
+        if dirty_pre:
+            return EXIT_ENV_FAIL, f"REFUSED: pre-staged paths have unstaged working-tree changes: {dirty_pre}"
 
     existing_targets = [p for p in WHITELIST_PREFIXES if (repo_root / p).exists()]
     added_by_us: list[str] = []
@@ -133,23 +217,37 @@ def run_publish(
                 check=True,
                 capture_output=True,
                 text=False,
+                timeout=_GIT_TIMEOUT,
             )
         post_staged = _staged_paths(repo_root)
         added_by_us = [p for p in post_staged if p not in pre_set]
         bad = check_staged_paths(post_staged)
         if bad:
-            _unstage_added(repo_root, added_by_us)
-            return EXIT_ENV_FAIL, f"REFUSED: non-whitelist paths staged: {bad}"
+            unstaged_ok = _unstage_added(repo_root, added_by_us)
+            restored_ok = _restore_index_entries(repo_root, pre_entries)
+            suffix = "" if (unstaged_ok and restored_ok) else " (index rollback incomplete)"
+            return EXIT_ENV_FAIL, f"REFUSED: non-whitelist paths staged: {bad}{suffix}"
         if not post_staged:
             return EXIT_OK, "[NO-OP] nothing staged"
-        subprocess.run(["git", "commit", "-m", msg], cwd=repo_root, check=True, capture_output=True, text=False)
+        subprocess.run(
+            ["git", "commit", "-m", msg],
+            cwd=repo_root,
+            check=True,
+            capture_output=True,
+            text=False,
+            timeout=_GIT_TIMEOUT,
+        )
     except Exception as exc:
-        _unstage_added(repo_root, added_by_us)
+        unstaged_ok = _unstage_added(repo_root, added_by_us)
+        restored_ok = _restore_index_entries(repo_root, pre_entries)
+        rolled_back = unstaged_ok and restored_ok
         detail = ""
         if isinstance(exc, subprocess.CalledProcessError) and exc.stderr:
             stderr = exc.stderr.decode("utf-8", errors="replace") if isinstance(exc.stderr, bytes) else str(exc.stderr)
-            detail = stderr.strip()[:200]
-        return EXIT_ENV_FAIL, f"publish failed cleanly ({type(exc).__name__}): {detail or str(exc)[:200]}"
+            detail = redact_text(stderr.strip(), max_len=200)
+        summary = detail or redact_text(str(exc), max_len=200)
+        suffix = "" if rolled_back else " (index rollback incomplete)"
+        return EXIT_ENV_FAIL, f"publish failed cleanly ({type(exc).__name__}): {summary}{suffix}"
     return EXIT_OK, f"[COMMITTED] {msg} ({len(post_staged)} files; push handled by daily runner)"
 
 
