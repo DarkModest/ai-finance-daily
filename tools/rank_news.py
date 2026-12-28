@@ -327,9 +327,10 @@ def _build_prompt(candidates: list[dict[str, Any]], *, text_chars: int = 600) ->
 _THINK_TAG_RE = re.compile(r"<\s*(/?)\s*think\b[^>]*>", re.IGNORECASE)
 
 
-def _strip_think_blocks(text: str) -> tuple[str, str]:
-    """Return (text outside think blocks, unclosed think tail or '').
+def _strip_think_blocks(text: str) -> tuple[str, str | None] | None:
+    """Return (text outside think blocks, unclosed tail or None if balanced).
 
+    Returns None on a stray closing tag without a matching opening <think>.
     Depth-aware linear pass so nested <think> blocks cannot leak draft JSON.
     """
     parts: list[str] = []
@@ -337,40 +338,33 @@ def _strip_think_blocks(text: str) -> tuple[str, str]:
     last = 0
     open_tail_start = -1
     for m in _THINK_TAG_RE.finditer(text):
-        if depth == 0:
-            parts.append(text[last:m.start()])
         if m.group(1):
-            if depth > 0:
-                depth -= 1
+            if depth == 0:
+                return None
+            depth -= 1
         else:
             if depth == 0:
+                parts.append(text[last:m.start()])
                 open_tail_start = m.end()
             depth += 1
         last = m.end()
     if depth > 0:
         return "".join(parts).strip(), text[open_tail_start:]
     parts.append(text[last:])
-    return "".join(parts).strip(), ""
+    return "".join(parts).strip(), None
 
 
 def _parse_llm_json(text: str) -> list[dict[str, Any]] | None:
     if not isinstance(text, str) or not text.strip():
         return None
-    raw, unclosed_tail = _strip_think_blocks(text)
-    if unclosed_tail:
-        # Unclosed <think>: never emit draft lists; if envelopes exist, only the
-        # LAST explicit {"items": [...]} response envelope can be the final answer
-        # (earlier ones are reasoning drafts, e.g. draft 99 before final 0).
-        decoder = json.JSONDecoder()
-        last_items: list[dict[str, Any]] | None = None
-        for m in re.finditer(r"\{", unclosed_tail):
-            try:
-                obj, _end = decoder.raw_decode(unclosed_tail, m.start())
-            except ValueError:
-                continue
-            if isinstance(obj, dict) and isinstance(obj.get("items"), list):
-                last_items = [i for i in obj["items"] if isinstance(i, dict)]
-        return last_items
+    stripped = _strip_think_blocks(text)
+    if stripped is None:
+        return None
+    raw, unclosed_tail = stripped
+    if unclosed_tail is not None:
+        # Strictly fail closed on any unclosed <think> envelope: never salvage
+        # draft items or bare lists from reasoning text.
+        return None
     if raw.startswith("```"):
         raw = re.sub(r"^```[a-zA-Z]*\s*", "", raw)
         raw = re.sub(r"\s*```$", "", raw)
@@ -489,7 +483,7 @@ def _log_llm_failure(reason: str, *, llm_available: bool, candidates: int) -> No
 # ---------------------------------------------------------------------------
 _NUM_UNIT_RE = re.compile(
     r"(?<![\d.])(?P<num>\d+(?:\.\d+)?)"
-    r"(?P<unit>\s*(?:万亿元|万亿|亿元|万元|个百分点|亿|万|元|bp|BP|%))?(?![\d.])"
+    r"(?P<unit>\s*(?:万亿美元|亿美元|万亿元|个百分点|亿元|万元|美元|万亿|亿|万|元|倍|bp|BP|%))?(?![\d.])"
 )
 
 
@@ -516,9 +510,10 @@ def gate_item(item: dict[str, Any], cluster: dict[str, Any]) -> tuple[bool, str]
     if not isinstance(raw_headline, str) or not isinstance(raw_summary, str):
         return False, "标题或摘要类型非法"
     headline, summary = raw_headline, raw_summary
-    reason = item.get("importance_reason") or ""
-    if not isinstance(reason, str):
+    raw_reason = item.get("importance_reason", "")
+    if not isinstance(raw_reason, str):
         return False, "理由类型非法"
+    reason = raw_reason
     if not headline or not summary:
         return False, "缺少标题或摘要"
     blob = f"{headline} {summary} {reason}"

@@ -123,7 +123,7 @@ def validate_config(cfg: dict[str, Any]) -> None:
         if isinstance(min_keep, bool):
             raise ConfigError("archive.min_keep_issues must be a positive integer")
         if isinstance(min_keep, str):
-            if not re.fullmatch(r"\d+", min_keep.strip()):
+            if not re.fullmatch(r"[0-9]+", min_keep.strip()):
                 raise ConfigError("archive.min_keep_issues must be a positive integer")
             min_keep = int(min_keep.strip())
         if not _is_strict_int(min_keep) or min_keep < 1:

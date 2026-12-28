@@ -89,7 +89,7 @@ def _strip_noise_prefixes(s: str, source: str = "") -> tuple[str, bool]:
     s = re.sub(r"^\s*(?:No\.?\s*\d{1,3}|\d{1,3})\s*(?:[.．:：](?!\d)|[、)）])\s*", "", s, flags=re.IGNORECASE)
     s = re.sub(r"^\s*No\.?\s*\d{1,3}\s+(?=\S)", "", s, flags=re.IGNORECASE)
     if any(tag in source for tag in ("排行榜", "榜单", "热榜", "人气榜")):
-        s = re.sub(r"^\s*\d{1,3}(?![月日年季度个只家条人次倍%部项股])(?=\s*[\u4e00-\u9fa5])", "", s)
+        s = re.sub(r"^\s*\d{1,3}(?![月日年季度个只家条人次倍%部项股秒大户名连亿元万])(?=\s*[\u4e00-\u9fa5])", "", s)
     # Legacy card-heading artifact: glued "N时来势至" column label.
     s = re.sub(r"^\d{1,2}时来势至", "时来势至", s)
     # Drop a leading / isolated '】' fragment left over from a broken bracket prefix

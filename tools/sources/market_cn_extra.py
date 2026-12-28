@@ -245,7 +245,7 @@ def fetch_announcements(
                         "source": "巨潮资讯",
                         "published_at": _iso_at(day, "00:00"),
                         "time": "00:00",
-                        "url": str(_pick(r, "公告链接") or "").strip() or None,
+                        "url": str(_pick(r, "公告链接") or "").strip().replace(" ", "%20") or None,
                         "code": code,
                         "name": str(_pick(r, "简称") or "").strip(),
                         "raw": str(_record_to_dict(r)).replace("\n", " ")[:400],

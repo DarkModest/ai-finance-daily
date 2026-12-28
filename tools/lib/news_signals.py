@@ -60,6 +60,14 @@ GOVERNANCE_DOC_KW = (
     "说明", "工作汇报", "工作总结",
 )
 
+# Concrete corporate events strong enough to override a non-说明 governance-doc
+# marker (e.g. 重大资产重组并修改公司章程). Bare 并购/重组/分红/可转债 words do
+# NOT override: 分红回报规划 / 并购重组管理制度 / 可转债管理办法 stay procedural.
+GOVERNANCE_EVENT_OVERRIDE_KW: tuple[str, ...] = (
+    "重大合同", "重大资产", "收购", "中标", "订单", "临床", "获批",
+    "集采", "业绩预告", "业绩快报", "预增", "预盈", "扭亏",
+)
+
 # A real fundamental event overrides a procedural marker (e.g. a 董事会 that
 # approves a 重大资产重组 or a big 中标).
 FUNDAMENTAL_OVERRIDE_KW: tuple[str, ...] = (
@@ -115,9 +123,8 @@ def is_procedural(item: dict[str, Any]) -> tuple[bool, str]:
                 ):
                     continue
                 return True, f"程序性公告:{kw}"
-            if any(k in title for k in FUNDAMENTAL_OVERRIDE_KW):
-                return False, ""
-            return True, f"程序性公告:{kw}"
+            if not any(k in title for k in GOVERNANCE_EVENT_OVERRIDE_KW):
+                return True, f"程序性公告:{kw}"
     # A genuine fundamental event approved by a board overrides 董事会/决议 etc.
     if any(kw in title for kw in FUNDAMENTAL_OVERRIDE_KW):
         return False, ""

@@ -438,7 +438,7 @@ def fetch_yicai() -> list[dict]:
         dt = _parse_dt(row.get("CreateDate") or row.get("pubDate"))
         title = _derive_title(row.get("NewsTitle"), row.get("NewsNotes"))
         path = row.get("url") or row.get("NewsUrl") or ""
-        url = urljoin("https://www.yicai.com/", path) if path else None
+        url = _safe_http_url("https://www.yicai.com/", path) or None
         item = _mk_item(title, "第一财经", dt, url, row.get("NewsNotes"))
         if item:
             items.append(item)
@@ -461,13 +461,21 @@ def _safe_http_url(base: str, raw: Any) -> str:
             base_host = (urlsplit(base).hostname or "").lower()
             if not parts.hostname or parts.hostname.lower() != base_host:
                 return ""
+        elif re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", raw):
+            # Explicit scheme: validate the target itself BEFORE urljoin, because
+            # urljoin(base, 'https://') silently returns base (empty host).
+            parts = urlsplit(raw)
+            if parts.scheme.lower() not in ("http", "https") or not parts.netloc or not parts.hostname:
+                return ""
+            _ = parts.port
         full = urljoin(base, raw)
         fp = urlsplit(full)
+        _ = fp.port
     except ValueError:
         return ""
     if fp.scheme.lower() not in ("http", "https") or not fp.netloc or not fp.hostname:
         return ""
-    if fp.username is not None or fp.password is not None:
+    if fp.username is not None or fp.password is not None or "@" in fp.netloc:
         return ""
     return full
 
@@ -741,7 +749,7 @@ def fetch_cnstock(limit: int = 30) -> list[dict]:
             continue
         link = str(r.get("link") or "").strip()
         if link:
-            url: str | None = urljoin("https://www.cnstock.com/", link)
+            url: str | None = _safe_http_url("https://www.cnstock.com/", link) or None
         elif cid:
             seg = "topicDetail" if str(r.get("forwardType") or "") == "9" else "commonDetail"
             url = f"https://www.cnstock.com/{seg}/{cid}"
@@ -788,7 +796,7 @@ def fetch_thepaper(limit: int = 30) -> list[dict]:
             if len(title) < 6:
                 continue
             ts = r.get("pubTimeLong")
-            if not ts:
+            if not ts or isinstance(ts, bool):
                 continue
             try:
                 ts_f = float(ts)
@@ -924,7 +932,7 @@ def fetch_nbd(limit: int = 40) -> list[dict]:
         soup = BeautifulSoup(html, "html.parser")
         for tag in soup.find_all("a", href=True):
             raw_href = str(tag.get("href") or "")
-            href = urljoin(page, raw_href)
+            href = _safe_http_url(page, raw_href)
             dm = _NBD_HREF_RE.search(href)
             if not dm:
                 continue
@@ -958,7 +966,7 @@ def fetch_people_finance(limit: int = 40) -> list[dict]:
     items: list[dict] = []
     seen: set[str] = set()
     for tag in soup.find_all("a", href=True):
-        href = urljoin("http://finance.people.com.cn/", str(tag.get("href") or ""))
+        href = _safe_http_url("http://finance.people.com.cn/", str(tag.get("href") or ""))
         dm = _PEOPLE_DATE_RE.search(href)
         if not dm or "people.com.cn" not in href:
             continue
@@ -1079,8 +1087,13 @@ def fetch_szse(limit: int = 40) -> list[dict]:
         if len(title) < 6 or (ann_id and ann_id in seen):
             continue
         dt = _parse_dt(r.get("publishTime"))
-        path = str(r.get("attachPath") or "")
-        url = ("https://disc.static.szse.cn/download" + path) if path.startswith("/") else (path or None)
+        path = str(r.get("attachPath") or "").strip()
+        if path.startswith("/") and not path.startswith("//"):
+            url: str | None = _safe_http_url("https://disc.static.szse.cn", "/download" + path) or None
+        elif path.lower().startswith(("http://", "https://")):
+            url = _safe_http_url("https://disc.static.szse.cn/", path) or None
+        else:
+            url = None
         item = _mk_item(title, "深交所公告", dt, url, title)
         if not item:
             continue
@@ -1124,12 +1137,18 @@ def fetch_irm(limit: int = 40) -> list[dict]:
         if len(title) < 6:
             continue
         ts = r.get("updateDate") or r.get("attachedPubDate") or r.get("pubDate")
+        if isinstance(ts, bool):
+            continue
         try:
-            dt = datetime.fromtimestamp(float(ts) / 1000, TZ) if ts else _now()
-        except (TypeError, ValueError, OSError, OverflowError):
             if ts:
-                continue
-            dt = _now()
+                ts_f = float(ts)
+                if not math.isfinite(ts_f):
+                    continue
+                dt = datetime.fromtimestamp(ts_f / 1000, TZ)
+            else:
+                dt = _now()
+        except (TypeError, ValueError, OSError, OverflowError):
+            continue
         url = f"https://irm.cninfo.com.cn/ircs/question/questionDetail?questionId={qid}" if qid else None
         answer = str(r.get("attachedContent") or "").strip()
         raw = (f"问：{question} 答：{answer}" if answer else question)

@@ -243,9 +243,17 @@ def test_p2_17_parse_llm_json_variants():
     assert rn._parse_llm_json('<think>想 {"x":1} 一下</think>\n{"items":[{"cluster_id":1,"score":5}]}') == [
         {"cluster_id": 1, "score": 5}]
     assert rn._parse_llm_json('结果如下：{"items":[{"cluster_id":2}]} 备注 {x}') == [{"cluster_id": 2}]
-    # Unclosed leading think block with stray braces before final JSON.
+    # Unclosed leading think block with stray braces before final JSON: fail closed.
     out = rn._parse_llm_json('<think>推理过程 {不是闭合json} 继续想\n{"items":[{"cluster_id":9}]}')
-    assert out == [{"cluster_id": 9}]
+    assert out is None
+    assert rn._parse_llm_json('<think>draft {"items":[{"cluster_id":99}]}\nfinal {"items":[{"cluster_id":0}]}') is None
+    assert rn._parse_llm_json('draft [{"cluster_id":99}] </think> {"items":[{"cluster_id":0}]}') is None
+    assert rn._parse_llm_json('<think>draft {"items":[{"cluster_id":99}]}\n[{"cluster_id":0}]') is None
+    assert rn._parse_llm_json('<think>draft {"items":[{"cluster_id":0}]} example {"items":[]}') is None
+    assert rn._parse_llm_json(
+        '<think>outer <think>inner [{"cluster_id":99}]</think> {"items":[{"cluster_id":98}]} </think> '
+        '{"items":[{"cluster_id":1,"score":80}]}'
+    ) == [{"cluster_id": 1, "score": 80}]
     assert rn._parse_llm_json("完全不是JSON {broken") is None
     assert rn._parse_llm_json("") is None
     assert rn._parse_llm_json(None) is None
