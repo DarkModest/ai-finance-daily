@@ -1194,7 +1194,7 @@ def test_nr_p3_13_and_r_p2_30_schemas_closed_and_real_files_pass():
         ROOT / "content/issues/2026/12/2026-12-25-morning.json",
         ROOT / "content/issues/2026/12/2026-12-27-single.json",
     ]
-    assert len(data_files) == 5 and len(report_files) == 6
+    assert len(data_files) == 6 and len(report_files) == 7
 
     # URL pattern rejects space in path/authority and all control/angle/quote/backslash chars,
     # while permitting literal ASCII space ONLY in the query component for legacy cninfo

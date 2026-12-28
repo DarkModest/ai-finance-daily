@@ -242,12 +242,12 @@ def test_r3_real_files_and_space_policy_experiment_counts():
     v_data = Draft202012Validator(DATA_SCHEMA, format_checker=fc)
     v_rep = Draft202012Validator(REPORT_SCHEMA, format_checker=fc)
     data_files, report_files = _committed_files()
-    assert len(data_files) == 5 and len(report_files) == 6
+    assert len(data_files) == 6 and len(report_files) == 8
 
     data_ok = sum(not list(v_data.iter_errors(json.loads(p.read_text(encoding="utf-8")))) for p in data_files)
     rep_ok = sum(not list(v_rep.iter_errors(json.loads(p.read_text(encoding="utf-8")))) for p in report_files)
-    assert (data_ok, len(data_files)) == (5, 5)
-    assert (rep_ok, len(report_files)) == (6, 6)
+    assert (data_ok, len(data_files)) == (6, 6)
+    assert (rep_ok, len(report_files)) == (8, 8)
 
     # Experiment variant: disallow literal space in query as well (query class only occurrence
     # lacking a literal space inside [^...]). Record exact counts for the review ledger.
@@ -284,8 +284,8 @@ def test_r3_real_files_and_space_policy_experiment_counts():
         else:
             ok_r_strict += 1
 
-    assert (ok_d_strict, len(data_files)) == (3, 5) and failing_d == LEGACY_SPACE_DATA_REL
-    assert (ok_r_strict, len(report_files)) == (2, 6) and failing_r == LEGACY_SPACE_REPORT_REL
+    assert (ok_d_strict, len(data_files)) == (4, 6) and failing_d == LEGACY_SPACE_DATA_REL
+    assert (ok_r_strict, len(report_files)) == (4, 8) and failing_r == LEGACY_SPACE_REPORT_REL
 
 
 FIXED_DATA_OBJECTS: list[tuple[str, tuple]] = [

@@ -981,7 +981,7 @@ def test_r3_p3_13_schema_real_files_ingest_space_and_runtime(tmp_path: Path):
     vr = Draft202012Validator(REPORT_SCHEMA, format_checker=FormatChecker())
     data_files = [*sorted((ROOT / "public/issues").glob("*/*/*/*/data.json")), ROOT / "public/data/latest.json", ROOT / "tests/fixtures/evening_2025_06_13.json"]
     report_files = [*sorted((ROOT / "public/issues").glob("*/*/*/*/report.json")), *sorted((ROOT / "content/issues").glob("*/*/*.json"))]
-    assert len(data_files) == 5 and len(report_files) == 6
+    assert len(data_files) == 6 and len(report_files) == 8
     for p in data_files:
         assert list(vd.iter_errors(json.loads(p.read_text(encoding="utf-8")))) == [], p
         assert validate_data(json.loads(p.read_text(encoding="utf-8"))) == [], p
