@@ -841,7 +841,7 @@ def test_nr_p3_18_and_r_p2_26_and_nr_p3_14_frontend_js_via_node(tmp_path: Path):
   check(!emptyOverride.thrown && emptyOverride.fetchCalls.length === 1, 'NR-P3-14 data-off-weekdays=[] removes baseline holiday');
   const absentBase = runHarness({ nowIso: '2026-10-01T10:00:00+08:00', bodyAttrs: {}, archiveJson: makeArchive('issues/2026/12/27/single/') });
   await flushPromises();
-  check(!absentBase.thrown && absentBase.fetchCalls.length === 0, 'NR-P3-14 absent data-off-weekdays uses baseline holiday');
+  check(!absentBase.thrown && absentBase.fetchCalls.length === 1, 'NR-P3-14 absent data-off-weekdays uses baseline holiday (initial snapshot only)');
 
   console.log('SUMMARY passed=' + passed + ' failed=' + failures.length);
   if (failures.length) { console.log(failures.join('\n')); process.exit(1); }

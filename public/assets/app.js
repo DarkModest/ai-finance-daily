@@ -854,6 +854,8 @@
   var lastTurnover = null;
   var lastBreadth = null;
   var lastMainFlow = null;
+  var lastSession = '';
+  var hasSnapshot = false;
   var nodes = [];
   var turnoverCard = null;
   var breadthCard = null;
@@ -954,18 +956,6 @@
     return pad2(p.hour) + ':' + pad2(p.minute) + ':' + pad2(p.second);
   }
 
-  function inViewport(el) {
-    try {
-      var r = el.getBoundingClientRect();
-      if (r.width === 0 && r.height === 0) return false;
-      var vh = window.innerHeight || document.documentElement.clientHeight || 0;
-      var vw = window.innerWidth || document.documentElement.clientWidth || 0;
-      return r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw;
-    } catch (e) {
-      return false;
-    }
-  }
-
   function chgClass(val) {
     if (val > 0) return 'up';
     if (val < 0) return 'down';
@@ -1016,7 +1006,6 @@
 
   function updateTurnover(t) {
     if (!turnoverCard || !t || typeof t !== 'object') return;
-    if (!inViewport(turnoverCard)) return;
 
     var todayEl = turnoverCard.querySelector('[data-quote-turnover-today]');
     var hasToday = isFiniteNum(t.today_yi) && t.today_yi > 0;
@@ -1086,7 +1075,6 @@
 
   function updateBreadth(b) {
     if (!breadthCard || !b || typeof b !== 'object') return;
-    if (!inViewport(breadthCard)) return;
     if (!isFiniteNum(b.up) || !isFiniteNum(b.flat) || !isFiniteNum(b.down)) return;
     if (b.up < 0 || b.flat < 0 || b.down < 0) return;
     var total = b.up + b.flat + b.down;
@@ -1137,7 +1125,6 @@
 
   function updateMainFlow(mf) {
     if (!mainFlowCard || !mf || typeof mf !== 'object') return;
-    if (!inViewport(mainFlowCard)) return;
 
     var valueEl = mainFlowCard.querySelector('[data-quote-main-flow-value]');
     if (valueEl && isFiniteNum(mf.main_net_yi)) {
@@ -1169,7 +1156,6 @@
     if (lastItems) {
       for (var i = 0; i < nodes.length; i++) {
         var el = nodes[i];
-        if (!inViewport(el)) continue;
         var code = el.getAttribute('data-quote-code');
         if (code && lastItems[code]) updateNode(el, lastItems[code]);
       }
@@ -1188,8 +1174,12 @@
       return;
     }
     lastStale = !!payload.stale;
+    lastSession = typeof payload.session === 'string' ? payload.session : '';
     var txt = '截至 ' + formatTime(payload.ts);
-    if (payload.stale) {
+    if (payload.session === 'closed') {
+      txt += '（已收盘）';
+      statusEl.classList.remove('is-stale');
+    } else if (payload.stale) {
       txt += '（延迟）';
       statusEl.classList.add('is-stale');
     } else {
@@ -1207,12 +1197,13 @@
   }
 
   function syncOutsideTradingStatus() {
-    if (lastUpdatedTs !== null) setStatus({ ts: lastUpdatedTs, stale: lastStale });
+    if (lastUpdatedTs !== null) setStatus({ ts: lastUpdatedTs, stale: lastStale, session: lastSession });
     else setStatus(null);
   }
 
-  function fetchQuotes() {
-    if (!ENDPOINT || inFlight || document.hidden || !isTradingTime()) return;
+  function fetchQuotes(forceOnce) {
+    if (!ENDPOINT || inFlight || document.hidden) return;
+    if (!forceOnce && !isTradingTime()) return;
     if (Date.now() < nextAllowedAt) return;
     if (typeof fetch !== 'function') return;
     inFlight = true;
@@ -1237,6 +1228,7 @@
             }
           }
           lastItems = map;
+          hasSnapshot = true;
           failCount = 0;
           nextAllowedAt = 0;
           if (typeof data.ts === 'number' && isFinite(data.ts)) lastUpdatedTs = data.ts;
@@ -1327,7 +1319,8 @@
         if (document.hidden) {
           stopTimer();
         } else {
-          if (isTradingTime()) fetchQuotes();
+          if (!hasSnapshot) fetchQuotes(true);
+          else if (isTradingTime()) fetchQuotes();
           else syncOutsideTradingStatus();
           startTimer();
         }
@@ -1335,7 +1328,7 @@
     });
 
     if (!document.hidden) {
-      if (isTradingTime()) fetchQuotes();
+      fetchQuotes(true);
       startTimer();
     }
   } catch (err) {

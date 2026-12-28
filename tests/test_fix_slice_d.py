@@ -661,14 +661,14 @@ function relLum(hex) {
     await flushPromises();
     r.fireInterval();
     await flushPromises();
-    check(r.fetchCalls.length === 0, 'R-P1-20 holiday no quote calls: ' + label + ' calls=' + r.fetchCalls.length);
+    check(r.fetchCalls.length === 1, 'R-P1-20 holiday initial snapshot only, zero interval polling: ' + label + ' calls=' + r.fetchCalls.length);
   }
   const normal = runHarness({ nowIso: '2026-12-28T10:00:00+08:00', bodyAttrs, archiveJson: makeArchive('issues/2026/12/27/single/') }); // Monday
   await flushPromises();
   check(normal.fetchCalls.length === 1, 'R-P1-20 normal trading weekday within session fetches quotes: calls=' + normal.fetchCalls.length);
   const noOffAttr = runHarness({ nowIso: '2026-10-01T10:00:00+08:00', bodyAttrs: {}, archiveJson: makeArchive('issues/2026/12/27/single/') });
   await flushPromises();
-  check(!noOffAttr.thrown && noOffAttr.fetchCalls.length === 0, 'R-P1-20 absent data-off-weekdays falls back to built-in holiday baseline');
+  check(!noOffAttr.thrown && noOffAttr.fetchCalls.length === 1, 'R-P1-20 absent data-off-weekdays falls back to built-in holiday baseline (initial snapshot only)');
   const noOffNormal = runHarness({ nowIso: '2026-12-28T10:00:00+08:00', bodyAttrs: {}, archiveJson: makeArchive('issues/2026/12/27/single/') });
   await flushPromises();
   check(!noOffNormal.thrown && noOffNormal.fetchCalls.length === 1, 'R-P1-20 built-in baseline still polls on normal trading weekday');

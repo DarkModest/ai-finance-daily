@@ -121,6 +121,31 @@ def test_public_assets_synced_and_stale_css():
         assert (ROOT / "public" / "assets" / name).read_bytes() == (ROOT / "assets" / name).read_bytes()
     css = (ROOT / "assets" / "app.css").read_text(encoding="utf-8")
     assert ".main-flow-row.is-stale" in css
+    assert "[data-quote-main-flow].is-stale [data-quote-main-flow-tag]{opacity:.8}" in css
+    assert "[data-quote-main-flow].is-stale .main-flow-tag" not in css
+
+
+def test_static_asset_cache_busting_versions(tmp_path, sample_data, cfg):
+    import hashlib
+
+    d = json.loads(json.dumps(sample_data, ensure_ascii=False))
+    df = tmp_path / "data.json"
+    df.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    pub = tmp_path / "public"
+    code, issue_dir = render_site(data_path=df, public_dir=pub, content_dir=tmp_path / "content", cfg=cfg)
+    assert code == 0
+
+    css_v = hashlib.sha256((ROOT / "assets" / "app.css").read_bytes()).hexdigest()[:8]
+    js_v = hashlib.sha256((ROOT / "assets" / "app.js").read_bytes()).hexdigest()[:8]
+    assert re.fullmatch(r"[0-9a-f]{8}", css_v)
+    assert re.fullmatch(r"[0-9a-f]{8}", js_v)
+
+    for html_path, prefix in ((pub / "index.html", ""), (issue_dir / "index.html", "../../../../../")):
+        html = html_path.read_text(encoding="utf-8")
+        assert f'href="{prefix}assets/app.css?v={css_v}"' in html
+        assert f'src="{prefix}assets/app.js?v={js_v}"' in html
+        assert re.search(r'assets/app\.css\?v=[0-9a-f]{8}', html)
+        assert re.search(r'assets/app\.js\?v=[0-9a-f]{8}', html)
 
 
 MAINFLOW_VM_JS = r"""
@@ -338,6 +363,261 @@ function createHarness(opts = {}) {
 def test_live_main_flow_vm_simulation(tmp_path):
     script = tmp_path / "mainflow_probe.js"
     script.write_text(MAINFLOW_VM_JS, encoding="utf-8")
+    env = dict(os.environ, AFD_APP_JS=str(ROOT / "assets" / "app.js"))
+    proc = subprocess.run([shutil.which("node"), str(script)], env=env, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert proc.returncode == 0, proc.stdout + "\n" + proc.stderr
+    assert "failed=0" in proc.stdout
+
+
+CLOSED_QUOTE_VM_JS = r"""
+const fs = require('fs');
+const vm = require('vm');
+
+const appJs = fs.readFileSync(process.env.AFD_APP_JS, 'utf8');
+let passed = 0;
+const failures = [];
+function check(cond, msg) {
+  if (cond) { passed += 1; console.log('PASS ' + msg); }
+  else { failures.push(msg); console.log('FAIL ' + msg); }
+}
+
+function makeEl(tag, attrs = {}, text = '', offscreen = false) {
+  const classes = new Set(String(attrs.class || '').split(/\s+/).filter(Boolean));
+  const el = {
+    tagName: String(tag).toUpperCase(),
+    attrs: { ...attrs },
+    textContent: text,
+    innerHTML: '',
+    hidden: false,
+    children: [],
+    parentElement: null,
+    style: { setProperty() {}, width: '' },
+    classList: {
+      add(...cs) { cs.forEach(c => classes.add(c)); },
+      remove(...cs) { cs.forEach(c => classes.delete(c)); },
+      contains(c) { return classes.has(c); },
+    },
+    getAttribute(k) { return k in this.attrs ? String(this.attrs[k]) : null; },
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    removeAttribute(k) { delete this.attrs[k]; },
+    hasAttribute(k) { return k in this.attrs; },
+    addEventListener() {},
+    appendChild(c) { c.parentElement = this; this.children.push(c); return c; },
+    getBoundingClientRect() {
+      return offscreen ? { top: 1800, bottom: 1900, left: 10, right: 220, width: 210, height: 100 }
+                       : { top: 10, bottom: 60, left: 10, right: 220, width: 210, height: 50 };
+    },
+    querySelector(sel) { return this._qs ? (this._qs(sel) || null) : null; },
+    querySelectorAll() { return []; },
+  };
+  return el;
+}
+
+async function flushPromises() {
+  for (let i = 0; i < 12; i++) await Promise.resolve();
+}
+
+function createClosedHarness(opts = {}) {
+  let now = new Date(opts.nowIso).getTime();
+  const intervals = [];
+  const timeouts = [];
+  const fetchCalls = [];
+  const docListeners = {};
+  const offscreen = !!opts.offscreen;
+
+  class FakeDate extends Date {
+    constructor(...args) { if (args.length === 0) super(now); else super(...args); }
+    static now() { return now; }
+  }
+
+  const mk = (tag, attrs, text) => makeEl(tag, attrs, text, offscreen);
+  const priceEl = mk('td', { 'data-quote-price': '' }, '3561.27');
+  const pctEl = mk('td', { class: 'idx-chg up', 'data-quote-pct': '' }, '▲+0.10%');
+  const quoteNode = mk('tr', { 'data-quote-code': '000001' });
+  quoteNode._qs = s => (s === '[data-quote-price]' ? priceEl : (s === '[data-quote-pct]' ? pctEl : null));
+
+  const todayEl = mk('span', { 'data-quote-turnover-today': '' }, '5645.3');
+  const unitEl = mk('span', { class: 'unit' }, '亿');
+  unitEl.parentElement = mk('span', { class: 'stat-big' });
+  unitEl.parentElement._qs = s => (s === '.unit' ? unitEl : null);
+  const emptyEl = mk('span', { class: 'turnover-empty' }); emptyEl.hidden = true;
+  const prevChgWrap = mk('span', { class: 'turnover-prev-chg' }); prevChgWrap.hidden = true;
+  const prevChgEl = mk('span', { 'data-quote-turnover-prev-chg': '' });
+  const sameWrap = mk('span', { class: 'turnover-same' }); sameWrap.hidden = true;
+  const sameEl = mk('span', { 'data-quote-turnover-yest-same': '' }, '—');
+  const sepEl = mk('span', { class: 'turnover-sep' }); sepEl.hidden = true;
+  const chgWrap = mk('span', { class: 'turnover-chg' }); chgWrap.hidden = true;
+  const chgEl = mk('span', { 'data-quote-turnover-chg': '' }, '—');
+  const fullEl = mk('span', { 'data-quote-turnover-yest-full': '' }, '12284.3 亿');
+  const tMap = {
+    '[data-quote-turnover-today]': todayEl,
+    '.unit': unitEl,
+    '.turnover-empty': emptyEl,
+    '.turnover-prev-chg': prevChgWrap,
+    '[data-quote-turnover-prev-chg]': prevChgEl,
+    '.turnover-same': sameWrap,
+    '.turnover-sep': sepEl,
+    '.turnover-chg': chgWrap,
+    '[data-quote-turnover-yest-same]': sameEl,
+    '[data-quote-turnover-chg]': chgEl,
+    '[data-quote-turnover-yest-full]': fullEl,
+  };
+  const turnoverCard = mk('div', { 'data-quote-turnover-card': '' });
+  turnoverCard._qs = s => tMap[s] || null;
+
+  const upEl = mk('span', {}, '涨 2533');
+  const flatEl = mk('span', {}, '平 244');
+  const downEl = mk('span', {}, '跌 2438');
+  const bar = mk('div', { class: 'breadth-bar' });
+  const foot = mk('div', { class: 'breadth-foot' });
+  const bEmpty = mk('div', {}); bEmpty.hidden = true;
+  const segUp = mk('div', { class: 'seg up' });
+  const segFlat = mk('div', { class: 'seg flat' });
+  const segDown = mk('div', { class: 'seg down' });
+  const luEl = mk('span', {}, '36');
+  const ldEl = mk('span', {}, '37');
+  const bStatus = mk('span', {}); bStatus.hidden = true;
+  const bMap = {
+    '[data-quote-breadth-up]': upEl, '[data-quote-breadth-flat]': flatEl, '[data-quote-breadth-down]': downEl,
+    '.breadth-bar': bar, '.breadth-foot': foot, '[data-quote-breadth-empty]': bEmpty,
+    '.seg.up': segUp, '.seg.flat': segFlat, '.seg.down': segDown,
+    '[data-quote-breadth-limit-up]': luEl, '[data-quote-breadth-limit-down]': ldEl,
+    '[data-quote-breadth-status]': bStatus,
+  };
+  const breadthCard = mk('div', { 'data-quote-breadth': '' });
+  breadthCard._qs = s => bMap[s] || null;
+
+  const mfValue = mk('dd', { class: 'flat' }, '—');
+  const mfTag = mk('span', { class: 'tag' }, '腾讯口径'); mfTag.hidden = true;
+  const mfStale = mk('span', {}, '（延迟）'); mfStale.hidden = true;
+  const mfRow = mk('div', { class: 'main-flow-row' });
+  const mfMap = {
+    '[data-quote-main-flow-value]': mfValue, '[data-quote-main-flow-tag]': mfTag,
+    '[data-quote-main-flow-stale]': mfStale, '[data-quote-main-flow-row]': mfRow,
+  };
+  const mainFlowCard = mk('div', { 'data-quote-main-flow': '' });
+  mainFlowCard._qs = s => mfMap[s] || null;
+
+  const statusEl = mk('p', { id: 'quoteLiveStatus', 'data-quote-endpoint': 'https://q.darkmodest.dpdns.org/quote' });
+  statusEl.hidden = true;
+  const doc = {
+    hidden: !!opts.startHidden,
+    body: mk('body', {}),
+    documentElement: mk('html', {}),
+    getElementById(id) { return id === 'quoteLiveStatus' ? statusEl : null; },
+    querySelector(sel) {
+      if (sel === '[data-quote-turnover-card]') return turnoverCard;
+      if (sel === '[data-quote-breadth]') return breadthCard;
+      if (sel === '[data-quote-main-flow]') return mainFlowCard;
+      return null;
+    },
+    querySelectorAll(sel) { return sel === '[data-quote-code]' ? [quoteNode] : []; },
+    createElement(tag) { return mk(tag, {}); },
+    createTextNode(t) { return { textContent: t }; },
+    addEventListener(ev, fn) { (docListeners[ev] = docListeners[ev] || []).push(fn); },
+  };
+  const warns = [];
+  const win = {
+    console: { warn(...a) { warns.push(a.join(' ')); }, error(...a) { warns.push(a.join(' ')); }, log() {} },
+    innerHeight: 900, innerWidth: 1280, scrollY: 0,
+    location: { hash: '', protocol: 'https:', pathname: '/', search: '' },
+    addEventListener() {},
+    matchMedia() { return { matches: false, addEventListener() {}, addListener() {} }; },
+  };
+  let payloadQueue = opts.payloads || [];
+  const ctx = {
+    window: win, document: doc, Date: FakeDate, Intl, JSON, Math, Promise, Error, Object, Array, String, Number, RegExp,
+    parseInt, isFinite, decodeURIComponent, encodeURIComponent, console: win.console,
+    getComputedStyle: () => ({ getPropertyValue: () => '56px' }),
+    setInterval(fn, ms) { const id = intervals.length + 1; intervals.push({ id, fn, ms, cleared: false }); return id; },
+    clearInterval(id) { intervals.forEach(iv => { if (iv.id === id) iv.cleared = true; }); },
+    setTimeout(fn, ms) { const id = timeouts.length + 1; timeouts.push({ id, fn, ms, cleared: false }); return id; },
+    clearTimeout(id) { timeouts.forEach(t => { if (t.id === id) t.cleared = true; }); },
+    AbortController: class { constructor() { this.signal = {}; } abort() {} },
+    IntersectionObserver: class { constructor(cb) {} observe() {} unobserve() {} disconnect() {} },
+    fetch: (url) => {
+      const p = payloadQueue.length > 1 ? payloadQueue.shift() : payloadQueue[0];
+      fetchCalls.push({ url, body: p });
+      return Promise.resolve({ ok: true, json: () => Promise.resolve(p) });
+    },
+  };
+  win.document = doc;
+  vm.createContext(ctx);
+  let thrown = null;
+  try { vm.runInContext(appJs, ctx, { filename: 'assets/app.js' }); } catch (e) { thrown = e; }
+
+  return {
+    thrown, fetchCalls, intervals, warns, statusEl, doc,
+    dom: { priceEl, pctEl, todayEl, sameEl, sameWrap, chgEl, upEl, flatEl, downEl, luEl, ldEl, mfValue, mfTag, segUp },
+    advance(ms) { now += ms; },
+    fireIntervals() { intervals.forEach(iv => { if (!iv.cleared) iv.fn(); }); },
+    setHidden(h) { doc.hidden = h; },
+    fireDoc(ev) { (docListeners[ev] || []).forEach(fn => fn()); },
+  };
+}
+
+(async () => {
+  const closedPayload = {
+    ts: Math.floor(new Date('2026-12-28T15:00:58+08:00').getTime() / 1000),
+    session: 'closed', market_open: false, stale: false,
+    items: [{ code: '000001', price: 3553.67, pct: -0.11 }],
+    turnover: { today_yi: 11346.1, yest_same_yi: 12265.0, chg_pct: -7.49, yest_full_yi: 12265.0 },
+    breadth: { up: 2069, flat: 200, down: 3306, limit_up: 54, limit_down: 59, stale: false },
+    main_flow: { main_net_yi: -138.33, caliber: 'tencent', stale: false },
+  };
+
+  const closedCases = [
+    ['15:01 post-close', '2026-12-28T15:01:00+08:00'],
+    ['12:00 lunch break', '2026-12-28T12:00:00+08:00'],
+    ['09:00 pre-market', '2026-12-28T09:00:00+08:00'],
+    ['weekend Sunday', '2026-12-27T10:00:00+08:00'],
+    ['holiday', '2026-10-01T10:00:00+08:00'],
+  ];
+  for (const [label, iso] of closedCases) {
+    const h = createClosedHarness({ nowIso: iso, payloads: [closedPayload], offscreen: true });
+    await flushPromises();
+    check(h.thrown === null && h.warns.length === 0, label + ': no throw/warn (' + h.warns.join(';') + ')');
+    check(h.fetchCalls.length === 1, label + ': exactly 1 /quote fetch on init (got ' + h.fetchCalls.length + ')');
+    check(h.dom.priceEl.textContent === '3553.67' && h.dom.pctEl.classList.contains('down'), label + ': items updated (incl offscreen)');
+    check(h.dom.todayEl.textContent === '11346.1' && h.dom.sameEl.textContent === '12265.0 亿' && h.dom.sameWrap.hidden === false && h.dom.chgEl.textContent === '-7.49%', label + ': turnover updated offscreen');
+    check(h.dom.mfValue.textContent === '-138.3 亿' && h.dom.mfValue.classList.contains('down') && h.dom.mfTag.hidden === false, label + ': main_flow updated offscreen');
+    check(h.dom.upEl.textContent === '涨 2069' && h.dom.flatEl.textContent === '平 200' && h.dom.downEl.textContent === '跌 3306' && h.dom.luEl.textContent === '54' && h.dom.ldEl.textContent === '59', label + ': breadth updated offscreen');
+    check(!h.statusEl.hidden && h.statusEl.textContent === '截至 15:00:58（已收盘）', label + ': status shows 截至 15:00:58（已收盘）, got "' + h.statusEl.textContent + '"');
+    for (let i = 0; i < 3; i++) { h.advance(65000); h.fireIntervals(); await flushPromises(); }
+    check(h.fetchCalls.length === 1, label + ': zero extra /quote requests after 3 interval ticks (' + h.fetchCalls.length + ')');
+    check(h.statusEl.textContent === '截至 15:00:58（已收盘）', label + ': closed status survives interval tick');
+  }
+
+  // Trading time 10:00 keeps 60s polling and 截至 HH:MM:SS without 已收盘
+  const openPayload = { ...closedPayload, ts: Math.floor(new Date('2026-12-28T10:00:05+08:00').getTime() / 1000), session: 'open', market_open: true };
+  const hOpen = createClosedHarness({ nowIso: '2026-12-28T10:00:00+08:00', payloads: [openPayload] });
+  await flushPromises();
+  check(hOpen.fetchCalls.length === 1 && hOpen.intervals.filter(iv => !iv.cleared && iv.ms === 60000).length === 1, '10:00 trading: 1 initial fetch and 60s timer');
+  check(hOpen.statusEl.textContent === '截至 10:00:05' && !hOpen.statusEl.textContent.includes('已收盘'), '10:00 trading: status without 已收盘');
+  const nextPayload = { ...openPayload, ts: openPayload.ts + 60 };
+  hOpen.advance(60000); hOpen.fireIntervals(); await flushPromises();
+  check(hOpen.fetchCalls.length === 2, '10:00 trading: interval tick triggers 2nd fetch');
+
+  // Hidden at load in closed market: 0 at init, 1 on visibilitychange visible, still 1 afterwards
+  const hHidden = createClosedHarness({ nowIso: '2026-12-28T15:05:00+08:00', payloads: [closedPayload], startHidden: true });
+  await flushPromises();
+  check(hHidden.fetchCalls.length === 0, 'hidden at load: 0 fetches before visible');
+  hHidden.setHidden(false); hHidden.fireDoc('visibilitychange'); await flushPromises();
+  check(hHidden.fetchCalls.length === 1 && hHidden.dom.todayEl.textContent === '11346.1', 'hidden at load: 1 fetch after becoming visible');
+  hHidden.setHidden(true); hHidden.fireDoc('visibilitychange');
+  hHidden.setHidden(false); hHidden.fireDoc('visibilitychange'); await flushPromises();
+  check(hHidden.fetchCalls.length === 1, 'hidden at load: subsequent visibility changes in closed market do not refetch');
+
+  console.log('SUMMARY passed=' + passed + ' failed=' + failures.length);
+  if (failures.length) { console.error(failures.join('\n')); process.exit(1); }
+})().catch(e => { console.error(e); process.exit(1); });
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node required")
+def test_closed_market_initial_quote_vm(tmp_path):
+    script = tmp_path / "closed_quote_probe.js"
+    script.write_text(CLOSED_QUOTE_VM_JS, encoding="utf-8")
     env = dict(os.environ, AFD_APP_JS=str(ROOT / "assets" / "app.js"))
     proc = subprocess.run([shutil.which("node"), str(script)], env=env, capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert proc.returncode == 0, proc.stdout + "\n" + proc.stderr

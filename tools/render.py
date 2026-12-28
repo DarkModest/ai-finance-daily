@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html as _html
 import json
 import math
@@ -585,6 +586,13 @@ def build_report_from_data(data: dict[str, Any], cfg: dict[str, Any]) -> dict[st
     })
 
 
+def _asset_sha256_prefix(fname: str) -> str:
+    p = ROOT / "assets" / fname
+    if not p.is_file():
+        return ""
+    return hashlib.sha256(p.read_bytes()).hexdigest()[:8]
+
+
 def _copy_assets(public_dir: Path) -> None:
     src = ROOT / "assets"
     dst = public_dir / "assets"
@@ -776,6 +784,8 @@ def render_site(
         "filter_sectors": filter_sectors,
         "report_json": _safe_json_for_script(report),
         "archive_json": _safe_json_for_script(archive_index),
+        "asset_css_v": _asset_sha256_prefix("app.css"),
+        "asset_js_v": _asset_sha256_prefix("app.js"),
     }
 
     # Per-issue HTML (depth: issues/YYYY/MM/DD/<edition>/ -> 5 levels up)

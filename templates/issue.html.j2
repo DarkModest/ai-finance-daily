@@ -61,7 +61,7 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="{{ base_prefix }}assets/app.css">
+<link rel="stylesheet" href="{{ base_prefix }}assets/app.css{% if asset_css_v is defined and asset_css_v %}?v={{ asset_css_v }}{% endif %}">
 </head>
 <body data-off-weekdays="{{ off_weekdays_json if off_weekdays_json is defined else '[]' }}" data-watch-sectors="{{ watchlist_sectors|join(',') }}">
 <a class="skip-link" href="#main">跳到正文</a>
@@ -665,6 +665,6 @@
 
 <script type="application/json" id="report">{{ report_json | safe }}</script>
 <script type="application/json" id="archive-data">{{ archive_json | safe }}</script>
-<script src="{{ base_prefix }}assets/app.js"></script>
+<script src="{{ base_prefix }}assets/app.js{% if asset_js_v is defined and asset_js_v %}?v={{ asset_js_v }}{% endif %}"></script>
 </body>
 </html>
