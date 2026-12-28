@@ -378,7 +378,9 @@ def build_report_from_data(data: dict[str, Any], cfg: dict[str, Any]) -> dict[st
         lede_parts.append(f"全市场上涨 {br['up']} 家、下跌 {br['down']} 家，涨停 {br.get('limit_up') if _finite_num(br.get('limit_up')) is not None else '—'} 家。")
     main_net = _finite_num(cap.get("main_net_yi"))
     if main_net is not None:
-        lede_parts.append(f"主力资金净额 {main_net:+.1f} 亿，北向单日净买额暂停披露。")
+        as_cap_src = (((data.get("a_share") or {}).get("capital") or {}).get("main_net_source"))
+        caliber_tag = "（腾讯口径）" if as_cap_src == "tencent" else ""
+        lede_parts.append(f"主力资金净额{caliber_tag} {main_net:+.1f} 亿，北向单日净买额暂停披露。")
     lede = "".join(lede_parts) or "本期盘面数据待补齐，缺失字段均标记为 —。"
 
     clues = []

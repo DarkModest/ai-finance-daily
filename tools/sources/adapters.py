@@ -4,6 +4,7 @@ from __future__ import annotations
 import contextlib
 import contextvars
 import copy
+import hashlib
 import inspect
 import json
 import logging
@@ -20,6 +21,7 @@ from typing import Any
 log = logging.getLogger(__name__)
 
 from tools.lib.constants import A_SHARE_INDEX_CODES, A_SHARE_INDICES, TZ_SHANGHAI, US_SYMBOLS
+from tools.lib import http_client
 from tools.lib.fetch_policy import (
     CaptchaError,
     ScopedDict,
@@ -203,11 +205,170 @@ def _extract_spot_index_items(df: Any, issue_date: str, asof: str) -> dict[str, 
     return out
 
 
+def _tencent_qt_payload(syms: list[str]) -> str:
+    """Fetch raw qt.gtimg.cn text payload for explicit prefixed symbols."""
+    url = "https://qt.gtimg.cn/q=" + ",".join(syms)
+    resp = http_client.http_get(
+        url,
+        headers={"User-Agent": "Mozilla/5.0", "Referer": "https://gu.qq.com/"},
+        timeout=8.0,
+        source="tencent_qt",
+        max_retries=1,
+    )
+    raw = resp.content if isinstance(getattr(resp, "content", None), (bytes, bytearray)) else None
+    if raw is not None:
+        return bytes(raw).decode("gbk", errors="replace")
+    return str(resp.text or "")
+
+
+def _tencent_session_date(text: Any, fallback: str) -> str:
+    s = str(text or "").strip()
+    m = re.search(r"(\d{4})[-/](\d{2})[-/](\d{2})", s)
+    if m:
+        return f"{m.group(1)}-{m.group(2)}-{m.group(3)}"
+    digits = re.sub(r"\D", "", s)
+    if len(digits) >= 8 and digits.startswith("20"):
+        return f"{digits[:4]}-{digits[4:6]}-{digits[6:8]}"
+    return fallback
+
+
+def _parse_tencent_index_items(text: str, issue_date: str, asof: str) -> dict[str, dict[str, Any]]:
+    by_code: dict[str, dict[str, Any]] = {}
+    sym_to_code = {sina_sym: code for code, _name, sina_sym in A_SHARE_INDICES}
+    default_names = {code: name for code, name, _s in A_SHARE_INDICES}
+    for raw_line in (text or "").splitlines():
+        line = raw_line.strip()
+        if not line.startswith("v_") or "=" not in line or '"' not in line:
+            continue
+        key = line.split("=", 1)[0].strip()[2:]
+        code = sym_to_code.get(key)
+        if not code:
+            continue
+        vals = line.split('"', 2)[1].split("~")
+        if len(vals) < 38:
+            continue
+        val = _to_float(vals[3])
+        prev = _to_float(vals[4])
+        if val is None or val <= 0 or prev is None or prev <= 0:
+            continue
+        amount_wan = _to_float(vals[37]) if len(vals) > 37 else None
+        amt_yi = _round(amount_wan / 10000.0, 1) if amount_wan is not None else None
+        is_stale = bool(amount_wan is not None and amount_wan == 0 and val == prev)
+        sdate = _tencent_session_date(vals[30] if len(vals) > 30 else None, issue_date)
+        pct = (val / prev - 1.0) * 100.0
+        item = {
+            "code": code,
+            "name": str(vals[1] or default_names[code]).strip(),
+            "value": _round(val, 2),
+            "chg": _round(val - prev, 2),
+            "chg_pct": _round(pct, 2),
+            "prev_close": _round(prev, 2),
+            "open": _round(_to_float(vals[5]), 2),
+            "high": _round(_to_float(vals[33]) if len(vals) > 33 else None, 2),
+            "low": _round(_to_float(vals[34]) if len(vals) > 34 else None, 2),
+            "amount_yi": amt_yi if (amt_yi is not None and amt_yi >= 0) else None,
+            "session_date": sdate,
+            "is_stale": is_stale,
+            "asof": asof,
+        }
+        if validate_index_row(item):
+            by_code[code] = item
+    return by_code
+
+
+def fetch_indices_tencent(issue_date: str) -> list[dict[str, Any]]:
+    """A股指数主源：腾讯 qt.gtimg.cn 实时行情（含 amount_yi 与 is_stale，不走东财 push2）。"""
+    syms = [sina_sym for _code, _name, sina_sym in A_SHARE_INDICES]
+    try:
+        text = _tencent_qt_payload(syms)
+    except Exception as exc:
+        raise _wrap_exc(exc, "tencent.qt.gtimg") from exc
+    by_code = _parse_tencent_index_items(text, issue_date, _now_iso())
+    rows = [by_code[c] for c in A_SHARE_INDEX_CODES if c in by_code]
+    if len(rows) < len(A_SHARE_INDEX_CODES):
+        raise EmptyDataError(
+            f"tencent indices incomplete: got {len(rows)}/{len(A_SHARE_INDEX_CODES)} codes={[r['code'] for r in rows]}"
+        )
+    return rows
+
+
+def _sina_index_payload(syms: list[str]) -> str:
+    """Fetch direct Sina hq.sinajs.cn payload with mandatory finance.sina.com.cn Referer."""
+    url = "https://hq.sinajs.cn/list=" + ",".join(syms)
+    resp = http_client.http_get(
+        url,
+        referer="https://finance.sina.com.cn/",
+        headers={"User-Agent": "Mozilla/5.0"},
+        timeout=8.0,
+        source="sina_hq",
+        max_retries=1,
+    )
+    raw = resp.content if isinstance(getattr(resp, "content", None), (bytes, bytearray)) else None
+    if raw is not None:
+        return bytes(raw).decode("gbk", errors="replace")
+    return str(resp.text or "")
+
+
+def fetch_indices_sina(issue_date: str) -> list[dict[str, Any]]:
+    """A股指数互备源：新浪 hq.sinajs.cn（带 Referer，不走东财 push2）。"""
+    syms = [sina_sym for _code, _name, sina_sym in A_SHARE_INDICES]
+    try:
+        content = _sina_index_payload(syms)
+    except Exception as exc:
+        raise _wrap_exc(exc, "sina.hq") from exc
+    default_names = {code: name for code, name, _s in A_SHARE_INDICES}
+    by_sym = {sina_sym: code for code, _name, sina_sym in A_SHARE_INDICES}
+    out: dict[str, dict[str, Any]] = {}
+    asof = _now_iso()
+    for line in (content or "").splitlines():
+        line = line.strip()
+        if not line.startswith("var hq_str_") or "=" not in line or '"' not in line:
+            continue
+        sym = line.split("=", 1)[0].replace("var hq_str_", "").strip()
+        code = by_sym.get(sym)
+        if not code:
+            continue
+        body = line.split('"', 2)[1]
+        if not body:
+            continue
+        parts = body.split(",")
+        if len(parts) < 10:
+            continue
+        val = _to_float(parts[3])
+        prev = _to_float(parts[2])
+        if val is None or val <= 0 or prev is None or prev <= 0:
+            continue
+        amt_raw = _to_float(parts[9])
+        amt_yi = _round(amt_raw / 1e8, 1) if (amt_raw is not None and amt_raw > 0) else None
+        sdate = parts[30][:10] if len(parts) > 30 and re.fullmatch(r"\d{4}-\d{2}-\d{2}", parts[30][:10]) else issue_date
+        item = {
+            "code": code,
+            "name": str(parts[0] or default_names[code]).strip(),
+            "value": _round(val, 2),
+            "chg": _round(val - prev, 2),
+            "chg_pct": _round((val / prev - 1.0) * 100.0, 2),
+            "prev_close": _round(prev, 2),
+            "open": _round(_to_float(parts[1]), 2),
+            "high": _round(_to_float(parts[4]), 2),
+            "low": _round(_to_float(parts[5]), 2),
+            "amount_yi": amt_yi,
+            "session_date": sdate,
+            "is_stale": bool(amt_raw == 0 and val == prev) if amt_raw is not None else False,
+            "asof": asof,
+        }
+        if validate_index_row(item):
+            out[code] = item
+    rows = [out[c] for c in A_SHARE_INDEX_CODES if c in out]
+    if len(rows) < 3:
+        raise EmptyDataError(f"sina indices incomplete: got {len(rows)}/{len(A_SHARE_INDEX_CODES)}")
+    return rows
+
+
 def fetch_indices_akshare(issue_date: str) -> list[dict[str, Any]]:
     import akshare as ak
 
-    if is_push2_blocked():
-        raise NonRetryableError(f"push2_blocked: skipped index_zh_spot_em ({push2_blocked_reason()})")
+    if is_push2_blocked("push2"):
+        raise NonRetryableError(f"push2_blocked: skipped index_zh_spot_em ({push2_blocked_reason('push2')})")
     fn = getattr(ak, "index_zh_spot_em", None) or getattr(ak, "stock_zh_index_spot_em")
     # Default symbol="上证系列指数" only returns SH indices and drops 399006/899050.
     # "沪深重要指数" covers core SH+SZ/BJ indices; query per-market lists for any gaps.
@@ -215,7 +376,7 @@ def fetch_indices_akshare(issue_date: str) -> list[dict[str, Any]]:
         main_df = _check_df(fn(symbol="沪深重要指数"), "akshare.index_zh_spot_em(沪深重要指数)")
     except Exception as exc:
         if is_push2_block_error(exc):
-            mark_push2_blocked(f"index_zh_spot_em: {exc}")
+            mark_push2_blocked(f"index_zh_spot_em: {exc}", host="push2")
         raise _wrap_exc(exc, "akshare.index_zh_spot_em") from exc
 
     asof = _now_iso()
@@ -225,7 +386,7 @@ def fetch_indices_akshare(issue_date: str) -> list[dict[str, Any]]:
         ("深证系列指数", ("399006",)),
     )
     for supp_sym, wanted_codes in supplementary:
-        if len(by_code) >= len(A_SHARE_INDEX_CODES) or is_push2_blocked():
+        if len(by_code) >= len(A_SHARE_INDEX_CODES) or is_push2_blocked("push2"):
             break
         if not (set(A_SHARE_INDEX_CODES) - set(by_code)) & set(wanted_codes):
             continue
@@ -237,7 +398,7 @@ def fetch_indices_akshare(issue_date: str) -> list[dict[str, Any]]:
         except Exception as exc:  # noqa: BLE001 - supplementary list is best effort
             log.warning("akshare supplementary index_zh_spot_em(%s) failed: %s", supp_sym, exc)
             if is_push2_block_error(exc):
-                mark_push2_blocked(f"index_zh_spot_em({supp_sym}): {exc}")
+                mark_push2_blocked(f"index_zh_spot_em({supp_sym}): {exc}", host="push2")
                 break
 
     rows = [by_code[c] for c in A_SHARE_INDEX_CODES if c in by_code]
@@ -252,8 +413,8 @@ def fetch_indices_akshare(issue_date: str) -> list[dict[str, Any]]:
 def fetch_indices_akshare_daily(issue_date: str) -> list[dict[str, Any]]:
     import akshare as ak
 
-    if is_push2_blocked():
-        raise NonRetryableError(f"push2_blocked: skipped index_zh_daily_em ({push2_blocked_reason()})")
+    if is_push2_blocked("push2his"):
+        raise NonRetryableError(f"push2_blocked: skipped index_zh_daily_em ({push2_blocked_reason('push2his')})")
     # akshare 1.20.44+ renamed stock_zh_index_daily_em -> index_zh_daily_em.
     fn = getattr(ak, "index_zh_daily_em", None) or getattr(ak, "stock_zh_index_daily_em", None)
     if fn is None:
@@ -269,7 +430,7 @@ def fetch_indices_akshare_daily(issue_date: str) -> list[dict[str, Any]]:
             last_err = f"{sina_sym}: {type(exc).__name__}: {str(exc)[:140]}"
             log.warning("akshare daily index %s failed: %s: %s", sina_sym, type(exc).__name__, exc)
             if is_push2_block_error(exc):
-                mark_push2_blocked(f"index_zh_daily_em.{sina_sym}: {exc}")
+                mark_push2_blocked(f"index_zh_daily_em.{sina_sym}: {exc}", host="push2his")
                 break
             continue
         if len(df) < 2:
@@ -388,7 +549,7 @@ def fetch_sectors_akshare() -> list[dict[str, Any]]:
     candidates = [
         ("akshare.stock_board_industry_summary_ths", lambda: ak.stock_board_industry_summary_ths()),
     ]
-    if not is_push2_blocked():
+    if not is_push2_blocked("push2"):
         candidates.append(("akshare.stock_board_industry_name_em", lambda: ak.stock_board_industry_name_em()))
     for label, fn in candidates:
         try:
@@ -396,7 +557,7 @@ def fetch_sectors_akshare() -> list[dict[str, Any]]:
             break
         except Exception as exc:
             if label == "akshare.stock_board_industry_name_em" and is_push2_block_error(exc):
-                mark_push2_blocked(f"sectors_em: {exc}")
+                mark_push2_blocked(f"sectors_em: {exc}", host="push2")
             last_exc = _wrap_exc(exc, label)
     if df is None:
         assert last_exc is not None
@@ -594,6 +755,203 @@ def fetch_breadth_akshare() -> dict[str, Any]:
             raise _wrap_exc(fb_exc, "legulegu.html") from fb_exc
 
 
+CLS_EMOTION_URL = "https://x-quote.cls.cn/v2/quote/a/stock/emotion"
+CLS_POOL_URL = "https://x-quote.cls.cn/quote/index/up_down_analysis"
+CLS_REFERER = "https://www.cls.cn/"
+THS_LIMIT_UP_POOL_URL = "https://data.10jqka.com.cn/dataapi/limit_up/limit_up_pool"
+_CLS_POOL_TYPES = {"up": "up_pool", "streak": "continuous_up_pool", "broken": "up_open_pool", "down": "down_pool"}
+
+
+def _cls_signed_params(extra: dict[str, Any] | None = None) -> dict[str, Any]:
+    params: dict[str, Any] = {"app": "CailianpressWeb", "os": "web", "sv": "8.7.9"}
+    if extra:
+        params.update(extra)
+    qs = urllib.parse.urlencode(sorted((str(k), str(v)) for k, v in params.items()))
+    sha = hashlib.sha1(qs.encode("utf-8")).hexdigest()
+    params["sign"] = hashlib.md5(sha.encode("utf-8")).hexdigest()
+    return params
+
+
+def _cls_get_json(url: str, params: dict[str, Any]) -> Any:
+    resp = http_client.http_get(
+        url,
+        params=params,
+        referer=CLS_REFERER,
+        headers={"User-Agent": "Mozilla/5.0"},
+        timeout=8.0,
+        source="cls_quote",
+        max_retries=1,
+    )
+    return resp.json()
+
+
+def parse_cls_emotion_payload(payload: Any) -> dict[str, Any]:
+    """Parse CLS emotion payload; limit_up uses 含 ST 的 up_num, limit_up_ex_st = up_ratio_num."""
+    if not isinstance(payload, dict):
+        raise EmptyDataError("cls emotion payload is not an object")
+    code = payload.get("code")
+    if code != 200 and str(code) != "200":
+        raise EmptyDataError(f"cls emotion code={code!r}")
+    data = payload.get("data")
+    udd = data.get("up_down_dis") if isinstance(data, dict) else None
+    if not isinstance(udd, dict):
+        raise EmptyDataError("cls emotion up_down_dis missing")
+
+    up = _to_int(udd.get("rise_num"))
+    down = _to_int(udd.get("fall_num"))
+    flat = _to_int(udd.get("flat_num"))
+    limit_up = _to_int(udd.get("up_num"))
+    if up is None or down is None or flat is None or limit_up is None:
+        raise EmptyDataError("cls emotion missing core count fields")
+    if min(up, down, flat, limit_up) < 0 or (up + down + flat) <= 0:
+        raise NonRetryableError(f"cls emotion invalid core counts: {up}/{down}/{flat}/{limit_up}")
+
+    limit_down = _to_int(udd.get("down_num"))
+    limit_up_ex_st = _to_int(udd.get("up_ratio_num"))
+    paused = _to_int(udd.get("suspend_num"))
+    limit_broken = _to_int(udd.get("up_open_num"))
+    for val in (limit_down, limit_up_ex_st, paused, limit_broken):
+        if val is not None and val < 0:
+            raise NonRetryableError(f"cls emotion negative optional count: {val}")
+
+    out: dict[str, Any] = {
+        "up": up,
+        "down": down,
+        "flat": flat,
+        "limit_up": limit_up,
+        "limit_down": limit_down,
+        "limit_broken": limit_broken,
+        "limit_up_estimated": False,
+        "total_stocks": up + down + flat,
+        "limit_up_ex_st": limit_up_ex_st,
+        "source": "cls",
+    }
+    if paused is not None:
+        out["paused"] = paused
+    return out
+
+
+def fetch_breadth_cls_emotion() -> dict[str, Any]:
+    payload = _cls_get_json(CLS_EMOTION_URL, _cls_signed_params())
+    return parse_cls_emotion_payload(payload)
+
+
+def limit_pool_cls(kind: str = "up") -> list[dict[str, Any]]:
+    """财联社涨停/炸板/跌停池备胎（含 ST，只有最近一个交易日）。"""
+    if kind not in _CLS_POOL_TYPES:
+        raise ValueError(f"kind must be one of {sorted(_CLS_POOL_TYPES)}")
+    params = _cls_signed_params({"type": _CLS_POOL_TYPES[kind], "way": "last_px", "rever": 1})
+    payload = _cls_get_json(CLS_POOL_URL, params)
+    if not isinstance(payload, dict) or str(payload.get("code")) != "200":
+        raise EmptyDataError(f"cls pool {kind} bad code={payload.get('code') if isinstance(payload, dict) else None}")
+    data = payload.get("data")
+    if not isinstance(data, list) or not all(isinstance(r, dict) for r in data):
+        raise EmptyDataError(f"cls pool {kind} data is not a list of objects")
+    for rec in data:
+        ns = _to_int(rec.get("num_stocks"))
+        if ns is not None and ns != len(data):
+            raise NonRetryableError(f"cls pool {kind} self-reported {ns} rows, got {len(data)}")
+    return data
+
+
+def _breadth_from_cls_pools() -> dict[str, Any]:
+    up_rows = limit_pool_cls("up")
+    down_rows = limit_pool_cls("down")
+    limit_broken: int | None = None
+    try:
+        limit_broken = len(limit_pool_cls("broken"))
+    except Exception:
+        limit_broken = None
+    limit_up = len(up_rows)
+    limit_up_ex_st = sum(1 for r in up_rows if str(r.get("is_st", "")).strip() != "1")
+    stat_dates = sorted({str(r.get("time"))[:10] for r in up_rows if re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(r.get("time") or "")[:10])})
+    out: dict[str, Any] = {
+        "up": None,
+        "down": None,
+        "flat": None,
+        "limit_up": limit_up,
+        "limit_down": len(down_rows),
+        "limit_broken": limit_broken,
+        "limit_up_estimated": False,
+        "total_stocks": None,
+        "limit_up_ex_st": limit_up_ex_st,
+        "source": "cls_pool",
+    }
+    if len(stat_dates) == 1:
+        out["stat_date"] = stat_dates[0]
+    return out
+
+
+def _ths_limit_up_pool_rows(date_compact: str | None = None) -> list[dict[str, Any]]:
+    params = {
+        "page": 1,
+        "limit": 200,
+        "field": "199112,10,9001,330323,330324,330325,9002,330329,133971,133970,1968584,3475914,9003,9004",
+        "filter": "HS,GEM2STAR",
+        "order_field": "330324",
+        "order_type": "0",
+    }
+    if date_compact:
+        params["date"] = date_compact
+    resp = http_client.http_get(
+        THS_LIMIT_UP_POOL_URL,
+        params=params,
+        headers={"User-Agent": "Mozilla/5.0"},
+        referer="https://data.10jqka.com.cn/",
+        timeout=8.0,
+        source="ths_limit_up_pool",
+        max_retries=1,
+    )
+    payload = resp.json()
+    info = ((payload or {}).get("data") or {}).get("info") if isinstance(payload, dict) else None
+    if not isinstance(info, list):
+        raise EmptyDataError("ths limit_up_pool missing data.info list")
+    return [r for r in info if isinstance(r, dict)]
+
+
+def _breadth_from_ths_limit_pool() -> dict[str, Any]:
+    rows = _ths_limit_up_pool_rows(datetime.now(TZ_SHANGHAI).strftime("%Y%m%d"))
+    if not rows:
+        raise EmptyDataError("ths limit_up_pool returned empty info")
+    return {
+        "up": None,
+        "down": None,
+        "flat": None,
+        "limit_up": len(rows),
+        "limit_down": None,
+        "limit_broken": None,
+        "limit_up_estimated": False,
+        "total_stocks": None,
+        "limit_up_ex_st": None,
+        "source": "ths_limit_up_pool",
+    }
+
+
+def fetch_breadth_full() -> dict[str, Any]:
+    """静态构建市场宽度主链：CLS emotion（涨停含 ST up_num）-> CLS 池 / 同花顺涨停池 -> legulegu.html 冷备。
+
+    任何上游失败都向下一级降级，缺失宽度项保留 None（绝不补 0）；全部失败抛 EmptyDataError。
+    """
+    errors: list[str] = []
+    for label, fn in (
+        ("cls", fetch_breadth_cls_emotion),
+        ("cls_pool", _breadth_from_cls_pools),
+        ("ths_limit_up_pool", _breadth_from_ths_limit_pool),
+        ("legulegu.html", fetch_breadth_legulegu_html),
+    ):
+        try:
+            res = fn()
+        except Exception as exc:  # noqa: BLE001 - breadth chain must fall through to cold backup
+            errors.append(f"{label}: {type(exc).__name__}: {str(exc)[:100]}")
+            continue
+        if isinstance(res, dict) and (res.get("limit_up") is not None or res.get("up") is not None):
+            res.setdefault("limit_up_ex_st", None)
+            res.setdefault("limit_broken", None)
+            return res
+        errors.append(f"{label}: missing limit_up")
+    raise EmptyDataError("all breadth sources failed: " + "; ".join(errors))
+
+
 def fetch_sentiment_akshare(issue_date: str, limit_up: int | None) -> dict[str, Any]:
     import akshare as ak
 
@@ -601,22 +959,26 @@ def fetch_sentiment_akshare(issue_date: str, limit_up: int | None) -> dict[str, 
     max_streak = None
     limit_broken = None
     limit_up_count = limit_up
-    try:
-        zt = ak.stock_zt_pool_em(date=compact)
-        if zt is not None and not zt.empty:
-            if "连板数" in zt.columns:
-                vals = [_to_int(v) for v in zt["连板数"].tolist()]
-                vals = [v for v in vals if v is not None]
-                max_streak = max(vals) if vals else None
-            limit_up_count = len(zt)
-    except Exception:
-        pass
-    try:
-        zb = ak.stock_zt_pool_zbgc_em(date=compact)
-        if zb is not None:
-            limit_broken = len(zb)
-    except Exception:
-        pass
+    if not is_push2_blocked("push2ex"):
+        try:
+            zt = ak.stock_zt_pool_em(date=compact)
+            if zt is not None and not zt.empty:
+                if "连板数" in zt.columns:
+                    vals = [_to_int(v) for v in zt["连板数"].tolist()]
+                    vals = [v for v in vals if v is not None]
+                    max_streak = max(vals) if vals else None
+                limit_up_count = len(zt)
+        except Exception as exc:
+            if is_push2_block_error(exc):
+                mark_push2_blocked(f"stock_zt_pool_em: {exc}", host="push2ex")
+    if not is_push2_blocked("push2ex"):
+        try:
+            zb = ak.stock_zt_pool_zbgc_em(date=compact)
+            if zb is not None:
+                limit_broken = len(zb)
+        except Exception as exc:
+            if is_push2_block_error(exc):
+                mark_push2_blocked(f"stock_zt_pool_zbgc_em: {exc}", host="push2ex")
     seal_rate = None
     if limit_up_count is not None and limit_broken is not None and (limit_up_count + limit_broken) > 0:
         seal_rate = round(limit_up_count / (limit_up_count + limit_broken) * 100.0, 1)
@@ -650,8 +1012,8 @@ def _main_flow_push2() -> dict[str, Any] | None:
     取最新一根 kline 的 f52（主力净流入-净额，单位元）与 f57（净占比）。
     被 IP 限流时抛 :class:`Push2RateLimited`，由上层降级到 akshare/efinance，不在此重试。
     """
-    if is_push2_blocked():
-        raise Push2RateLimited(f"push2_blocked: skipped ({push2_blocked_reason()})")
+    if is_push2_blocked("push2his"):
+        raise Push2RateLimited(f"push2_blocked: skipped ({push2_blocked_reason('push2his')})")
     params = {
         "lmt": "0",
         "klt": "101",
@@ -679,7 +1041,7 @@ def _main_flow_push2() -> dict[str, Any] | None:
         # Only confirmed rate-limit/block/timeout/disconnect trips push2_blocked;
         # HTTP 404 and other ordinary errors degrade locally without tripping it.
         if is_push2_block_error(exc):
-            mark_push2_blocked(f"push2 daykline: {exc}")
+            mark_push2_blocked(f"push2 daykline: {exc}", host="push2his")
             raise Push2RateLimited(f"push2 daykline 连接失败: {exc}") from exc
         raise
 
@@ -713,8 +1075,8 @@ def _main_flow_akshare() -> dict[str, Any] | None:
     """akshare 大盘资金流（stock_fund_flow_market_em，同为东财 push2his 口径）。"""
     import akshare as ak
 
-    if is_push2_blocked():
-        raise Push2RateLimited(f"push2_blocked: skipped stock_fund_flow_market_em ({push2_blocked_reason()})")
+    if is_push2_blocked("push2his"):
+        raise Push2RateLimited(f"push2_blocked: skipped stock_fund_flow_market_em ({push2_blocked_reason('push2his')})")
     fn = getattr(ak, "stock_fund_flow_market_em", None) or getattr(ak, "stock_market_fund_flow", None)
     if fn is None:
         return None
@@ -722,7 +1084,7 @@ def _main_flow_akshare() -> dict[str, Any] | None:
         df = fn()
     except Exception as exc:
         if is_push2_block_error(exc):
-            mark_push2_blocked(f"stock_fund_flow_market_em: {exc}")
+            mark_push2_blocked(f"stock_fund_flow_market_em: {exc}", host="push2his")
             raise Push2RateLimited(f"stock_fund_flow_market_em blocked: {exc}") from exc
         raise
     if df is None or getattr(df, "empty", True):
@@ -813,6 +1175,8 @@ def _north_turnover() -> dict[str, Any] | None:
 
     这是"成交额"不是"净买入"，仅作辅助字段 north_turnover_yi 标注口径，绝不写入 north_net_yi。
     """
+    if is_push2_blocked("datacenter"):
+        return None
     params = {
         "reportName": "RPT_MUTUAL_DEAL_HISTORY",
         "columns": "ALL",
@@ -830,7 +1194,9 @@ def _north_turnover() -> dict[str, Any] | None:
     try:
         with urllib.request.urlopen(req, timeout=8) as resp:  # noqa: S310 (固定 https 主机)
             payload = json.loads(resp.read().decode("utf-8", "replace"))
-    except Exception:
+    except Exception as exc:
+        if is_push2_block_error(exc):
+            mark_push2_blocked(f"north_turnover datacenter: {exc}", host="datacenter")
         return None
     rows = ((payload or {}).get("result") or {}).get("data") or []
     if not rows:
@@ -865,18 +1231,183 @@ def _north_turnover() -> dict[str, Any] | None:
     }
 
 
-def fetch_fund_flow_akshare() -> dict[str, Any]:
-    """全市场主力净流入 + 北向资金，带多级降级链。
+TENCENT_RANK_BASE = "https://proxy.finance.qq.com/cgi/cgi-bin/rank"
+TENCENT_SNAPSHOT_BOARDS = {
+    "all": ("aStock", None),
+    "kcb": ("aStock", "GP-A-KCB"),
+    "cyb": ("aStock", "GP-A-CYB"),
+    "bj": ("bjs", None),
+}
+TENCENT_MAIN_CALIBER = (
+    "腾讯主力口径：沪深市场 Σ main_net_wan（万元转亿元，剔除北交所与 None；腾讯主力口径 ≠ 东财口径，绝不混比）"
+)
 
-    主力净流入降级链：eastmoney push2 fflow（直连）-> akshare.stock_fund_flow_market_em
-    -> efinance 实时行情主力净流入求和；任一成功即返回并记录 main_source 与 main_degrade_chain。
+
+def _tencent_rank_page(path: str, params: dict[str, Any], offset: int, size: int, what: str) -> tuple[int, list[dict[str, Any]]]:
+    resp = http_client.http_get(
+        f"{TENCENT_RANK_BASE}/{path}",
+        params={**params, "direct": "down", "offset": offset, "count": size},
+        headers={"User-Agent": "Mozilla/5.0"},
+        referer="https://stockapp.finance.qq.com/",
+        timeout=12.0,
+        source="tencent_rank",
+        max_retries=1,
+    )
+    payload = resp.json()
+    data = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(data, dict) or payload.get("code") != 0:
+        raise RetryableError(f"腾讯{what}返回错误: {str(payload)[:160]}")
+    total = _to_int(data.get("total"))
+    rows = data.get("rank_list")
+    if total is None or total < 0 or not isinstance(rows, list):
+        raise RetryableError(f"腾讯{what}响应缺少 total/rank_list")
+    return total, [r for r in rows if isinstance(r, dict)]
+
+
+def _tencent_rank_all(path: str, params: dict[str, Any], size: int, what: str) -> dict[str, dict[str, Any]]:
+    """翻完一整张腾讯榜单：相邻页重叠 1/5 并按 code 去重，单遍取齐且 total 稳定才算成功。"""
+    last_err = "incomplete"
+    for _pass in range(4):
+        found: dict[str, dict[str, Any]] = {}
+        total: int | None = None
+        offset = 0
+        while total is None or offset < total:
+            count, batch = _tencent_rank_page(path, params, offset, size, what)
+            if count == 0:
+                raise EmptyDataError(f"腾讯{what}返回 0 条")
+            if not batch or (total is not None and count != total):
+                last_err = f"batch empty or total changed ({count} != {total})"
+                break
+            total = count
+            for rec in batch:
+                code = rec.get("code")
+                if code is not None:
+                    found[str(code)] = rec
+            offset += len(batch) if offset + len(batch) >= total else max(1, len(batch) * 4 // 5)
+        else:
+            if len(found) == total:
+                return found
+            last_err = f"got {len(found)} unique rows, expected {total}"
+    raise RetryableError(f"腾讯{what}扫了 4 遍仍不完整: {last_err}")
+
+
+def market_snapshot(board: str = "all") -> list[dict[str, Any]]:
+    """腾讯全市场实时快照（getBoardRankList）：code/name/main_net_wan（万元，北交所为 None）等。
+
+    注意：返回 list[dict] 而非 DataFrame；北交所来源填的 0 一律改写为 None，绝不当作真实净流入。
+    """
+    if board not in TENCENT_SNAPSHOT_BOARDS:
+        raise ValueError(f"board 只能是 {' / '.join(TENCENT_SNAPSHOT_BOARDS)}")
+    source_board, only = TENCENT_SNAPSHOT_BOARDS[board]
+    found = _tencent_rank_all(
+        "hs/getBoardRankList",
+        {"_appver": "11.17.0", "board_code": source_board, "sort_type": "price"},
+        200,
+        "全市场榜单",
+    )
+    rows: list[dict[str, Any]] = []
+    for symbol in sorted(found):
+        rec = found[symbol]
+        if only and rec.get("stock_type") != only:
+            continue
+        if not re.fullmatch(r"(sh|sz|bj)[0-9]{6}", str(symbol)):
+            continue
+        main_net_wan = _to_float(rec.get("zljlr"))
+        if symbol.startswith("bj"):
+            main_net_wan = None
+        rows.append({
+            "code": symbol,
+            "name": str(rec.get("name") or "").strip(),
+            "price": _to_float(rec.get("zxj")),
+            "change_pct": _to_float(rec.get("zdf")),
+            "amount_wan": _to_float(rec.get("turnover")),
+            "main_net_wan": main_net_wan,
+            "suspended": rec.get("state") == "S",
+        })
+    if not rows:
+        raise EmptyDataError(f"腾讯全市场榜单 {board} 无有效股票")
+    return rows
+
+
+def _main_flow_tencent_snapshot() -> dict[str, Any] | None:
+    """主力净流入主源（#145）：腾讯 market_snapshot() 沪深聚合 Σ main_net_wan（剔除北交所 None）。"""
+    rows = market_snapshot()
+    sum_wan = 0.0
+    got = 0
+    for row in rows or []:
+        code = str(row.get("code") or "")
+        if not code.startswith(("sh", "sz")):
+            continue
+        val = _to_float(row.get("main_net_wan"))
+        if val is None:
+            continue
+        sum_wan += val
+        got += 1
+    if got == 0:
+        # 全空绝不补 fake 0。
+        return None
+    main_yi = sum_wan / 10000.0
+    if not math.isfinite(main_yi) or abs(main_yi) > 2000:
+        return None
+    return {
+        "main_net_yi": _round(main_yi, 1),
+        "main_net_pct": None,
+        "main_net_date": datetime.now(TZ_SHANGHAI).strftime("%Y-%m-%d"),
+        "main_net_source": "tencent",
+        "main_net_caliber": TENCENT_MAIN_CALIBER,
+    }
+
+
+def board_rank_tencent(kind: str = "industry") -> list[dict[str, Any]]:
+    """腾讯板块涨跌与资金流备胎（pt/getRank）：industry 申万一级 / industry2 / concept / region。"""
+    kinds = {"industry": "hy", "industry2": "hy2", "concept": "gn", "region": "dy"}
+    if kind not in kinds:
+        raise ValueError("kind 只能是 " + " / ".join(kinds))
+    found = _tencent_rank_all("pt/getRank", {"board_type": kinds[kind], "sort_type": "priceRatio"}, 100, "板块榜单")
+    out: list[dict[str, Any]] = []
+    for rec in found.values():
+        breadth = re.fullmatch(r"([0-9]+)/([0-9]+)", str(rec.get("zgb") or ""))
+        leader = rec.get("lzg") if isinstance(rec.get("lzg"), dict) else {}
+        chg_pct = _to_float(rec.get("zdf"))
+        amount_wan = _to_float(rec.get("turnover"))
+        leader_pct = _to_float(leader.get("zdf"))
+        out.append({
+            "code": str(rec.get("code") or "").strip(),
+            "name": str(rec.get("name") or "").strip(),
+            "chg_pct": chg_pct,
+            "change_pct": chg_pct,
+            "turnover": amount_wan,
+            "amount_wan": amount_wan,
+            "turnover_yi": _round(amount_wan / 10000.0, 1) if amount_wan is not None else None,
+            "main_net_wan": _to_float(rec.get("zljlr")),
+            "up_count": int(breadth.group(1)) if breadth else None,
+            "total_count": int(breadth.group(2)) if breadth else None,
+            "down_count": None,
+            "leader_code": leader.get("code"),
+            "leader_name": leader.get("name"),
+            "leader_chg_pct": leader_pct,
+            "leader_change_pct": leader_pct,
+        })
+    out.sort(key=lambda x: (x.get("chg_pct") is not None, x.get("chg_pct") or -999), reverse=True)
+    return out
+
+
+def fetch_fund_flow_akshare() -> dict[str, Any]:
+    """全市场主力净流入 + 北向成交额，带多级低频降级链（绝不进 60s 轮询）。
+
+    主力净流入降级链：tencent.market_snapshot（主源，main_net_source=tencent）
+    -> 东财 push2his fflow（_main_flow_push2）-> akshare.stock_fund_flow_market_em
+    -> efinance 实时行情主力净流入求和；任一成功即返回并记录 main_source / main_net_source / main_net_caliber。
     北向：净买入自 2024-08 停披露 -> north_net_yi 保持 None/unavailable 并写明原因；
-    成交额替代口径另存 north_turnover_yi（标注口径），不混入净买入。全部来源失败才抛 EmptyDataError。
+    成交额替代口径另存 north_turnover_yi（标注口径），资金卡不放南向（south_net_yi 恒 None）。
+    全部来源失败才抛 EmptyDataError。
     """
     out: dict[str, Any] = {
         "main_net_yi": None,
         "main_net_pct": None,
         "main_net_date": None,
+        "main_net_source": None,
+        "main_net_caliber": None,
         "main_source": None,
         "main_degrade_chain": [],
         "north_net_yi": None,
@@ -888,9 +1419,15 @@ def fetch_fund_flow_akshare() -> dict[str, Any]:
         "hsgt_turnover_yi": None,
     }
 
+    caliber_by_name = {
+        "eastmoney.push2his.fflow": ("eastmoney", "东财 push2his fflow 全市场口径（沪深两市主力净额；与腾讯口径不混比）"),
+        "akshare.stock_fund_flow_market_em": ("eastmoney", "akshare stock_fund_flow_market_em（东财 push2his 口径，与腾讯口径不混比）"),
+        "efinance.get_realtime_quotes": ("efinance", "efinance 全 A 实时行情主力净流入求和兜底口径"),
+    }
     chain: list[dict[str, Any]] = []
     main_chain = (
-        ("eastmoney.push2.fflow", _main_flow_push2),
+        ("tencent.market_snapshot", _main_flow_tencent_snapshot),
+        ("eastmoney.push2his.fflow", _main_flow_push2),
         ("akshare.stock_fund_flow_market_em", _main_flow_akshare),
         ("efinance.get_realtime_quotes", _main_flow_efinance),
     )
@@ -908,6 +1445,9 @@ def fetch_fund_flow_akshare() -> dict[str, Any]:
             out["main_net_pct"] = res.get("main_net_pct")
             out["main_net_date"] = res.get("main_net_date")
             out["main_source"] = name
+            default_src, default_caliber = caliber_by_name.get(name, (None, None))
+            out["main_net_source"] = res.get("main_net_source") or default_src
+            out["main_net_caliber"] = res.get("main_net_caliber") or default_caliber
             chain.append({"source": name, "status": "ok"})
             break
         chain.append({"source": name, "status": "empty"})
@@ -915,7 +1455,7 @@ def fetch_fund_flow_akshare() -> dict[str, Any]:
 
     try:
         hs = _hsgt_summary()
-        out["south_net_yi"] = hs.get("south_net_yi")
+        out["south_net_yi"] = None  # 资金卡不放南向
         out["north_net_yi"] = hs.get("north_net_yi")
         out["north_available"] = hs.get("north_available", False)
         out["north_status"] = hs.get("north_status", "unavailable")

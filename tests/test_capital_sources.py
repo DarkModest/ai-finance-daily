@@ -58,6 +58,7 @@ def test_push2_parse_main_net(monkeypatch):
         }
     }
     monkeypatch.setattr(A.urllib.request, "urlopen", lambda url, timeout=0: _FakeResp(payload))
+    monkeypatch.setattr(A, "_main_flow_tencent_snapshot", lambda: None)
     monkeypatch.setattr(A, "_hsgt_summary", lambda: _fake_hsgt(south_net_yi=6.6))
     monkeypatch.setattr(
         A, "_north_turnover",
@@ -69,9 +70,12 @@ def test_push2_parse_main_net(monkeypatch):
     assert out["main_net_yi"] == -50.5           # -5051234567 元 -> -50.5 亿
     assert out["main_net_pct"] == -2.35          # f57 主力净占比
     assert out["main_net_date"] == "2026-12-24"
-    assert out["main_source"] == "eastmoney.push2.fflow"
-    assert out["main_degrade_chain"][0]["status"] == "ok"
-    # 北向净买入停披露 -> 保持 None/unavailable，成交额另存
+    assert out["main_source"] == "eastmoney.push2his.fflow"
+    assert out["main_net_source"] == "eastmoney"
+    assert out["main_degrade_chain"][0]["status"] == "empty"
+    assert out["main_degrade_chain"][1]["status"] == "ok"
+    # 北向净买入停披露 -> 保持 None/unavailable，成交额另存；资金卡不放南向
+    assert out["south_net_yi"] is None
     assert out["north_net_yi"] is None
     assert out["north_status"] == "unavailable"
     assert out["north_turnover_yi"] == 1249.1
@@ -84,6 +88,7 @@ def test_push2_blocked_falls_back_to_akshare(monkeypatch):
     def blocked():
         raise A.Push2RateLimited("push2 断开连接")
 
+    monkeypatch.setattr(A, "_main_flow_tencent_snapshot", lambda: None)
     monkeypatch.setattr(A, "_main_flow_push2", blocked)
     monkeypatch.setattr(
         A, "_main_flow_akshare",
@@ -96,8 +101,7 @@ def test_push2_blocked_falls_back_to_akshare(monkeypatch):
 
     assert out["main_net_yi"] == -123.4
     assert out["main_source"] == "akshare.stock_fund_flow_market_em"
-    assert out["main_degrade_chain"][0]["status"] == "blocked"
-    assert out["main_degrade_chain"][1]["status"] == "ok"
+    assert [c["status"] for c in out["main_degrade_chain"]] == ["empty", "blocked", "ok"]
 
 
 # --------------------------------------------------------------------------- #
@@ -110,6 +114,7 @@ def test_main_all_fail_but_north_turnover_ok(monkeypatch):
     def err():
         raise RuntimeError("akshare boom")
 
+    monkeypatch.setattr(A, "_main_flow_tencent_snapshot", lambda: None)
     monkeypatch.setattr(A, "_main_flow_push2", blocked)
     monkeypatch.setattr(A, "_main_flow_akshare", err)
     monkeypatch.setattr(A, "_main_flow_efinance", lambda: None)
@@ -128,7 +133,7 @@ def test_main_all_fail_but_north_turnover_ok(monkeypatch):
     assert out["north_reason"]  # 写明原因
     assert out["north_turnover_yi"] == 1249.1
     statuses = [c["status"] for c in out["main_degrade_chain"]]
-    assert statuses == ["blocked", "error", "empty"]
+    assert statuses == ["empty", "blocked", "error", "empty"]
 
 
 # --------------------------------------------------------------------------- #
@@ -138,6 +143,7 @@ def test_all_sources_fail_raises(monkeypatch):
     def blocked():
         raise A.Push2RateLimited("push2 断开连接")
 
+    monkeypatch.setattr(A, "_main_flow_tencent_snapshot", lambda: None)
     monkeypatch.setattr(A, "_main_flow_push2", blocked)
     monkeypatch.setattr(A, "_main_flow_akshare", lambda: None)
     monkeypatch.setattr(A, "_main_flow_efinance", lambda: None)
