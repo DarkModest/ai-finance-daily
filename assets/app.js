@@ -852,8 +852,10 @@
   var OFF_WEEKDAYS = loadOffWeekdays();
   var lastItems = null;
   var lastTurnover = null;
+  var lastBreadth = null;
   var nodes = [];
   var turnoverCard = null;
+  var breadthCard = null;
   var statusEl = null;
 
   function warnOnce(msg, err) {
@@ -1080,6 +1082,57 @@
     }
   }
 
+  function updateBreadth(b) {
+    if (!breadthCard || !b || typeof b !== 'object') return;
+    if (!inViewport(breadthCard)) return;
+    if (!isFiniteNum(b.up) || !isFiniteNum(b.flat) || !isFiniteNum(b.down)) return;
+    if (b.up < 0 || b.flat < 0 || b.down < 0) return;
+    var total = b.up + b.flat + b.down;
+    if (!(total > 0)) return;
+
+    var upEl = breadthCard.querySelector('[data-quote-breadth-up]');
+    var flatEl = breadthCard.querySelector('[data-quote-breadth-flat]');
+    var downEl = breadthCard.querySelector('[data-quote-breadth-down]');
+    if (upEl) upEl.textContent = '涨 ' + b.up;
+    if (flatEl) flatEl.textContent = '平 ' + b.flat;
+    if (downEl) downEl.textContent = '跌 ' + b.down;
+
+    var bar = breadthCard.querySelector('.breadth-bar');
+    var foot = breadthCard.querySelector('.breadth-foot');
+    var emptyEl = breadthCard.querySelector('[data-quote-breadth-empty]');
+    if (bar) {
+      bar.hidden = false;
+      bar.setAttribute('aria-label', '涨跌家数分布：涨 ' + b.up + '，平 ' + b.flat + '，跌 ' + b.down);
+    }
+    if (foot) foot.hidden = false;
+    if (emptyEl) emptyEl.hidden = true;
+
+    var segUp = breadthCard.querySelector('.seg.up');
+    var segFlat = breadthCard.querySelector('.seg.flat');
+    var segDown = breadthCard.querySelector('.seg.down');
+    if (segUp) segUp.style.width = (b.up / total * 100).toFixed(2) + '%';
+    if (segFlat) segFlat.style.width = (b.flat / total * 100).toFixed(2) + '%';
+    if (segDown) segDown.style.width = (b.down / total * 100).toFixed(2) + '%';
+
+    var luEl = breadthCard.querySelector('[data-quote-breadth-limit-up]');
+    var ldEl = breadthCard.querySelector('[data-quote-breadth-limit-down]');
+    if (luEl && isFiniteNum(b.limit_up) && b.limit_up >= 0) luEl.textContent = String(b.limit_up);
+    if (ldEl && isFiniteNum(b.limit_down) && b.limit_down >= 0) ldEl.textContent = String(b.limit_down);
+
+    var bStatus = breadthCard.querySelector('[data-quote-breadth-status]');
+    if (bStatus) {
+      bStatus.classList.remove('is-stale');
+      if (b.stale === true) {
+        bStatus.textContent = '（延迟）';
+        bStatus.classList.add('is-stale');
+        bStatus.hidden = false;
+      } else {
+        bStatus.textContent = '';
+        bStatus.hidden = true;
+      }
+    }
+  }
+
   function applyVisible() {
     if (lastItems) {
       for (var i = 0; i < nodes.length; i++) {
@@ -1090,6 +1143,7 @@
       }
     }
     if (lastTurnover) updateTurnover(lastTurnover);
+    if (lastBreadth) updateBreadth(lastBreadth);
   }
 
   function setStatus(payload) {
@@ -1156,6 +1210,9 @@
           if (data.turnover && typeof data.turnover === 'object') {
             lastTurnover = data.turnover;
           }
+          if (data.breadth && typeof data.breadth === 'object') {
+            lastBreadth = data.breadth;
+          }
           applyVisible();
           setStatus(data);
         })
@@ -1193,7 +1250,8 @@
   try {
     nodes = Array.prototype.slice.call(document.querySelectorAll('[data-quote-code]'));
     turnoverCard = document.querySelector('[data-quote-turnover-card]');
-    if (!nodes.length && !turnoverCard) return;
+    breadthCard = document.querySelector('[data-quote-breadth]');
+    if (!nodes.length && !turnoverCard && !breadthCard) return;
     statusEl = document.getElementById('quoteLiveStatus');
     ENDPOINT = statusEl ? (statusEl.getAttribute('data-quote-endpoint') || '').trim() : '';
     if (!ENDPOINT) return;
@@ -1208,6 +1266,10 @@
             if (lastTurnover) updateTurnover(lastTurnover);
             continue;
           }
+          if (el === breadthCard) {
+            if (lastBreadth) updateBreadth(lastBreadth);
+            continue;
+          }
           if (!lastItems) continue;
           var code = el.getAttribute('data-quote-code');
           if (code && lastItems[code]) updateNode(el, lastItems[code]);
@@ -1215,6 +1277,7 @@
       });
       for (var i = 0; i < nodes.length; i++) io.observe(nodes[i]);
       if (turnoverCard) io.observe(turnoverCard);
+      if (breadthCard) io.observe(breadthCard);
     }
 
     document.addEventListener('visibilitychange', function () {
