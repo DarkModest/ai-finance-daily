@@ -91,3 +91,39 @@ def test_archive_366_day_rolling_prune_and_idempotency(tmp_path):
     # Re-running index rebuild does not resurrect expired issue
     idx2 = build_archive_index(pub, today=today, retention_days=365)
     assert idx2["count"] == 365
+
+
+def test_build_report_null_us10y_bp_no_typeerror(sample_data, cfg):
+    # Regression: us.bond_fx.us10y_bp=None must not raise
+    # "TypeError: unsupported format string passed to NoneType.__format__"
+    # and must never be defaulted to a fake 0bp / +0bp.
+    from tools.render import build_report_from_data
+
+    def _clues(d):
+        rep = build_report_from_data(d, cfg)
+        overview = next(b for b in rep["blocks"] if b["type"] == "overview")
+        return "".join(overview["clues"])
+
+    # us10y_pct present, us10y_bp None -> renders pct without any bp, no crash
+    d = copy.deepcopy(sample_data)
+    d["overview"]["capital"]["south_net_yi"] = None
+    d["us"]["bond_fx"]["us10y_pct"] = 4.28
+    d["us"]["bond_fx"]["us10y_bp"] = None
+    joined = _clues(d)
+    assert "美债10Y" in joined
+    assert "0bp" not in joined  # catches both "0bp" and "+0bp"
+
+    # both us10y_pct and us10y_bp None -> no 美债 line, no crash
+    d = copy.deepcopy(sample_data)
+    d["overview"]["capital"]["south_net_yi"] = None
+    d["us"]["bond_fx"]["us10y_pct"] = None
+    d["us"]["bond_fx"]["us10y_bp"] = None
+    assert "美债10Y" not in _clues(d)
+
+    # real integer bp values still format correctly (legit +0bp is retained)
+    for bp, expect in [(0, "+0bp"), (2, "+2bp"), (-3, "-3bp")]:
+        d = copy.deepcopy(sample_data)
+        d["overview"]["capital"]["south_net_yi"] = None
+        d["us"]["bond_fx"]["us10y_pct"] = 4.28
+        d["us"]["bond_fx"]["us10y_bp"] = bp
+        assert expect in _clues(d), (bp, expect)
