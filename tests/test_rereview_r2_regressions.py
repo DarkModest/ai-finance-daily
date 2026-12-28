@@ -306,7 +306,7 @@ def test_nr_p2_03_and_nr_p3_06_archive_malformed_blocks_total_and_issue_id(tmp_p
 
 def test_nr_p2_04_and_r_p3_11_overflow_and_nonfinite_timestamps_offline():
     now_fixed = datetime(2026, 12, 28, 12, 0, tzinfo=news_cn.TZ)
-    bad_ts_values = [1e30, "1e30", 10**30, float("nan"), float("inf"), -1e30]
+    bad_ts_values = [True, 1e30, "1e30", 10**30, float("nan"), float("inf"), -1e30]
 
     csrc_rows = [{"title": f"异常时间戳证监会新闻标题{i}", "url": f"/csrc/bad{i}.shtml", "publishedTime": ts}
                  for i, ts in enumerate(bad_ts_values)]
@@ -342,6 +342,19 @@ def test_nr_p2_05_safe_http_url_and_collectors_reject_unsafe_urls():
         assert safe(base, bad) == "", (bad, safe(base, bad))
     assert safe(base, "//www.csrc.gov.cn/csrc/a.shtml") == "https://www.csrc.gov.cn/csrc/a.shtml"
     assert safe("https://www.thepaper.cn/", "/newsDetail_forward_1") == "https://www.thepaper.cn/newsDetail_forward_1"
+    assert not safe(base, "https://")
+    assert not safe("https://", "https://")
+
+    szse_rows = [
+        {"title": "深交所危险附件链接公告标题", "publishTime": "2026-12-28 09:30:00", "annId": "bad-att", "attachPath": "javascript:alert(1)"},
+        {"title": "深交所正常附件链接公告标题", "publishTime": "2026-12-28 09:31:00", "annId": "ok-att", "attachPath": "/ok.pdf"},
+    ]
+    with mock.patch.object(news_cn, "_now", return_value=datetime(2026, 12, 28, 12, 0, tzinfo=news_cn.TZ)), \
+         mock.patch.object(news_cn, "_http_post_json_body", return_value={"data": szse_rows}):
+        szse_items = news_cn.fetch_szse()
+    szse_urls = [i.get("url") for i in szse_items]
+    assert all(u is None or u.startswith(("http://", "https://")) for u in szse_urls), szse_urls
+    assert not any((u or "").lower().startswith("javascript:") for u in szse_urls)
 
     now_fixed = datetime(2026, 12, 28, 12, 0, tzinfo=news_cn.TZ)
     mof_html = """
@@ -368,20 +381,67 @@ def test_nr_p2_05_safe_http_url_and_collectors_reject_unsafe_urls():
     assert [i["url"] for i in csrc_u_items] == ["https://www.csrc.gov.cn/csrc/good.shtml"]
 
 
-def test_nr_p2_06_us10y_bp_prev_close_and_scale_guards():
+def test_nr_p2_06_us10y_bp_prev_close_and_scale_guards(tmp_path: Path):
+    from tools import render
+
+    cfg = load_config(ROOT / "config.yaml")
     asof = "2026-12-28T18:00:00+08:00"
 
-    def _bp(raw, prev):
+    def _us(raw, prev):
         tnx = {"TNX": {"value": raw, "prev_close": prev, "chg": None, "chg_pct": None, "session_date": "2026-12-26"}}
-        return overseas_multi._build_us_obj(tnx, asof)["bond_fx"]
+        return overseas_multi._build_us_obj(tnx, asof)
 
-    assert _bp(42.5, 42.3)["us10y_bp"] == 2
-    assert _bp(4.25, 4.20)["us10y_bp"] == 5
-    assert _bp(4.25, 0)["us10y_bp"] is None
-    assert _bp(42.5, 4.20)["us10y_bp"] is None
-    assert _bp(4.25, 42.3)["us10y_bp"] is None
-    assert _bp(4.25, None)["us10y_bp"] is None
-    assert _bp(4.25, float("nan"))["us10y_bp"] is None
+    assert _us(42.5, 42.3)["bond_fx"]["us10y_bp"] == 2
+    assert _us(4.25, 4.20)["bond_fx"]["us10y_bp"] == 5
+    assert _us(4.25, 0)["bond_fx"]["us10y_bp"] is None
+    assert _us(42.5, 4.20)["bond_fx"]["us10y_bp"] is None
+    assert _us(4.25, 42.3)["bond_fx"]["us10y_bp"] is None
+    assert _us(4.25, None)["bond_fx"]["us10y_bp"] is None
+    assert _us(4.25, float("nan"))["bond_fx"]["us10y_bp"] is None
+
+    cases = [(4.25, p) for p in (0, -1, None, float("nan"), float("inf"), True, False)] + [
+        (15.0, 1.5), (1.2, 12.0), (19.9, 2.0), (20.0, 2.0), (20.0, 20.1), (42.5, 4.20),
+        (0.0, 4.20), (-1.0, 4.20), (4.25, 4.20),
+    ]
+    base_data = _sample_data()
+    for idx, (raw, prev) in enumerate(cases):
+        us = _us(raw, prev)
+        if us is None:
+            assert raw <= 0, (raw, prev)
+            continue
+        assert isinstance(us.get("bond_fx"), dict)
+        bp = us["bond_fx"]["us10y_bp"]
+        sample = copy.deepcopy(base_data)
+        sample["us"] = us
+        rep = render.build_report_from_data(sample, cfg)
+        ov_block = next(b for b in rep["blocks"] if b.get("type") == "overview")
+        us_lines = [c for c in ov_block["clues"] if "美债10Y" in c]
+        if us["bond_fx"].get("us10y_pct") is not None:
+            assert len(us_lines) == 1, (raw, prev, us_lines)
+        if bp is None:
+            assert us_lines, (raw, prev)
+            for line in us_lines:
+                assert "0bp" not in line and "nan" not in line.lower(), (raw, prev, line)
+        else:
+            assert us_lines and f"{int(bp):+d}bp" in us_lines[0], (raw, prev, us_lines)
+
+        data_path = tmp_path / f"tnx_data_{idx}.json"
+        data_path.write_text(json.dumps(sample, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+        code, _ = render.render_site(
+            data_path=data_path,
+            public_dir=tmp_path / f"public_{idx}",
+            content_dir=tmp_path / f"content_{idx}",
+            cfg=cfg,
+        )
+        assert code == 0, (raw, prev, code)
+
+    missing_bp_us = _us(4.25, 4.20)
+    missing_bp_us["bond_fx"].pop("us10y_bp", None)
+    d_missing = copy.deepcopy(base_data)
+    d_missing["us"] = missing_bp_us
+    rep_missing = render.build_report_from_data(d_missing, cfg)
+    ov_missing = next(b for b in rep_missing["blocks"] if b.get("type") == "overview")
+    assert all("0bp" not in c for c in ov_missing["clues"] if "美债10Y" in c)
 
 
 def test_nr_p2_07_and_r_p2_28_parse_rank_rejects_superscript():
@@ -402,16 +462,27 @@ def test_nr_p2_08_archive_url_whitelist_in_schema_and_validate_report():
     assert list(v_rep.iter_errors(real)) == []
     assert validate_report(copy.deepcopy(real)) == []
 
-    for bad in ("javascript:alert(1)", "https://evil.com", "../x", "/etc", "archive/index.html\n"):
+    for bad in ("javascript:alert(1)", "https://evil.com", "../x", "/etc", "archive/index.html\n", "archive/index.htmlZevil"):
         r = copy.deepcopy(real)
-        r["blocks"][0]["archive_url"] = bad
+        arc_block = next(b for b in r["blocks"] if b.get("type") == "archive_nav")
+        assert arc_block is not None
+        arc_block["archive_url"] = bad
         assert list(v_rep.iter_errors(r)), f"schema accepted {bad!r}"
         assert validate_report(r), f"validate_report(True) accepted {bad!r}"
         assert validate_report(r, strict_schema=False), f"validate_report(False) accepted {bad!r}"
 
     r_ok = copy.deepcopy(real)
-    r_ok["blocks"][0]["archive_url"] = "archive/index.html"
+    next(b for b in r_ok["blocks"] if b.get("type") == "archive_nav")["archive_url"] = "archive/index.html"
     assert not [e for e in v_rep.iter_errors(r_ok) if "archive_url" in str(e.path)]
+
+    r_url = copy.deepcopy(real)
+    target_item = next(it for b in r_url["blocks"] if b.get("type") == "news_group" for it in (b.get("items") or []) if "url" in it)
+    # With a real end anchor, "fooZbar" is an ordinary full URL path (the old ECMA non-u
+    # pattern matched only the prefix ending at the embedded "Z"). Trailing newline must fail.
+    target_item["url"] = "http://ok.com/fooZbar"
+    assert list(v_rep.iter_errors(r_url)) == []
+    target_item["url"] = "http://ok.com/fooZbar\n"
+    assert list(v_rep.iter_errors(r_url))
 
 
 # --------------------------------------------------------------------------- #
@@ -457,6 +528,9 @@ def test_r_p1_05_is_push2_block_error_false_positives_and_negatives():
 def test_r_p1_13_gate_item_unit_grounding_and_primitive_types():
     cluster = {"title": "公司完成12.5亿元融资", "raw": "融资总额12.5亿元，毛利率100%"}
     base = {"category": "基本面", "headline": "公司完成大额融资", "summary": "融资落地", "importance_reason": "扩产"}
+    unit_cluster = {"title": "公司实现营收12.5亿元", "raw": "营收12.5亿元"}
+    assert rn.gate_item({**base, "headline": "营收12.5美元"}, unit_cluster)[0] is False
+    assert rn.gate_item({**base, "headline": "营收12.5倍"}, unit_cluster)[0] is False
     for bad in (
         {**base, "headline": "融资12.5%"},
         {**base, "summary": "规模12.5万亿"},
@@ -618,7 +692,7 @@ def test_r_p2_17_parse_llm_json_nested_and_unclosed_think_no_draft_leak():
     )
     assert out == [{"cluster_id": 1, "score": 80}]
     unclosed = rn._parse_llm_json('<think>draft {"items":[{"cluster_id":99,"score":90}]}\n{"items":[{"cluster_id":0,"score":80}]}')
-    assert unclosed == [{"cluster_id": 0, "score": 80}]
+    assert unclosed is None
     assert rn._parse_llm_json('<think>draft [{"cluster_id": 99, "score": 90}]') is None
 
 
@@ -650,6 +724,8 @@ def test_r_p2_23_config_rejects_bad_sectors_temp_candidates_and_min_keep():
         lambda c: c["llm"].update({"temperature": float("inf")}),
         lambda c: c["news_rank"].update({"llm_max_candidates": True}),
         lambda c: c["archive"].update({"min_keep_issues": "abc"}),
+        lambda c: c["archive"].update({"min_keep_issues": "١٠"}),
+        lambda c: c["archive"].update({"min_keep_issues": "１２"}),
     ]
     for m in muts:
         bad = copy.deepcopy(base)
@@ -841,9 +917,25 @@ def test_nr_p3_03_notify_none_policy_title_and_fmt_num_guard():
         d.setdefault("news", {})["policy"] = pol
         card = notify.format_success_card(d)
         assert "政策：None" not in card and "None" not in card
-    for v in (True, False, float("nan"), float("inf"), float("-inf"), None):
-        s = notify._fmt_num(v)
-        assert s == "—" or ("nan" not in s.lower() and "inf" not in s.lower()), (v, s)
+    for v in (True, False, float("nan"), float("inf"), float("-inf"), None, "bad"):
+        assert notify._fmt_num(v) == "—", ("_fmt_num", v)
+        assert notify._fmt_pct(v) == "—", ("_fmt_pct", v)
+        assert notify._fmt_yi_or_trillion(v) == "—", ("_fmt_yi_or_trillion", v)
+
+    for field in ("mainlines", "indices"):
+        d = copy.deepcopy(data)
+        if field == "mainlines":
+            d["mainlines"] = [None]
+        else:
+            d.setdefault("a_share", {})["indices"] = [None]
+        card = notify.format_success_card(d)
+        assert not re.search(r"\bnan\b|\bnan%|\bnan\s*亿", card, re.I) and "政策：None" not in card
+
+    d_both = copy.deepcopy(data)
+    d_both["mainlines"] = [None]
+    d_both.setdefault("a_share", {})["indices"] = [None]
+    card_both = notify.format_success_card(d_both)
+    assert not re.search(r"\bnan\b|\bnan%|\bnan\s*亿", card_both, re.I) and "政策：None" not in card_both
 
 
 def test_nr_p3_04_fix_reason_rejects_trailing_nl_and_traversal_paths():
@@ -866,7 +958,10 @@ def test_nr_p3_07_preflight_handles_missing_watchlist(monkeypatch):
     assert cfg_checks
 
 
-def test_nr_p3_08_turnover_iso_future_dup_zero_and_finite_sum():
+def test_nr_p3_08_turnover_iso_future_dup_zero_and_finite_sum(tmp_path: Path):
+    import types
+
+    from tools import fetch as fetch_mod
     from tools.sources import turnover
 
     payload = json.dumps({"data": {"klines": [
@@ -886,8 +981,104 @@ def test_nr_p3_08_turnover_iso_future_dup_zero_and_finite_sum():
             turnover.attach_prev_turnover(t, date(2026, 12, 25))
         assert t["prev_yi"] is None, (bad_date, t)
 
-    fetch_src = inspect.getsource(__import__("tools.fetch", fromlist=["run_fetch"]).run_fetch)
-    assert "math.isfinite" in fetch_src[fetch_src.find("sh_amt") - 300: fetch_src.find("sh_amt") + 900]
+    # attach_prev_turnover rejects bool total_yi without even fetching prev data.
+    t_bool = {"total_yi": True, "prev_yi": None, "chg_pct": None}
+    with mock.patch.object(turnover, "fetch_prev_turnover", return_value={"date": "2026-12-24", "prev_yi": 8000.0}) as m_prev:
+        turnover.attach_prev_turnover(t_bool, date(2026, 12, 25))
+        assert not m_prev.called
+    assert t_bool["prev_yi"] is None and t_bool["chg_pct"] is None
+
+    # attach_prev_turnover requires an explicit valid matching date (missing/blank rejected).
+    for got in (
+        {"prev_yi": 10000.0},
+        {"date": None, "prev_yi": 10000.0},
+        {"date": "", "prev_yi": 10000.0},
+        {"date": "   ", "prev_yi": 10000.0},
+    ):
+        t_miss = {"total_yi": 12000.0, "prev_yi": None, "chg_pct": None}
+        with mock.patch.object(turnover, "fetch_prev_turnover", return_value=got):
+            turnover.attach_prev_turnover(t_miss, date(2026, 12, 25))
+        assert t_miss["prev_yi"] is None, (got, t_miss)
+
+    # Sina live rows with future, invalid, or missing date must not keep their amounts.
+    def _sina_line(symbol: str, amount_yuan: str, day_field: str) -> str:
+        fields = ["1"] * 31
+        fields[0] = symbol
+        fields[9] = amount_yuan
+        fields[30] = day_field
+        return f'var hq_str_{symbol}="' + ",".join(fields) + '";'
+
+    for bad_day in ("2026-12-29", "not-a-date", "", "2026-02-30"):
+        for symbol, key in (("sh000001", "sh_yi"), ("sz399001", "sz_yi")):
+            resp = mock.Mock(status_code=200, content=_sina_line(symbol, "5e11", bad_day).encode("gb18030"))
+            with mock.patch.object(turnover.requests, "get", return_value=resp):
+                got_live = turnover.fetch_live_sh_sz_amounts(target_date=date(2026, 12, 25))
+            assert got_live[key] is None, (symbol, bad_day, got_live)
+
+    valid_sina = (
+        _sina_line("sh000001", "5e11", "2026-12-24") + "\n" +
+        _sina_line("sz399001", "6e11", "2026-12-24") + "\n"
+    )
+    resp_ok = mock.Mock(status_code=200, content=valid_sina.encode("gb18030"))
+    with mock.patch.object(turnover.requests, "get", return_value=resp_ok):
+        live_ok = turnover.fetch_live_sh_sz_amounts(target_date=date(2026, 12, 25))
+    assert live_ok["sh_yi"] == 5000.0 and live_ok["sz_yi"] == 6000.0 and live_ok["date"] == "2026-12-24"
+
+    # Behavioral run_fetch path: sh_amt=1e308 and sz_amt=1e308 individually finite
+    # but their sum overflows to inf -> turnover.total_yi must be None, not inf.
+    cal = types.SimpleNamespace(
+        is_trading_day=lambda d: True,
+        consecutive_closed_days=lambda d: 0,
+        source="offline_test",
+        prev_trading_day=lambda d: date(2026, 12, 24),
+    )
+
+    def _run_with_amounts(sh_amt: float, sz_amt: float, tag: str) -> dict:
+        indices = [
+            {"code": "000001", "name": "上证指数", "value": 3900.0, "chg_pct": 0.5, "amount_yi": sh_amt, "session_date": "2026-12-25"},
+            {"code": "399001", "name": "深证成指", "value": 12000.0, "chg_pct": 0.4, "amount_yi": sz_amt, "session_date": "2026-12-25"},
+            {"code": "000680", "name": "科创综指", "value": 1500.0, "chg_pct": 0.2, "amount_yi": 100.0, "session_date": "2026-12-25"},
+        ]
+        fake_adapters = types.SimpleNamespace(
+            fetch_indices_akshare=lambda ds: indices,
+            fetch_sectors_full=lambda: [],
+            fetch_breadth_akshare=lambda: {"up": 2000, "down": 2000, "flat": 100, "limit_up": 30, "limit_down": 10, "total_stocks": 4100, "limit_up_estimated": False},
+            fetch_sentiment_akshare=lambda ds, lu: {"money_effect_pct": 50.0, "seal_rate_pct": 60.0, "max_streak": 3, "limit_up_count": lu, "limit_broken": 10},
+            fetch_fund_flow_akshare=lambda: {"main_net_yi": None, "main_net_pct": None, "north_net_yi": None, "north_available": False, "north_status": "unavailable"},
+            fetch_news_multi=lambda n: [],
+            fetch_overseas_multi_chain=lambda cfg: (None, None),
+            fetch_overseas_yfinance=lambda cfg: (None, None),
+            SECTORS_RUN_META={},
+            LAST_SUB_PROVENANCE={},
+            LAST_OVERSEAS_EXTRAS={},
+        )
+        with mock.patch.object(fetch_mod, "attach_prev_turnover", side_effect=lambda t, d: t), \
+             mock.patch.object(rn, "rank_news_data", return_value=({"items": [], "count": 0, "mode": "disabled", "status": "disabled"}, [])), \
+             mock.patch("requests.get", side_effect=_forbid_network), \
+             mock.patch("requests.post", side_effect=_forbid_network):
+            rc_f, data_f = fetch_mod.run_fetch(
+                issue_date=date(2026, 12, 28),
+                edition="evening",
+                cfg=load_config(ROOT / "config.yaml"),
+                cal=cal,
+                now=datetime(2026, 12, 28, 17, 30, tzinfo=TZ_SHANGHAI),
+                out_path=tmp_path / f"fetched_{tag}.json",
+                log_dir=tmp_path / f"logs_{tag}",
+                lock_dir=tmp_path / f"locks_{tag}",
+                skip_gate=True,
+                adapters=fake_adapters,
+                backoff=(0, 0),
+                sleep_fn=lambda s: None,
+            )
+        assert data_f is not None, (rc_f, data_f)
+        return data_f
+
+    d_inf = _run_with_amounts(1e308, 1e308, "overflow")
+    assert d_inf["a_share"]["turnover"]["total_yi"] is None
+    assert d_inf["overview"]["turnover_total_yi"] is None
+    d_ok = _run_with_amounts(5000.0, 6000.0, "normal")
+    assert d_ok["a_share"]["turnover"]["total_yi"] == 11000.0
+    assert d_ok["overview"]["turnover_total_yi"] == 11000.0
 
 
 def test_nr_p3_09_dup_nan_spot_and_calendar_covers_internal_gap():
@@ -912,51 +1103,113 @@ def test_nr_p3_11_conftest_resets_dotenv_cache_and_adapters_state():
     from tools import fetch as fetch_mod
     from tools.sources import adapters
 
-    fetch_mod._DOTENV_CACHE = (123, {"K": "V"})
-    rn._DOTENV_CACHE = (123, {"K": "V"})
-    adapters.SECTORS_RUN_META["stale"] = 1
-    adapters._INDUSTRY_BOARDS_CACHE.set({"stale": True})
+    def _pollute_and_assert_reset():
+        fetch_mod._DOTENV_CACHE = (123, {"K": "V"})
+        rn._DOTENV_CACHE = (123, {"K": "V"})
+        fetch_mod._DOTENV_LOADED = True
+        rn._DOTENV_LOADED = True
+        adapters.SECTORS_RUN_META["stale"] = 1
+        adapters._INDUSTRY_BOARDS_CACHE.set({"stale": True})
+        adapters._set_sub_provenance("stale_src", {"sub": {"status": "ok"}})
+        adapters.LAST_OVERSEAS_EXTRAS["stale_ov"] = {"x": 1}
+        overseas_multi.LAST_OVERSEAS_EXTRAS["stale_om"] = {"y": 2}
 
-    cft._reset_module_globals()
-    assert getattr(fetch_mod, "_DOTENV_CACHE", "missing") is None
-    assert getattr(rn, "_DOTENV_CACHE", "missing") is None
-    assert len(adapters.SECTORS_RUN_META) == 0
-    assert adapters._INDUSTRY_BOARDS_CACHE.get() is None
+        cft._reset_module_globals()
+        assert getattr(fetch_mod, "_DOTENV_CACHE", "missing") is None
+        assert getattr(rn, "_DOTENV_CACHE", "missing") is None
+        assert fetch_mod._DOTENV_LOADED is False and rn._DOTENV_LOADED is False
+        assert len(adapters.SECTORS_RUN_META) == 0
+        assert adapters._INDUSTRY_BOARDS_CACHE.get() is None
+        assert len(adapters.LAST_SUB_PROVENANCE) == 0
+        assert len(adapters.LAST_OVERSEAS_EXTRAS) == 0
+        assert len(overseas_multi.LAST_OVERSEAS_EXTRAS) == 0
+
+    _pollute_and_assert_reset()
+    with adapters.fetch_run_scope():
+        _pollute_and_assert_reset()
+    assert len(adapters.LAST_SUB_PROVENANCE) == 0 and len(adapters.LAST_OVERSEAS_EXTRAS) == 0
 
 
-def test_nr_p3_12_review_regressions_assertions_tightened():
-    src = (ROOT / "tests" / "test_review_regressions.py").read_text(encoding="utf-8")
-    assert "if code != 0:" not in src
-    assert 'nr["mode"] in ("llm", "failed")' not in src
-    assert "assert code == 41" in src
+def test_nr_p3_12_review_regressions_assertions_tightened(tmp_path: Path, monkeypatch):
+    from tools import render
+
+    cfg = load_config(ROOT / "config.yaml")
+    d_bad = _sample_data()
+    d_bad["news"]["flash"][0]["url"] = "javascript:alert(1)"
+    data_path = tmp_path / "bad_url_data.json"
+    data_path.write_text(json.dumps(d_bad, ensure_ascii=False), encoding="utf-8")
+    code, _ = render.render_site(
+        data_path=data_path,
+        public_dir=tmp_path / "public",
+        content_dir=tmp_path / "content",
+        cfg=cfg,
+    )
+    assert code == 41
+
+    monkeypatch.setenv("SLICE_E_OFFLINE_LLM_KEY", "sk-dummy-offline-test-key-00000000")
+    monkeypatch.setattr(rn, "_DOTENV_LOADED", True)
+    c2 = copy.deepcopy(cfg)
+    c2["llm"] = {
+        "provider": "openai_compatible",
+        "base_url": "https://token.sensenova.cn/v1",
+        "api_key_env": "SLICE_E_OFFLINE_LLM_KEY",
+        "model": "sensenova-6.9-flash",
+        "temperature": 0.2,
+        "timeout_sec": 60,
+    }
+    c2["news_rank"]["use_llm"] = "llm"
+    c2["news_rank"]["min_items"] = 1
+    c2["news_rank"]["score_threshold"] = 30
+    sample_data = _sample_data()
+    cands, _ = rn.build_candidates(sample_data)
+    assert cands
+    payload = json.dumps({"items": [{
+        "cluster_id": cands[0]["cluster_id"],
+        "score": 90,
+        "category": "基本面",
+        "scope": "行业",
+        "direction": "中性",
+        "affected_sectors": "半导体",
+        "headline": "行业政策重要进展",
+        "summary": "行业政策出现重要进展，市场关注后续落地。",
+        "key_numbers": [],
+        "importance_reason": "政策影响较大",
+    }]})
+    nr, _ = rn.rank_news_data(sample_data, c2, llm_caller=lambda _p, _c: payload, write_log=False)
+    assert nr["mode"] == "llm"
+    assert nr["status"] == "ok"
+    assert all(isinstance(s, str) for it in nr["items"] for s in it["sectors"])
 
 
 def test_nr_p3_13_and_r_p2_30_schemas_closed_and_real_files_pass():
     v_data = Draft202012Validator(DATA_SCHEMA, format_checker=FormatChecker())
     v_rep = Draft202012Validator(REPORT_SCHEMA, format_checker=FormatChecker())
 
-    data_files = [
-        ROOT / "public/issues/2026/12/24/evening/data.json",
-        ROOT / "public/issues/2026/12/25/morning/data.json",
-        ROOT / "public/issues/2026/12/27/single/data.json",
+    data_files = sorted((ROOT / "public/issues").glob("**/data.json")) + [
         ROOT / "public/data/latest.json",
-        ROOT / "data/fetched/2026/12/2026-12-24-evening.json",
-        ROOT / "data/fetched/2026/12/2026-12-25-evening.json",
-        ROOT / "data/fetched/2026/12/2026-12-25-morning.json",
         ROOT / "tests/fixtures/evening_2025_06_13.json",
     ]
-    report_files = [
-        ROOT / "public/issues/2026/12/24/evening/report.json",
-        ROOT / "public/issues/2026/12/25/morning/report.json",
-        ROOT / "public/issues/2026/12/27/single/report.json",
+    report_files = sorted((ROOT / "public/issues").glob("**/report.json")) + [
         ROOT / "content/issues/2026/12/2026-12-24-evening.json",
         ROOT / "content/issues/2026/12/2026-12-25-morning.json",
         ROOT / "content/issues/2026/12/2026-12-27-single.json",
     ]
+    assert len(data_files) == 5 and len(report_files) == 6
+
+    # URL pattern rejects space in path/authority and all control/angle/quote/backslash chars,
+    # while permitting literal ASCII space ONLY in the query component for legacy cninfo
+    # announcementTime=2026-12-24 17:42:08 compatibility (new ingest percent-encodes %20).
+    # All committed real files therefore validate with zero schema errors.
     for p in data_files:
         assert list(v_data.iter_errors(json.loads(p.read_text(encoding="utf-8")))) == [], p
     for p in report_files:
         assert list(v_rep.iter_errors(json.loads(p.read_text(encoding="utf-8")))) == [], p
+
+    # Percent-encoded equivalent URL passes strict schema cleanly.
+    clean_d = json.loads((ROOT / "public/issues/2026/12/27/single/data.json").read_text(encoding="utf-8"))
+    some_item = next(it for cat in ("policy", "macro", "company", "flash") for it in clean_d["news"][cat] if isinstance(it, dict))
+    some_item["url"] = "http://www.cninfo.com.cn/new/disclosure/detail?stockCode=300750&announcementTime=2026-12-24%2017:42:08"
+    assert list(v_data.iter_errors(clean_d)) == []
 
     sample_d = json.loads((ROOT / "public/issues/2026/12/27/single/data.json").read_text(encoding="utf-8"))
     d1 = copy.deepcopy(sample_d); d1["meta"]["window"]["evil_extra"] = 1

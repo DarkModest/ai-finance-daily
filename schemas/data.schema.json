@@ -42,6 +42,7 @@
         "content_hash": { "type": "string" },
         "provenance": {
           "type": "object",
+          "description": "Dynamic map keyed by provenance/provider name; values are constrained source-status objects rather than fixed keys.",
           "additionalProperties": {
             "type": "object",
             "properties": {
@@ -55,6 +56,7 @@
               "dropped_nonfinance": { "type": ["integer", "null"], "minimum": 0 },
               "sub_sources": {
                 "type": "object",
+                "description": "Dynamic map keyed by sub-source name; keys vary by collector and values are source-status objects.",
                 "additionalProperties": {
                   "type": "object",
                   "properties": {
@@ -79,12 +81,47 @@
       "required": ["lead_index", "turnover_total_yi", "breadth", "capital", "sentiment", "market_session"],
       "additionalProperties": false,
       "properties": {
-        "lead_index": { "type": ["object", "null"] },
+        "lead_index": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "code": { "type": ["string", "null"] },
+            "name": { "type": ["string", "null"] },
+            "value": { "type": ["number", "null"] },
+            "chg_pct": { "type": ["number", "null"] }
+          }
+        },
         "turnover_total_yi": { "type": ["number", "null"] },
         "turnover_chg_pct": { "type": ["number", "null"] },
-        "breadth": { "type": ["object", "null"] },
-        "capital": { "type": ["object", "null"] },
-        "sentiment": { "type": ["object", "null"] },
+        "breadth": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "up": { "type": ["integer", "null"] },
+            "down": { "type": ["integer", "null"] },
+            "flat": { "type": ["integer", "null"] },
+            "limit_up": { "type": ["integer", "null"] },
+            "limit_down": { "type": ["integer", "null"] }
+          }
+        },
+        "capital": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "main_net_yi": { "type": ["number", "null"] },
+            "north_net_yi": { "type": ["number", "null"] },
+            "north_status": { "type": ["string", "null"] }
+          }
+        },
+        "sentiment": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "money_effect_pct": { "type": ["number", "null"] },
+            "seal_rate_pct": { "type": ["number", "null"] },
+            "max_streak": { "type": ["integer", "null"] }
+          }
+        },
         "market_session": { "type": ["string", "null"] }
       }
     },
@@ -109,9 +146,56 @@
           },
           "additionalProperties": false
         },
-        "breadth": { "type": "object" },
-        "capital": { "type": "object" },
-        "sentiment": { "type": "object" }
+        "breadth": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "up": { "type": ["integer", "null"] },
+            "down": { "type": ["integer", "null"] },
+            "flat": { "type": ["integer", "null"] },
+            "limit_up": { "type": ["integer", "null"] },
+            "limit_down": { "type": ["integer", "null"] },
+            "limit_broken": { "type": ["integer", "null"] },
+            "limit_up_estimated": { "type": "boolean" },
+            "total_stocks": { "type": ["integer", "null"] },
+            "paused": { "type": ["integer", "null"] },
+            "real_limit_up": { "type": ["integer", "null"] },
+            "real_limit_down": { "type": ["integer", "null"] },
+            "source": { "type": ["string", "null"] },
+            "stat_date": { "type": ["string", "null"] }
+          }
+        },
+        "capital": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "main_net_yi": { "type": ["number", "null"] },
+            "main_net_pct": { "type": ["number", "null"] },
+            "main_net_date": { "type": ["string", "null"] },
+            "main_source": { "type": ["string", "null"] },
+            "main_degrade_chain": { "type": "array" },
+            "north_net_yi": { "type": ["number", "null"] },
+            "north_available": { "type": "boolean" },
+            "north_status": { "type": ["string", "null"] },
+            "north_reason": { "type": ["string", "null"] },
+            "north_turnover_yi": { "type": ["number", "null"] },
+            "north_turnover_source": { "type": ["string", "null"] },
+            "north_turnover_date": { "type": ["string", "null"] },
+            "south_net_yi": { "type": ["number", "null"] },
+            "hsgt_turnover_yi": { "type": ["number", "null"] }
+          }
+        },
+        "sentiment": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "money_effect_pct": { "type": ["number", "null"] },
+            "seal_rate_pct": { "type": ["number", "null"] },
+            "max_streak": { "type": ["integer", "null"] },
+            "limit_up_count": { "type": ["integer", "null"] },
+            "limit_broken": { "type": ["integer", "null"] }
+          }
+        }
       }
     },
     "watchlist_sectors": { "type": "array" },
@@ -134,10 +218,79 @@
         "additionalProperties": false
       }
     },
-    "us": { "type": ["object", "null"] },
-    "jpkr": { "type": ["object", "null"] },
-    "market_extras": { "type": ["object", "null"] },
-    "overseas_extras": { "type": ["object", "null"] },
+    "us": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "indices": { "type": "array" },
+        "bond_fx": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "us10y_pct": { "type": ["number", "null"] },
+            "us10y_bp": { "type": ["number", "null"] },
+            "dxy": { "type": ["number", "null"] },
+            "dxy_chg_pct": { "type": ["number", "null"] },
+            "asof": { "type": ["string", "null"] },
+            "us10y_stale": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "jpkr": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "nikkei225": { "type": ["number", "null"] },
+        "nikkei_chg_pct": { "type": ["number", "null"] },
+        "nikkei_session_date": { "type": ["string", "null"] },
+        "usdjpy": { "type": ["number", "null"] },
+        "usdjpy_chg_pct": { "type": ["number", "null"] },
+        "kospi": { "type": ["number", "null"] },
+        "kospi_chg_pct": { "type": ["number", "null"] },
+        "kospi_session_date": { "type": ["string", "null"] },
+        "usdkrw": { "type": ["number", "null"] },
+        "asof": { "type": ["string", "null"] },
+        "nikkei_stale": { "type": "boolean" },
+        "kospi_stale": { "type": "boolean" }
+      }
+    },
+    "market_extras": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "concept_boards": { "type": "array" },
+        "dt_pool": { "type": "array" },
+        "industry_flow": { "type": "array" },
+        "lhb": { "type": "array" },
+        "margin": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sse": { "type": "array" },
+            "szse": {
+              "type": ["object", "null"],
+              "additionalProperties": false,
+              "properties": {
+                "date": { "type": ["string", "null"] },
+                "fin_balance_yi": { "type": ["number", "null"] },
+                "fin_buy_yi": { "type": ["number", "null"] },
+                "total_balance_yi": { "type": ["number", "null"] }
+              }
+            }
+          }
+        }
+      }
+    },
+    "overseas_extras": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "commodities": { "type": "array" },
+        "fx": { "type": "array" },
+        "leaders": { "type": "array" }
+      }
+    },
     "mapping": { "type": "array" },
     "news_rank": {
       "type": "object",
@@ -186,9 +339,26 @@
         "macro": { "$ref": "#/$defs/newsItems" },
         "company": { "$ref": "#/$defs/newsItems" },
         "flash": { "$ref": "#/$defs/newsItems" },
-        "counts": { "type": "object" },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "policy": { "type": "integer", "minimum": 0 },
+            "macro": { "type": "integer", "minimum": 0 },
+            "company": { "type": "integer", "minimum": 0 },
+            "flash": { "type": "integer", "minimum": 0 },
+            "total": { "type": "integer", "minimum": 0 }
+          }
+        },
         "status": { "type": "string", "enum": ["ok", "partial", "degraded"] },
-        "window": { "type": "object" },
+        "window": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "from": { "type": "string" },
+            "to": { "type": "string" }
+          }
+        },
         "dropped_duplicates": { "type": ["integer", "null"], "minimum": 0 },
         "dropped_nonfinance": { "type": ["integer", "null"], "minimum": 0 },
         "dropped_out_of_window": { "type": ["integer", "null"], "minimum": 0 }
@@ -200,8 +370,32 @@
       "additionalProperties": false,
       "properties": {
         "index_ref": { "type": "string" },
-        "prev_issue": { "type": ["object", "string", "null"] },
-        "next_issue": { "type": ["object", "string", "null"] }
+        "prev_issue": {
+          "type": ["object", "string", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "issue_id": { "type": ["string", "null"] },
+            "issue_date": { "type": ["string", "null"] },
+            "edition": { "type": ["string", "null"] },
+            "title": { "type": ["string", "null"] },
+            "path": { "type": ["string", "null"] },
+            "url": { "type": ["string", "null"] },
+            "ref": { "type": ["string", "null"] }
+          }
+        },
+        "next_issue": {
+          "type": ["object", "string", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "issue_id": { "type": ["string", "null"] },
+            "issue_date": { "type": ["string", "null"] },
+            "edition": { "type": ["string", "null"] },
+            "title": { "type": ["string", "null"] },
+            "path": { "type": ["string", "null"] },
+            "url": { "type": ["string", "null"] },
+            "ref": { "type": ["string", "null"] }
+          }
+        }
       }
     }
   },
@@ -217,7 +411,7 @@
           "published_at": { "type": ["string", "null"] },
           "time": { "type": ["string", "null"] },
           "date_offset": { "type": "integer" },
-          "url": { "type": ["string", "null"], "pattern": "^https?://[^\\s/\\u0000-\\u001f\\u007f]+(?:/[^\\u0000-\\u001f\\u007f\\u2028\\u2029]*)?\\Z" },
+          "url": { "type": ["string", "null"], "pattern": "^[hH][tT][tT][pP][sS]?://(?:[A-Za-z0-9_](?:[A-Za-z0-9._-]*[A-Za-z0-9_])?|\\[[0-9A-Fa-f:.]+\\])(?::(?:[0-9]{1,4}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?(?:/[^ \\x00-\\x1f\"<>\\\\?#\\x7f\\u00a0\\u2028\\u2029]*)?(?:\\?[^\"<>\\x00-\\x1f\\x7f\\u00a0\\u2028\\u2029\\\\]*)?(?:#[^ \\x00-\\x1f\"<>\\\\\\x7f\\u00a0\\u2028\\u2029]*)?$(?![\\s\\S])" },
           "note": { "type": ["string", "null"] },
           "tags": { "type": "array" },
           "importance": { "type": ["integer", "null"] },
