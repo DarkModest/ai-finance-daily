@@ -3,6 +3,12 @@
 {%- endmacro -%}
 {%- macro chgcls(v) -%}{%- if v is none -%}flat{%- elif v > 0 -%}up{%- elif v < 0 -%}down{%- else -%}flat{%- endif -%}{%- endmacro -%}
 {%- macro pct(v) -%}{% if v is not none %}{{ '%+.2f%%'|format(v) }}{% else %}—{% endif %}{%- endmacro -%}
+{%- macro safe_url(u) -%}
+{%- if u is string and (u.startswith('http://') or u.startswith('https://')) and u.isprintable() and ' ' not in u -%}
+{%- set netloc = u.split('://', 1)[1].split('/')[0].split('?')[0].split('#')[0] -%}
+{%- if netloc and '@' not in netloc -%}{{ u }}{%- endif -%}
+{%- endif -%}
+{%- endmacro -%}
 <!doctype html>
 <html lang="zh-CN" data-theme="light" data-base="{{ base_prefix }}">
 <head>
@@ -101,7 +107,7 @@
     <section class="section" id="overview" aria-labelledby="ov-title">
       <div class="sec-head">
         <div class="sec-head-main"><span class="sec-no" aria-hidden="true">01</span><div class="sec-title-box"><h2 id="ov-title">盘面总览</h2></div></div>
-        <p class="sec-note ov-asof quote-live-status" id="quoteLiveStatus"{% if (is_latest is defined and is_latest) or base_prefix == '' %} data-quote-endpoint="https://q.darkmodest.dpdns.org/quote"{% endif %} aria-live="polite" hidden></p>
+        <p class="sec-note ov-asof quote-live-status" id="quoteLiveStatus"{% if is_latest is defined and is_latest %} data-quote-endpoint="https://q.darkmodest.dpdns.org/quote"{% endif %} aria-live="polite" hidden></p>
       </div>
 
       <div class="ov-top">
@@ -151,17 +157,24 @@
           <div class="stat stat-turnover" data-quote-turnover-card>
             <div class="stat-k meta">成交量</div>
             {% set tv = data.a_share.turnover or {} %}
-            {% set t_today = tv.get('today_yi') if tv.get('today_yi') is not none else tv.get('total_yi') %}
-            {% set t_yest_same = tv.get('yest_same_yi') %}
-            {% set t_yest_full = tv.get('yest_full_yi') if tv.get('yest_full_yi') is not none else tv.get('prev_yi') %}
-            {% set t_chg = tv.get('chg_pct') if t_yest_same is not none else none %}
-            {% set t_prev_chg = tv.get('chg_pct') if (t_yest_same is none and tv.get('chg_pct') is not none) else none %}
+            {% set raw_today = tv.get('today_yi') if tv.get('today_yi') is not none else tv.get('total_yi') %}
+            {% set t_today = raw_today if (raw_today is number and raw_today is not boolean and (raw_today - raw_today) == 0 and raw_today > 0) else none %}
+            {% set raw_same = tv.get('yest_same_yi') %}
+            {% set t_yest_same = raw_same if (t_today is not none and raw_same is number and raw_same is not boolean and (raw_same - raw_same) == 0 and raw_same > 0) else none %}
+            {% set raw_full = tv.get('yest_full_yi') if tv.get('yest_full_yi') is not none else tv.get('prev_yi') %}
+            {% set t_yest_full = raw_full if (raw_full is number and raw_full is not boolean and (raw_full - raw_full) == 0 and raw_full > 0) else none %}
+            {% set raw_chg = tv.get('chg_pct') %}
+            {% set chg_ok = raw_chg is number and raw_chg is not boolean and (raw_chg - raw_chg) == 0 %}
+            {% set t_chg = raw_chg if (t_yest_same is not none and chg_ok) else none %}
+            {% set t_prev_chg = raw_chg if (t_today is not none and t_yest_same is none and chg_ok) else none %}
+            {% set disp_prev_chg = 0.0 if (t_prev_chg is not none and (t_prev_chg|abs) < 0.05) else t_prev_chg %}
+            {% set disp_chg = 0.0 if (t_chg is not none and (t_chg|abs) < 0.005) else t_chg %}
             {% set t_prev_date = tv.get('prev_date') %}
             <div class="turnover-main">
               <span class="turnover-lbl meta">今日累计</span>
               <span class="stat-big"><span data-quote-turnover-today>{{ '%.1f'|format(t_today) if t_today is not none else '—' }}</span><span class="unit"{% if t_today is none %} hidden{% endif %}>亿</span></span>
             </div>
-            <p class="stat-sub meta" data-quote-turnover-sub><span class="turnover-empty"{% if t_yest_same is not none or t_prev_chg is not none %} hidden{% endif %}>—</span><span class="turnover-prev-chg {{ chgcls(t_prev_chg) }}"{% if t_prev_chg is none %} hidden{% endif %}{% if t_prev_date %} title="对比前交易日 {{ t_prev_date }}"{% endif %}>较前日 <span data-quote-turnover-prev-chg>{% if t_prev_chg is not none %}{{ '%+.1f%%'|format(t_prev_chg) }}{% else %}—{% endif %}</span></span><span class="turnover-same"{% if t_yest_same is none %} hidden{% endif %}>昨日同期 <span data-quote-turnover-yest-same>{% if t_yest_same is not none %}{{ '%.1f'|format(t_yest_same) }} 亿{% else %}—{% endif %}</span></span><span class="turnover-sep"{% if t_yest_same is none %} hidden{% endif %}> · </span><span class="turnover-chg {{ chgcls(t_chg) }}"{% if t_yest_same is none %} hidden{% endif %}>较昨日同期 <span data-quote-turnover-chg>{% if t_chg is not none %}{{ '%+.2f%%'|format(t_chg) }}{% else %}—{% endif %}</span></span></p>
+            <p class="stat-sub meta" data-quote-turnover-sub><span class="turnover-empty"{% if t_yest_same is not none or t_prev_chg is not none %} hidden{% endif %}>—</span><span class="turnover-prev-chg {{ chgcls(disp_prev_chg) }}"{% if t_prev_chg is none %} hidden{% endif %}{% if t_prev_chg is not none and t_prev_date %} title="对比前交易日 {{ t_prev_date }}"{% endif %}>较前日 <span data-quote-turnover-prev-chg>{% if t_prev_chg is not none %}{{ '%+.1f%%'|format(disp_prev_chg) }}{% else %}—{% endif %}</span></span><span class="turnover-same"{% if t_yest_same is none %} hidden{% endif %}>昨日同期 <span data-quote-turnover-yest-same>{% if t_yest_same is not none %}{{ '%.1f'|format(t_yest_same) }} 亿{% else %}—{% endif %}</span></span><span class="turnover-sep"{% if t_yest_same is none %} hidden{% endif %}> · </span><span class="turnover-chg {{ chgcls(disp_chg) }}"{% if t_yest_same is none %} hidden{% endif %}>较昨日同期 <span data-quote-turnover-chg>{% if t_chg is not none %}{{ '%+.2f%%'|format(disp_chg) }}{% else %}—{% endif %}</span></span></p>
             <p class="turnover-full meta">昨日全天 <span data-quote-turnover-yest-full>{% if t_yest_full is not none %}{{ '%.1f'|format(t_yest_full) }} 亿{% else %}—{% endif %}</span></p>
           </div>
           <div class="stat">
@@ -287,7 +300,7 @@
             <span class="nr-rank">{{ '%02d'|format(item.rank if item.rank is number else loop.index) }}</span>
             {% if item.category %}<span class="nr-badge nr-cat-{{ cat_cls }}">{{ item.category }}</span>{% endif %}
             {% if item.sources %}<span class="nr-src meta">{{ item.sources|join('、') }}</span>{% endif %}
-            {% if item.url and (item.url.startswith('http://') or item.url.startswith('https://')) %}<a class="wire-url meta nr-url{{ '' if item.sources else ' nr-url-solo' }}" href="{{ item.url }}" rel="noopener noreferrer" target="_blank">原文 ↗</a>{% endif %}
+            {% set safe_item_url = safe_url(item.url)|trim %}{% if safe_item_url %}<a class="wire-url meta nr-url{{ '' if item.sources else ' nr-url-solo' }}" href="{{ safe_item_url }}" rel="noopener noreferrer" target="_blank">原文 ↗</a>{% endif %}
           </div>
           {% if item.headline %}<h3 class="nr-headline">{{ item.headline }}</h3>{% endif %}
           {% if item.summary %}<p class="nr-summary">{{ item.summary }}</p>{% endif %}
@@ -429,7 +442,7 @@
                   <h4 class="wire-h">{{ dtitle }}{% if item.badge or isw %}<span class="mark">★关注</span>{% endif %}</h4>
                   <p class="wire-src">
                     <span class="w-src-name">{{ item.source }}</span>
-                    {% if item.url and (item.url.startswith('http://') or item.url.startswith('https://')) %}<a class="wire-url meta" href="{{ item.url }}" rel="noopener noreferrer" target="_blank">原文 ↗</a>{% endif %}
+                    {% set safe_item_url = safe_url(item.url)|trim %}{% if safe_item_url %}<a class="wire-url meta" href="{{ safe_item_url }}" rel="noopener noreferrer" target="_blank">原文 ↗</a>{% endif %}
                   </p>
                 </div>
                 {% if item.note %}<p class="wire-note">{{ clean_notes.get(item.id, item.note) }}</p>{% endif %}

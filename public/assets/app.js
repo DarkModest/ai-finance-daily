@@ -847,6 +847,7 @@
   var failCount = 0;
   var nextAllowedAt = 0;
   var lastUpdatedTs = null;
+  var lastStale = false;
   var OFF_WEEKDAYS_BASELINE = ["2025-01-01","2025-01-28","2025-01-29","2025-01-30","2025-01-31","2025-02-03","2025-02-04","2025-04-04","2025-05-01","2025-05-02","2025-05-05","2025-06-02","2025-10-01","2025-10-02","2025-10-03","2025-10-06","2025-10-07","2025-10-08","2026-01-01","2026-01-02","2026-02-16","2026-02-17","2026-02-18","2026-02-19","2026-02-20","2026-02-23","2026-04-06","2026-05-01","2026-05-04","2026-05-05","2026-06-19","2026-09-25","2026-10-01","2026-10-02","2026-10-05","2026-10-06","2026-10-07","2027-01-01","2027-02-05","2027-02-08","2027-02-09","2027-02-10","2027-02-11","2027-02-12","2027-04-05","2027-05-03","2027-05-04","2027-05-05","2027-06-09","2027-09-15","2027-10-01","2027-10-04","2027-10-05","2027-10-06","2027-10-07"];
   var OFF_WEEKDAYS = loadOffWeekdays();
   var lastItems = null;
@@ -871,20 +872,19 @@
       raw = (document.body && document.body.getAttribute('data-off-weekdays')) ||
             (document.documentElement && document.documentElement.getAttribute('data-off-weekdays')) || '';
     } catch (e) { raw = ''; }
-    var map = {};
-    for (var b = 0; b < OFF_WEEKDAYS_BASELINE.length; b++) {
-      map[OFF_WEEKDAYS_BASELINE[b]] = true;
+    function buildMap(list) {
+      var out = {};
+      for (var i = 0; i < list.length; i++) {
+        if (typeof list[i] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(list[i])) out[list[i]] = true;
+      }
+      return out;
     }
-    if (!raw) return map;
+    if (!raw) return buildMap(OFF_WEEKDAYS_BASELINE);
     try {
       var arr = JSON.parse(raw);
-      if (Array.isArray(arr)) {
-        for (var i = 0; i < arr.length; i++) {
-          if (typeof arr[i] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(arr[i])) map[arr[i]] = true;
-        }
-      }
+      if (Array.isArray(arr)) return buildMap(arr);
     } catch (e) {}
-    return map;
+    return buildMap(OFF_WEEKDAYS_BASELINE);
   }
 
   function getShanghaiParts(date) {
@@ -1033,15 +1033,9 @@
     var sameEl = turnoverCard.querySelector('[data-quote-turnover-yest-same]');
     var chgEl = turnoverCard.querySelector('[data-quote-turnover-chg]');
 
-    if (prevChgWrap) {
-      if (typeof t.prev_date === 'string' && t.prev_date) {
-        prevChgWrap.setAttribute('title', '对比前交易日 ' + t.prev_date);
-      } else {
-        prevChgWrap.removeAttribute('title');
-      }
-    }
+    if (prevChgWrap) prevChgWrap.removeAttribute('title');
 
-    if (hasSame) {
+    if (hasToday && hasSame) {
       if (emptyEl) emptyEl.hidden = true;
       if (prevChgWrap) prevChgWrap.hidden = true;
       if (sameWrap) sameWrap.hidden = false;
@@ -1058,9 +1052,12 @@
           chgEl.textContent = '—';
         }
       }
-    } else if (hasChg && prevChgWrap) {
+    } else if (hasToday && hasChg && prevChgWrap) {
       if (emptyEl) emptyEl.hidden = true;
       prevChgWrap.hidden = false;
+      if (typeof t.prev_date === 'string' && t.prev_date) {
+        prevChgWrap.setAttribute('title', '对比前交易日 ' + t.prev_date);
+      }
       prevChgWrap.classList.remove('up', 'down', 'flat');
       prevChgWrap.classList.add(chgClass(normPctVal(t.chg_pct, 1)));
       if (prevChgEl) prevChgEl.textContent = formatPct(t.chg_pct, 1);
@@ -1103,6 +1100,7 @@
       statusEl.hidden = true;
       return;
     }
+    lastStale = !!payload.stale;
     var txt = '截至 ' + formatTime(payload.ts);
     if (payload.stale) {
       txt += '（延迟）';
@@ -1122,7 +1120,7 @@
   }
 
   function syncOutsideTradingStatus() {
-    if (lastUpdatedTs !== null) setStatus({ ts: lastUpdatedTs, stale: false });
+    if (lastUpdatedTs !== null) setStatus({ ts: lastUpdatedTs, stale: lastStale });
     else setStatus(null);
   }
 

@@ -11,6 +11,7 @@ import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
@@ -108,13 +109,24 @@ def _north_turnover_yi(data: dict[str, Any]) -> float | None:
 
 def _safe_json_for_script(obj: Any) -> str:
     """Serialize JSON safely for inline <script type='application/json'> embedding."""
-    return json.dumps(obj, ensure_ascii=False).replace("<", "\\u003c")
+    return (
+        json.dumps(obj, ensure_ascii=False, allow_nan=False)
+        .replace("<", "\\u003c")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
 
 
 def _is_http_url(val: Any) -> bool:
     if not isinstance(val, str) or not val.startswith(("http://", "https://")):
         return False
-    return re.search(r"[\x00-\x20\x7f]", val) is None
+    if any(ord(c) < 32 or ord(c) == 127 or c.isspace() or c in "\u00a0\u2028\u2029" for c in val):
+        return False
+    try:
+        parts = urlsplit(val)
+    except ValueError:
+        return False
+    return bool(parts.netloc and parts.hostname) and "@" not in parts.netloc
 
 
 def _safe_model_name(val: Any) -> str:
@@ -154,7 +166,7 @@ def _parse_rank(val: Any) -> int | None:
         return int(val)
     if isinstance(val, str):
         s = val.strip()
-        if s.isdigit() and int(s) >= 1:
+        if s.isascii() and s.isdigit() and int(s) >= 1:
             return int(s)
     return None
 
