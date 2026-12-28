@@ -97,13 +97,44 @@ def _build_overview_indices(data: dict[str, Any]) -> list[dict[str, Any]]:
     return chosen
 
 
+def _finite_num(val: Any) -> float | None:
+    """Return float(val) only for finite, non-bool int/float values; otherwise None."""
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        return None
+    try:
+        num = float(val)
+    except (OverflowError, TypeError, ValueError):
+        return None
+    return num if math.isfinite(num) else None
+
+
+def _int_bp(val: Any) -> int | None:
+    """Integer-valued bp count (int or integral float); None for bool/NaN/2.5/'3'/None."""
+    num = _finite_num(val)
+    if num is None or not num.is_integer():
+        return None
+    return int(num)
+
+
+def _replace_nonfinite(obj: Any) -> Any:
+    """Recursively replace non-finite float values with None so JSON allow_nan=False never fails."""
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    if isinstance(obj, dict):
+        return {k: _replace_nonfinite(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_replace_nonfinite(v) for v in obj]
+    return obj
+
+
 def _north_turnover_yi(data: dict[str, Any]) -> float | None:
     """北向成交额（非净买入）：优先 overview.capital，回退 a_share.capital 同名字段；缺失不补 0。"""
     ov_cap = ((data.get("overview") or {}).get("capital") or {})
     as_cap = ((data.get("a_share") or {}).get("capital") or {})
     for raw in (ov_cap.get("north_turnover_yi"), as_cap.get("north_turnover_yi")):
-        if isinstance(raw, (int, float)) and not isinstance(raw, bool):
-            return float(raw)
+        num = _finite_num(raw)
+        if num is not None:
+            return num
     return None
 
 
@@ -118,12 +149,13 @@ def _safe_json_for_script(obj: Any) -> str:
 
 
 def _is_http_url(val: Any) -> bool:
-    if not isinstance(val, str) or not val.startswith(("http://", "https://")):
+    if not isinstance(val, str) or not val.lower().startswith(("http://", "https://")):
         return False
-    if any(ord(c) < 32 or ord(c) == 127 or c.isspace() or c in "\u00a0\u2028\u2029" for c in val):
+    if any(ord(c) < 32 or ord(c) == 127 or c.isspace() or c in "\u00a0\u2028\u2029\x85" for c in val):
         return False
     try:
         parts = urlsplit(val)
+        _ = parts.port
     except ValueError:
         return False
     return bool(parts.netloc and parts.hostname) and "@" not in parts.netloc
@@ -275,31 +307,38 @@ def _compute_off_weekdays(data: dict[str, Any]) -> list[str]:
 
 
 def _fmt_turnover(val: float | None) -> str:
-    if val is None:
+    num = _finite_num(val)
+    if num is None:
         return "—"
-    if abs(val) >= 10000:
-        return f"{val / 10000.0:.2f}万亿"
-    return f"{val:.1f}亿"
+    if abs(num) >= 10000:
+        return f"{num / 10000.0:.2f}万亿"
+    return f"{num:.1f}亿"
 
 
 def _fmt_num(val: float | int | None, digits: int = 2) -> str:
-    return f"{float(val):.{digits}f}" if val is not None else "—"
+    num = _finite_num(val)
+    return f"{num:.{digits}f}" if num is not None else "—"
 
 
 def _fmt_pct(val: float | None) -> str:
-    return f"{float(val):+.2f}%" if val is not None else "—"
+    num = _finite_num(val)
+    return f"{num:+.2f}%" if num is not None else "—"
 
 
 def _tone(val: float | None) -> str:
-    if val is None:
+    num = _finite_num(val)
+    if num is None:
         return "flat"
-    return "up" if val > 0 else ("down" if val < 0 else "flat")
+    return "up" if num > 0 else ("down" if num < 0 else "flat")
 
 
 def build_report_from_data(data: dict[str, Any], cfg: dict[str, Any]) -> dict[str, Any]:
     """Deterministically generate a schema-compliant report.json from data.json (no banned words, zero invented facts)."""
     meta = data["meta"]
-    dhash = compute_data_hash(data)
+    try:
+        dhash = compute_data_hash(data)
+    except ValueError:
+        dhash = compute_data_hash(_replace_nonfinite(data))
     is_demo = bool(meta.get("label") and "DEMO" in str(meta.get("label")))
     disc = DEMO_DISCLAIMER if is_demo else DISCLAIMER_TEXT
 
@@ -313,7 +352,7 @@ def build_report_from_data(data: dict[str, Any], cfg: dict[str, Any]) -> dict[st
     sectors = (data.get("a_share") or {}).get("sectors") or []
     watch_names = set((cfg.get("watchlist") or {}).get("sectors") or [])
 
-    if lead.get("value") is not None:
+    if _finite_num(lead.get("value")) is not None:
         title = f"{lead.get('name', '上证指数')}{_fmt_pct(lead.get('chg_pct'))}"
     else:
         title = f"{meta['issue_date']} {EDITION_LABELS[meta['edition']]}"
@@ -324,49 +363,52 @@ def build_report_from_data(data: dict[str, Any], cfg: dict[str, Any]) -> dict[st
     title = title[:22]
 
     dek_parts = [f"{lead.get('name', '上证指数')}{_fmt_num(lead.get('value'))}点（{_fmt_pct(lead.get('chg_pct'))}）"]
-    if ov.get("turnover_total_yi") is not None:
+    if _finite_num(ov.get("turnover_total_yi")) is not None:
         dek_parts.append(f"两市成交{_fmt_turnover(ov['turnover_total_yi'])}")
-    if br.get("up") is not None and br.get("down") is not None:
+    if _finite_num(br.get("up")) is not None and _finite_num(br.get("down")) is not None:
         dek_parts.append(f"涨{br['up']}跌{br['down']}")
     dek = "，".join(dek_parts) + "。"
 
     lede_parts = []
-    if lead.get("value") is not None:
+    if _finite_num(lead.get("value")) is not None:
         lede_parts.append(f"{lead.get('name', '上证指数')}报 {_fmt_num(lead.get('value'))} 点，涨跌幅 {_fmt_pct(lead.get('chg_pct'))}。")
-    if ov.get("turnover_total_yi") is not None:
+    if _finite_num(ov.get("turnover_total_yi")) is not None:
         lede_parts.append(f"沪深两市成交额合计 {_fmt_turnover(ov['turnover_total_yi'])}（不含北交所）。")
-    if br.get("up") is not None and br.get("down") is not None:
-        lede_parts.append(f"全市场上涨 {br['up']} 家、下跌 {br['down']} 家，涨停 {br.get('limit_up') if br.get('limit_up') is not None else '—'} 家。")
-    if cap.get("main_net_yi") is not None:
-        lede_parts.append(f"主力资金净额 {cap['main_net_yi']:+.1f} 亿，北向单日净买额暂停披露。")
+    if _finite_num(br.get("up")) is not None and _finite_num(br.get("down")) is not None:
+        lede_parts.append(f"全市场上涨 {br['up']} 家、下跌 {br['down']} 家，涨停 {br.get('limit_up') if _finite_num(br.get('limit_up')) is not None else '—'} 家。")
+    main_net = _finite_num(cap.get("main_net_yi"))
+    if main_net is not None:
+        lede_parts.append(f"主力资金净额 {main_net:+.1f} 亿，北向单日净买额暂停披露。")
     lede = "".join(lede_parts) or "本期盘面数据待补齐，缺失字段均标记为 —。"
 
     clues = []
     if sectors:
         s0 = sectors[0]
         clues.append(f"板块涨幅居前：{s0['name']} {_fmt_pct(s0.get('chg_pct'))}，领涨 {s0.get('leader_name') or '—'}。")
-    if ov.get("turnover_total_yi") is not None:
+    if _finite_num(ov.get("turnover_total_yi")) is not None:
         clues.append(f"两市成交 {_fmt_turnover(ov['turnover_total_yi'])}，后续量能变化待观察。")
-    if data.get("us") and (data["us"].get("bond_fx") or {}).get("us10y_pct") is not None:
-        bf = data["us"]["bond_fx"]
-        bp = bf.get("us10y_bp")
-        if isinstance(bp, bool) or not isinstance(bp, (int, float)):
-            bp = None
-        if bp is None:
-            clues.append(f"美债10Y 收益率 {bf['us10y_pct']:.2f}%，海外利率波动需跟踪。")
+    us = data.get("us") if isinstance(data.get("us"), dict) else {}
+    bf = (us.get("bond_fx") or {}) if isinstance(us, dict) else {}
+    us10y_pct = _finite_num(bf.get("us10y_pct")) if isinstance(bf, dict) else None
+    if us10y_pct is not None:
+        bp = _int_bp(bf.get("us10y_bp"))
+        if bp is not None:
+            clues.append(f"美债10Y 收益率 {us10y_pct:.2f}%（{bp:+d}bp），海外利率波动需跟踪。")
         else:
-            clues.append(f"美债10Y 收益率 {bf['us10y_pct']:.2f}%（{int(bp):+d}bp），海外利率波动需跟踪。")
+            clues.append(f"美债10Y 收益率 {us10y_pct:.2f}%，海外利率波动需跟踪。")
     while len(clues) < 3:
         # Never fall back to ops/degrade boilerplate; use a real, observable market line.
         clues.append(f"当日行业涨跌分化，关注 {sectors[0]['name'] if sectors else '核心板块'} 与量能的后续配合。")
     clues = clues[:3]
 
+    north_yi = _north_turnover_yi(data)
+    money_effect = _finite_num(sm.get("money_effect_pct"))
     cells = [
         {"label": lead.get("name", "上证指数"), "display": _fmt_num(lead.get("value")), "delta_display": _fmt_pct(lead.get("chg_pct")), "tone": _tone(lead.get("chg_pct")), "ref": "overview.lead_index.value"},
-        {"label": "两市成交", "display": _fmt_turnover(ov.get("turnover_total_yi")), "delta_display": _fmt_pct(ov.get("turnover_chg_pct")) if ov.get("turnover_chg_pct") is not None else None, "tone": _tone(ov.get("turnover_chg_pct")), "ref": "overview.turnover_total_yi"},
-        {"label": "涨跌家数", "display": f"{br['up']} / {br['down']}" if (br.get("up") is not None and br.get("down") is not None) else "—", "delta_display": f"涨停{br['limit_up']}" if br.get("limit_up") is not None else None, "tone": "neutral", "ref": "overview.breadth.up"},
-        {"label": "北向成交额", "display": f"{_north_turnover_yi(data):.1f}亿" if _north_turnover_yi(data) is not None else "—", "delta_display": "成交额（非净买入）", "tone": "neutral", "ref": None},
-        {"label": "赚钱效应", "display": f"{sm['money_effect_pct']:.1f}%" if sm.get("money_effect_pct") is not None else "—", "delta_display": f"最高{sm['max_streak']}板" if sm.get("max_streak") is not None else None, "tone": "neutral", "ref": "overview.sentiment.money_effect_pct"},
+        {"label": "两市成交", "display": _fmt_turnover(ov.get("turnover_total_yi")), "delta_display": _fmt_pct(ov.get("turnover_chg_pct")) if _finite_num(ov.get("turnover_chg_pct")) is not None else None, "tone": _tone(ov.get("turnover_chg_pct")), "ref": "overview.turnover_total_yi"},
+        {"label": "涨跌家数", "display": f"{br['up']} / {br['down']}" if (_finite_num(br.get("up")) is not None and _finite_num(br.get("down")) is not None) else "—", "delta_display": f"涨停{br['limit_up']}" if _finite_num(br.get("limit_up")) is not None else None, "tone": "neutral", "ref": "overview.breadth.up"},
+        {"label": "北向成交额", "display": f"{north_yi:.1f}亿" if north_yi is not None else "—", "delta_display": "成交额（非净买入）", "tone": "neutral", "ref": None},
+        {"label": "赚钱效应", "display": f"{money_effect:.1f}%" if money_effect is not None else "—", "delta_display": f"最高{sm['max_streak']}板" if _finite_num(sm.get("max_streak")) is not None else None, "tone": "neutral", "ref": "overview.sentiment.money_effect_pct"},
     ]
 
     blocks: list[dict[str, Any]] = [
@@ -520,7 +562,7 @@ def build_report_from_data(data: dict[str, Any], cfg: dict[str, Any]) -> dict[st
 
     sections_present = list(dict.fromkeys(b["type"] for b in blocks))
     date_path = meta["issue_date"].replace("-", "/")
-    return {
+    return _replace_nonfinite({
         "schema_version": "1.0",
         "meta": {
             "issue_id": meta["issue_id"],
@@ -538,7 +580,7 @@ def build_report_from_data(data: dict[str, Any], cfg: dict[str, Any]) -> dict[st
             "disclaimer": disc,
         },
         "blocks": blocks,
-    }
+    })
 
 
 def _copy_assets(public_dir: Path) -> None:
@@ -573,7 +615,7 @@ def _compute_degraded_labels(data: dict[str, Any]) -> list[str]:
         if idx.get("value") is None:
             _add_missing(str(idx.get("name") or "海外指数"))
     bf = us.get("bond_fx") or {}
-    if bf.get("us10y_pct") is None:
+    if _finite_num(bf.get("us10y_pct")) is None:
         _add_missing("美债10Y")
     if bf.get("dxy") is None:
         _add_missing("美元指数")
@@ -611,6 +653,8 @@ def render_site(
         for e in d_errs:
             print(f"[FAIL] {e}", file=sys.stderr)
         return EXIT_VALIDATE_FAIL, public_dir
+
+    data = _replace_nonfinite(data)
 
     if report_path and report_path.is_file():
         report = json.loads(report_path.read_text(encoding="utf-8"))
