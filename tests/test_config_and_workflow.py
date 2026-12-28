@@ -39,7 +39,13 @@ def test_workflow_pages_only_constraints(repo_root):
     assert "pull_request" not in on_block
     assert "workflow_dispatch" in on_block
     assert "public/**" in on_block["push"]["paths"]
-    assert wf["permissions"] == {"contents": "read", "pages": "write", "id-token": "write"}
+    expected_perms = {"contents": "read", "pages": "write", "id-token": "write"}
+    if "permissions" in wf:
+        assert wf["permissions"] == expected_perms
+    else:
+        # Job-scoped permissions (least privilege) are equally acceptable.
+        perms = [job.get("permissions") for job in (wf.get("jobs") or {}).values()]
+        assert perms and all(p == expected_perms for p in perms)
     assert "pip install" not in wf_text
     assert "setup-python" not in wf_text
     assert "secrets." not in wf_text

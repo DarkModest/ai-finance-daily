@@ -97,7 +97,8 @@ def llm_payload_for(cands, limit=None, score=92):
     return {"items": [{
         "cluster_id": c["cluster_id"], "score": score, "category": c["category"],
         "scope": "市场", "direction": "中性", "affected_sectors": [],
-        "headline": c["title"][:18], "summary": c["title"][:26],
+        # Full un-cut text keeps numeric tokens intact (never slices mid-number).
+        "headline": c["title"], "summary": c.get("raw") or c["title"],
         "key_numbers": [], "importance_reason": "测试",
     } for c in chosen]}
 
@@ -526,8 +527,10 @@ def test_http_chat_retries_5xx_and_429_but_not_4xx(monkeypatch):
     assert TEST_KEY_VALUE not in str(ei.value)
 
 
-def test_sensenova_config_and_env_key_present():
-    """Repo config uses SenseNova + SENSENOVA_API_KEY (and key is installed locally)."""
+def test_sensenova_config_and_env_key_present(monkeypatch):
+    """Repo config wires SenseNova to SENSENOVA_API_KEY env (never reads real key)."""
+    import os
+
     from tools.lib.config import load_config
 
     cfg = load_config()
@@ -535,5 +538,24 @@ def test_sensenova_config_and_env_key_present():
     assert llm["base_url"] == "https://token.sensenova.cn/v1"
     assert llm["model"] == "sensenova-6.9-flash"
     assert llm["api_key_env"] == "SENSENOVA_API_KEY"
+    assert llm["timeout_sec"] == 60
     for bad in ("a6api", "deepseek-v4.1-flash-1017", "LLM_API_KEY"):
         assert bad not in json.dumps(llm)
+
+    dummy = "dummy-sensenova-key-for-wiring-test"
+    monkeypatch.setenv("SENSENOVA_API_KEY", dummy)
+    monkeypatch.setattr(rn, "_DOTENV_LOADED", True)
+    assert os.environ.get(llm["api_key_env"]) == dummy
+    seen = {}
+
+    def fake_urlopen(req, timeout=None):
+        seen["auth"] = req.headers.get("Authorization")
+        return _FakeResp({"choices": [{"message": {"content": '{"items": []}'}}]})
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    assert http_chat("ping", llm) == '{"items": []}'
+    assert seen["auth"] == f"Bearer {dummy}"
+
+    monkeypatch.setenv("SENSENOVA_API_KEY", "   ")
+    with pytest.raises(RuntimeError, match="missing_api_key"):
+        http_chat("ping", llm)

@@ -28,12 +28,19 @@ Design notes
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import time
+from contextvars import ContextVar
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
 from urllib.parse import urljoin
+
+from bs4 import BeautifulSoup
+
+from tools.lib.config import load_config
+from tools.lib.title_clean import clean_news_title
 
 TZ = timezone(timedelta(hours=8), name="Asia/Shanghai")
 _UA = (
@@ -42,6 +49,8 @@ _UA = (
 )
 _HEADERS = {"User-Agent": _UA}
 _TIMEOUT = 8
+_MAX_HTML_BYTES = 2 * 1024 * 1024
+_SOURCE_TIMEOUT: ContextVar[float | None] = ContextVar("news_cn_source_timeout", default=None)
 
 _WS_RE = re.compile(r"\s+")
 _BRACKET_TITLE_RE = re.compile(r"【(.+?)】")
@@ -103,20 +112,74 @@ def _now() -> datetime:
     return datetime.now(TZ)
 
 
+def _news_section(cfg: dict | None = None) -> dict:
+    if isinstance(cfg, dict):
+        if isinstance(cfg.get("sources"), dict):
+            sec = (cfg["sources"] or {}).get("news")
+            return sec if isinstance(sec, dict) else {}
+        if any(k in cfg for k in ("max_total", "per_source_timeout_sec")):
+            return cfg
+        return {}
+    try:
+        loaded = load_config()
+        sec = (loaded.get("sources") or {}).get("news") or {}
+        return sec if isinstance(sec, dict) else {}
+    except Exception:  # noqa: BLE001 - config fallback never blocks news fetching
+        return {}
+
+
+def _valid_timeout(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        f = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return f if f > 0 and f < float("inf") else None
+
+
+def _request_timeout() -> float:
+    override = _SOURCE_TIMEOUT.get()
+    if override is not None and override > 0:
+        return override
+    configured = _valid_timeout(_news_section().get("per_source_timeout_sec"))
+    return configured if configured is not None else _TIMEOUT
+
+
+def _parse_explicit_dt(raw: str) -> datetime | None:
+    """Parse explicit timestamps preserving timezone offsets when present."""
+    if not raw:
+        return None
+    # Compact 14-digit timestamps (YYYYMMDDHHMMSS) before ISO parsing.
+    m = re.match(r"^(\d{14})", raw)
+    if m:
+        try:
+            return datetime.strptime(m.group(1), "%Y%m%d%H%M%S").replace(tzinfo=TZ)
+        except ValueError:
+            pass
+    iso = raw[:-1] + "+00:00" if raw.endswith(("Z", "z")) else raw
+    try:
+        dt = datetime.fromisoformat(iso)
+        return dt.replace(tzinfo=TZ) if dt.tzinfo is None else dt.astimezone(TZ)
+    except ValueError:
+        pass
+    fmts = ("%Y/%m/%d %H:%M:%S", "%Y/%m/%d %H:%M",
+            "%Y年%m月%d日 %H:%M:%S", "%Y年%m月%d日 %H:%M", "%Y年%m月%d日")
+    for fmt in fmts:
+        try:
+            return datetime.strptime(raw, fmt).replace(tzinfo=TZ)
+        except ValueError:
+            continue
+    return None
+
+
 def _parse_dt(text: str | None, fallback: datetime | None = None) -> datetime:
     """Parse the handful of timestamp formats the sources use."""
     raw = str(text or "").strip()
     fallbacks = fallback or _now()
     if not raw:
         return fallbacks
-    fmts = ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M",
-            "%Y/%m/%d %H:%M:%S", "%Y%m%d%H%M%S")
-    for fmt in fmts:
-        try:
-            return datetime.strptime(raw[:19], fmt).replace(tzinfo=TZ)
-        except ValueError:
-            continue
-    return fallbacks
+    return _parse_explicit_dt(raw) or fallbacks
 
 
 def _http_get_json(url: str, params: dict | None = None,
@@ -124,18 +187,44 @@ def _http_get_json(url: str, params: dict | None = None,
     import requests
 
     resp = requests.get(url, params=params, headers=headers or _HEADERS,
-                        timeout=_TIMEOUT)
+                        timeout=_request_timeout())
     resp.raise_for_status()
     return resp.json()
 
 
 def _http_get_text(url: str) -> str:
+    """Fetch an HTML page with a bounded (~2 MiB) body read."""
     import requests
 
-    resp = requests.get(url, headers=_HEADERS, timeout=_TIMEOUT)
+    timeout = _request_timeout()
+    try:
+        resp = requests.get(url, headers=_HEADERS, timeout=timeout, stream=True)
+    except TypeError:
+        resp = requests.get(url, headers=_HEADERS, timeout=timeout)
     resp.raise_for_status()
-    resp.encoding = resp.apparent_encoding or "utf-8"
-    return resp.text
+    chunks: list[bytes] = []
+    size = 0
+    if hasattr(resp, "iter_content"):
+        for chunk in resp.iter_content(chunk_size=65536):
+            if not chunk:
+                continue
+            chunks.append(chunk)
+            size += len(chunk)
+            if size >= _MAX_HTML_BYTES:
+                break
+        raw_bytes = b"".join(chunks)[:_MAX_HTML_BYTES]
+        encoding = resp.encoding or "utf-8"
+        if encoding.lower() in ("iso-8859-1", "ascii"):
+            m = re.search(rb'charset=["\']?([A-Za-z0-9_-]+)', raw_bytes[:4096], re.I)
+            if m:
+                encoding = m.group(1).decode("ascii", "ignore")
+            else:
+                encoding = "utf-8"
+        return raw_bytes.decode(encoding, errors="replace")
+    if getattr(resp, "content", None):
+        raw_bytes = resp.content[:_MAX_HTML_BYTES]
+        return raw_bytes.decode(resp.encoding or "utf-8", errors="replace")
+    return str(getattr(resp, "text", "") or "")[:_MAX_HTML_BYTES]
 
 
 def _json_bytes(resp: Any) -> Any:
@@ -148,7 +237,7 @@ def _http_get_json_u8(url: str, params: dict | None = None,
     import requests
 
     resp = requests.get(url, params=params, headers=headers or _HEADERS,
-                        timeout=_TIMEOUT)
+                        timeout=_request_timeout())
     resp.raise_for_status()
     return _json_bytes(resp)
 
@@ -157,7 +246,7 @@ def _http_post_form_json(url: str, data: Any, headers: dict | None = None) -> An
     import requests
 
     resp = requests.post(url, data=data, headers=headers or _HEADERS,
-                         timeout=_TIMEOUT)
+                         timeout=_request_timeout())
     resp.raise_for_status()
     return _json_bytes(resp)
 
@@ -170,20 +259,9 @@ def _http_post_json_body(url: str, obj: Any, headers: dict | None = None) -> Any
     if headers:
         hdrs.update(headers)
     resp = requests.post(url, data=json.dumps(obj), headers=hdrs,
-                         timeout=_TIMEOUT)
+                         timeout=_request_timeout())
     resp.raise_for_status()
     return _json_bytes(resp)
-
-
-def _parse_jsonp(text: str) -> Any:
-    """Parse a BSE-style ``null([...])`` / ``cb([...])`` JSONP envelope."""
-    body = str(text or "").strip()
-    body = _WS_RE.sub("", body)
-    start = body.find("(")
-    end = body.rfind(")")
-    if start != -1 and end > start:
-        body = body[start + 1:end]
-    return json.loads(body)
 
 
 def _date_from_href(href: str) -> datetime | None:
@@ -371,15 +449,19 @@ def fetch_yicai() -> list[dict]:
 # --------------------------------------------------------------------------- #
 def _fetch_html_list(url: str, source: str, include_sub: tuple[str, ...] = (),
                      skip_sub: tuple[str, ...] = (), base: str | None = None,
-                     min_len: int = 8, limit: int = 40) -> list[dict]:
-    html = _http_get_text(url)
+                     min_len: int = 8, limit: int = 40,
+                     max_age_days: int | None = None) -> list[dict]:
+    html = _http_get_text(url)[:_MAX_HTML_BYTES]
+    soup = BeautifulSoup(html, "html.parser")
     items: list[dict] = []
     seen: set[str] = set()
     root = base or url
-    for m in re.finditer(
-            r'<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', html, re.S):
-        href, inner = m.group(1), m.group(2)
-        text = _WS_RE.sub(" ", re.sub(r"<[^>]+>", "", inner)).strip()
+    today = _now().date()
+    for tag in soup.find_all("a"):
+        href = str(tag.get("href") or "").strip()
+        if not href:
+            continue
+        text = _WS_RE.sub(" ", tag.get_text(" ", strip=True)).strip()
         if len(text) < min_len:
             continue
         if any(w in text for w in _SKIP_TEXT):
@@ -389,22 +471,32 @@ def _fetch_html_list(url: str, source: str, include_sub: tuple[str, ...] = (),
         if skip_sub and any(s in href for s in skip_sub):
             continue
         full = urljoin(root, href)
-        key = text[:60]
-        if key in seen:
-            continue
-        # Real date only: href first, else the adjacent list-cell date.  A
-        # missing date must never fall back to ``today`` (that forged 2021
-        # CSRC archives as same-day policy news).  No date -> drop the row.
+        # Real date only: href first, else the adjacent list-row date.  A
+        # missing date must never fall back to ``today``.
         dt = _date_from_href(href)
         if dt is None:
-            seg = html[m.end():m.end() + 400]
-            end_li = seg.find("</li>")
-            if end_li != -1:
-                seg = seg[:end_li]  # stay inside the same row, never borrow the next row's date
-            dt = _date_from_text(seg)
+            row = tag.find_parent(["li", "tr"])
+            if row is not None:
+                dt = _date_from_text(row.get_text(" ", strip=True))
+            else:
+                parts: list[str] = []
+                for sib in tag.next_siblings:
+                    if getattr(sib, "name", None) == "a":
+                        break
+                    parts.append(sib.get_text(" ") if hasattr(sib, "get_text") else str(sib))
+                    if sum(len(p) for p in parts) > 300:
+                        break
+                dt = _date_from_text(" ".join(parts))
         if dt is None:
             continue
+        if max_age_days is not None:
+            if dt.date() < today - timedelta(days=max_age_days) or dt.date() > today + timedelta(days=1):
+                continue
+        key = full or text
+        if key in seen or text in seen:
+            continue
         seen.add(key)
+        seen.add(text)
         item = _mk_item(text, source, dt, full, text)
         if item:
             items.append(item)
@@ -432,7 +524,8 @@ def fetch_csrc() -> list[dict]:
     data = _http_get_json_u8(url, headers={"User-Agent": _UA,
                                            "Referer": "https://www.csrc.gov.cn/"})
     rows = ((data.get("data") or {}).get("results") or []) if isinstance(data, dict) else []
-    min_year = _now().year - 1
+    today = _now().date()
+    min_day = today - timedelta(days=_CSRC_LOOKBACK_DAYS)
     items: list[dict] = []
     seen: set[str] = set()
     for r in rows:
@@ -440,7 +533,7 @@ def fetch_csrc() -> list[dict]:
             continue
         raw_title = re.sub(r"<[^>]+>", "", str(r.get("title") or ""))
         title = _clean_title(raw_title)
-        if len(title) < 6 or title[:60] in seen:
+        if len(title) < 6 or title in seen:
             continue
         dt = _parse_dt_strict(r.get("publishedTimeStr"))
         if dt is None:
@@ -450,11 +543,11 @@ def fetch_csrc() -> list[dict]:
                     dt = datetime.fromtimestamp(float(ts) / 1000.0, TZ)
                 except (ValueError, TypeError, OSError):
                     dt = None
-        if dt is None or dt.year < min_year:
+        if dt is None or dt.date() > today or dt.date() < min_day:
             continue
         raw_url = str(r.get("url") or "").strip()
         full_url = urljoin("https://www.csrc.gov.cn/", raw_url) if raw_url else None
-        seen.add(title[:60])
+        seen.add(title)
         item = _mk_item(title, "证监会", dt, full_url, title)
         if item:
             items.append(item)
@@ -462,23 +555,25 @@ def fetch_csrc() -> list[dict]:
 
 
 def fetch_mof() -> list[dict]:
+    # URL year/month prefixes (t2026, /202612/) age out at year rollover and drop
+    # non-tXXXXXX paths; filter parsed item dates within a freshness window instead.
     return _fetch_html_list(
         "http://www.mof.gov.cn/zhengwuxinxi/caizhengxinwen/",
-        "财政部", include_sub=("t2026", "/202612/"), limit=30,
+        "财政部", limit=30, max_age_days=_GOV_LIST_LOOKBACK_DAYS,
         base="http://www.mof.gov.cn/zhengwuxinxi/caizhengxinwen/")
 
 
 def fetch_stats() -> list[dict]:
     return _fetch_html_list(
         "https://www.stats.gov.cn/sj/zxfb/", "统计局",
-        include_sub=("t2026", "/2026"), limit=30,
+        limit=30, max_age_days=_GOV_LIST_LOOKBACK_DAYS,
         base="https://www.stats.gov.cn/sj/zxfb/")
 
 
 def fetch_ndrc() -> list[dict]:
     return _fetch_html_list(
         "https://www.ndrc.gov.cn/xwdt/xwfb/", "发改委",
-        include_sub=("t2026", "/2026"), limit=30,
+        limit=30, max_age_days=_GOV_LIST_LOOKBACK_DAYS,
         base="https://www.ndrc.gov.cn/xwdt/xwfb/")
 
 
@@ -490,18 +585,18 @@ _REL_DAY_RE = re.compile(r"^(\d+)\s*天前$")
 _MMDD_RE = re.compile(r"^(\d{1,2})-(\d{1,2})(?:\s+(\d{1,2}):(\d{2}))?")
 
 
+_CSRC_LOOKBACK_DAYS = 30
+_GOV_LIST_LOOKBACK_DAYS = 75
+
+
 def _parse_dt_strict(text: str | None) -> datetime | None:
     """Parse an explicit timestamp string; return None instead of today."""
     raw = str(text or "").strip()
     if not raw:
         return None
-    fmts = ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M",
-            "%Y/%m/%d %H:%M:%S", "%Y%m%d%H%M%S", "%Y-%m-%d")
-    for fmt in fmts:
-        try:
-            return datetime.strptime(raw[:len(fmt) + 2], fmt).replace(tzinfo=TZ)
-        except ValueError:
-            continue
+    dt = _parse_explicit_dt(raw)
+    if dt is not None:
+        return dt
     return _date_from_text(raw)
 
 
@@ -635,7 +730,7 @@ def fetch_thepaper(limit: int = 30) -> list[dict]:
                 continue
             raw_link = str(r.get("link") or "").strip()
             if raw_link:
-                url: str | None = raw_link
+                url: str | None = urljoin("https://www.thepaper.cn/", raw_link)
             elif cid:
                 url = f"https://www.thepaper.cn/newsDetail_forward_{cid}"
             else:
@@ -744,10 +839,7 @@ def fetch_gov_yaowen(limit: int = 40) -> list[dict]:
 # --------------------------------------------------------------------------- #
 # source: 每日经济新闻 — server-rendered homepage/columns anchors (/articles/date/id.html)
 # --------------------------------------------------------------------------- #
-_NBD_ARTICLE_RE = re.compile(
-    r'<a[^>]+href="([^"]*/articles/(20\d{2})-(\d{2})-(\d{2})/[^"]+\.html)"[^>]*>(.*?)</a>',
-    re.S,
-)
+_NBD_HREF_RE = re.compile(r'/articles/(20\d{2})-(\d{2})-(\d{2})/[^"]+\.html$')
 
 
 def fetch_nbd(limit: int = 40) -> list[dict]:
@@ -755,12 +847,18 @@ def fetch_nbd(limit: int = 40) -> list[dict]:
     seen: set[str] = set()
     for page in ("https://www.nbd.com.cn/columns/3", "https://www.nbd.com.cn/"):
         try:
-            html = _http_get_text(page)
+            html = _http_get_text(page)[:_MAX_HTML_BYTES]
         except Exception:
             continue
-        for m in _NBD_ARTICLE_RE.finditer(html):
-            href, y, mo, dd, inner = m.groups()
-            title = _clean_title(re.sub(r"<[^>]+>", "", inner))
+        soup = BeautifulSoup(html, "html.parser")
+        for tag in soup.find_all("a", href=True):
+            raw_href = str(tag.get("href") or "")
+            href = urljoin(page, raw_href)
+            dm = _NBD_HREF_RE.search(href)
+            if not dm:
+                continue
+            y, mo, dd = dm.groups()
+            title = _clean_title(tag.get_text(" ", strip=True))
             key = re.sub(r"[?#].*$", "", href)
             if len(title) < 6 or key in seen:
                 continue
@@ -780,21 +878,20 @@ def fetch_nbd(limit: int = 40) -> list[dict]:
 # --------------------------------------------------------------------------- #
 # source: 人民网财经 — server-rendered homepage anchors (/n1/YYYY/MMDD/...)
 # --------------------------------------------------------------------------- #
-_PEOPLE_ARTICLE_RE = re.compile(
-    r'<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', re.S)
 _PEOPLE_DATE_RE = re.compile(r"/(20\d{2})/(\d{2})(\d{2})/")
 
 
 def fetch_people_finance(limit: int = 40) -> list[dict]:
-    html = _http_get_text("http://finance.people.com.cn/")
+    html = _http_get_text("http://finance.people.com.cn/")[:_MAX_HTML_BYTES]
+    soup = BeautifulSoup(html, "html.parser")
     items: list[dict] = []
     seen: set[str] = set()
-    for m in _PEOPLE_ARTICLE_RE.finditer(html):
-        href, inner = m.group(1), m.group(2)
+    for tag in soup.find_all("a", href=True):
+        href = urljoin("http://finance.people.com.cn/", str(tag.get("href") or ""))
         dm = _PEOPLE_DATE_RE.search(href)
         if not dm or "people.com.cn" not in href:
             continue
-        title = _clean_title(re.sub(r"<[^>]+>", "", inner))
+        title = _clean_title(tag.get_text(" ", strip=True))
         if len(title) < 6 or href in seen:
             continue
         try:
@@ -819,6 +916,17 @@ def _latest_day_rows(rows: list[dict], day_of: Callable[[dict], str]) -> str:
     return max(days) if days else ""
 
 
+def _valid_day_str(value: Any) -> str:
+    m = re.match(r"^(\d{4}-\d{2}-\d{2})", str(value or ""))
+    if not m:
+        return ""
+    try:
+        date.fromisoformat(m.group(1))
+    except ValueError:
+        return ""
+    return m.group(1)
+
+
 def fetch_bse(limit: int = 40) -> list[dict]:
     payload = _http_post_form_json(
         "https://www.bse.cn/disclosureInfoController/initDisclosureList.do",
@@ -833,8 +941,10 @@ def fetch_bse(limit: int = 40) -> list[dict]:
         disclosures.extend(grp.get("disclosures") or [])
     if not disclosures:
         return []
-    day_of = lambda r: str(r.get("publishDate") or "")[:10]
+    day_of = lambda r: _valid_day_str(r.get("publishDate"))
     newest = _latest_day_rows(disclosures, day_of)
+    if not newest:
+        return []
     items: list[dict] = []
     seen: set[str] = set()
     for r in disclosures:
@@ -845,6 +955,8 @@ def fetch_bse(limit: int = 40) -> list[dict]:
         if len(title) < 6 or (ann_id and ann_id in seen):
             continue
         dt = _date_from_text(newest)
+        if dt is None:
+            continue
         path = str(r.get("destFilePath") or "")
         url = ("https://www.bse.cn" + path) if path.startswith("/") else (path or None)
         item = _mk_item(title, "北交所公告", dt, url, title)
@@ -988,89 +1100,121 @@ NEWS_SOURCES: list[tuple[str, Callable[[], list[dict]]]] = [
     ("互动易", fetch_irm),
 ]
 
-_BLOCK_KW = ("captcha", "验证码", "403", "401", "405", "forbidden", "login", "登录",
-             "timeout", "timed out", "connection", "429", "too many",
+_BLOCK_KW = ("captcha", "验证码", "forbidden", "login", "登录",
+             "timeout", "timed out", "connection", "too many",
              "remote disconnected", "rate limit", "proxy")
+_HTTP_BLOCK_CODE_RE = re.compile(r"(?<!\d)(401|403|405|406|429|451)(?!\d)")
+_HTTP_SERVER_CODE_RE = re.compile(r"(?<!\d)(500|502|503|504|408)(?!\d)")
 
 
 def _norm_title(title: str) -> str:
-    text = _WS_RE.sub("", str(title or ""))
+    cleaned = clean_news_title(str(title or ""))
+    text = _WS_RE.sub("", cleaned)
     text = re.sub(r"[，,。．.、；;：:！!？?（）()【】\[\]\"'“”‘’·\-—_]", "", text)
-    return text[:80].lower()
+    text = text.lower()
+    if len(text) > 80:
+        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:11]
+        return f"{text[:68]}_{digest}"
+    return text
 
 
 def _classify_error(exc: Exception) -> tuple[str, str]:
     msg = str(exc) or type(exc).__name__
     low = msg.lower()
-    if any(k in low for k in _BLOCK_KW):
+    # Strip parser coordinates like "line 1 column 403" before matching HTTP codes.
+    code_scan = re.sub(r"\b(?:line|column|col|offset|position|char)\s*[:=]?\s*\d+\b", " ", low)
+    if _HTTP_BLOCK_CODE_RE.search(code_scan) or any(k in low for k in _BLOCK_KW):
         return "blocked", msg[:200]
+    if _HTTP_SERVER_CODE_RE.search(code_scan) or "service unavailable" in low or "bad gateway" in low:
+        return "unavailable", msg[:200]
     return "fallback", msg[:200]
 
 
-def collect_news(max_total: int = 300) -> tuple[list[dict], dict[str, dict]]:
+def collect_news(
+    max_total: int | None = None,
+    *,
+    per_source_timeout_sec: float | None = None,
+    cfg: dict | None = None,
+) -> tuple[list[dict], dict[str, dict]]:
     """Gather every source, dedupe by normalised title, cap at max_total.
 
-    Returns ``(items, provenance)``.  Each source is isolated: a failure is
-    recorded in provenance and the rest continue.  Contributions are balanced
-    per source (round-robin quota then fill) so one high-volume feed cannot
-    starve the policy sources out of the final list.
+    ``sources.news.max_total`` and ``sources.news.per_source_timeout_sec`` are
+    read from config by default; an explicit caller cap further bounds max_total.
+    Returns ``(items, provenance)``. Each source failure is isolated.
     """
-    provenance: dict[str, dict] = {}
-    per_source: list[tuple[str, list[dict]]] = []
-
-    for name, fn in NEWS_SOURCES:
-        t0 = time.time()
+    section = _news_section(cfg)
+    cfg_max_raw = section.get("max_total")
+    cfg_max = cfg_max_raw if (isinstance(cfg_max_raw, int) and not isinstance(cfg_max_raw, bool) and cfg_max_raw > 0) else 300
+    if max_total is None:
+        cap = cfg_max
+    else:
         try:
-            raw = fn() or []
-        except Exception as exc:  # noqa: BLE001 - one source must not abort all
-            status, reason = _classify_error(exc)
-            provenance[name] = {
-                "status": status, "count": 0, "reason": reason,
-                "latency_ms": int((time.time() - t0) * 1000),
-            }
-            continue
-        latency = int((time.time() - t0) * 1000)
-        clean: list[dict] = []
-        for it in raw:
-            if isinstance(it, dict) and len(str(it.get("title") or "").strip()) >= 6:
-                clean.append(it)
-        if clean:
-            provenance[name] = {
-                "status": "ok", "count": len(clean), "reason": None,
-                "latency_ms": latency,
-            }
-            per_source.append((name, clean))
-        else:
-            provenance[name] = {
-                "status": "unavailable", "count": 0,
-                "reason": "返回 0 条", "latency_ms": latency,
-            }
+            cap = min(int(max_total), cfg_max)
+        except (TypeError, ValueError, OverflowError):
+            cap = cfg_max
+    cap = max(1, cap)
+    timeout_val = (
+        _valid_timeout(per_source_timeout_sec)
+        or _valid_timeout(section.get("per_source_timeout_sec"))
+        or _TIMEOUT
+    )
+    token = _SOURCE_TIMEOUT.set(timeout_val)
+    try:
+        provenance: dict[str, dict] = {}
+        per_source: list[tuple[str, list[dict]]] = []
 
-    items: list[dict] = []
-    seen: set[str] = set()
-    active = [p for p in per_source if p[1]]
+        for name, fn in NEWS_SOURCES:
+            t0 = time.time()
+            try:
+                raw = fn() or []
+            except Exception as exc:  # noqa: BLE001 - one source must not abort all
+                status, reason = _classify_error(exc)
+                provenance[name] = {
+                    "status": status, "count": 0, "reason": reason,
+                    "latency_ms": int((time.time() - t0) * 1000),
+                }
+                continue
+            latency = int((time.time() - t0) * 1000)
+            clean: list[dict] = []
+            for it in raw:
+                if isinstance(it, dict) and len(str(it.get("title") or "").strip()) >= 6:
+                    clean.append(it)
+            if clean:
+                provenance[name] = {
+                    "status": "ok", "count": len(clean), "reason": None,
+                    "latency_ms": latency,
+                }
+                per_source.append((name, clean))
+            else:
+                provenance[name] = {
+                    "status": "unavailable", "count": 0,
+                    "reason": "返回 0 条", "latency_ms": latency,
+                }
 
-    def _take(pairs: list[tuple[str, list[dict]]], quota: int | None) -> None:
-        for _, rows in pairs:
-            added = 0
-            for it in rows:
-                if len(items) >= max_total:
-                    return
-                if quota is not None and added >= quota:
-                    break
-                key = _norm_title(it["title"])
-                if not key or key in seen:
-                    continue
-                seen.add(key)
-                items.append(it)
-                added += 1
+        items: list[dict] = []
+        seen: set[str] = set()
+        active = [p for p in per_source if p[1]]
 
-    if active:
-        # Balanced per-source quota.  With many sources (item 128 added 7), a fixed
-        # floor of 20 overflows max_total and starves the sources registered last, so
-        # scale the floor down to fit every active source in the first pass.
-        quota = max(6, min(20, max_total // max(1, len(active))))
-        _take(active, quota)          # pass 1: balanced
-        if len(items) < max_total:
-            _take(active, None)       # pass 2: fill remaining
-    return items[:max_total], provenance
+        def _take(pairs: list[tuple[str, list[dict]]], quota: int | None) -> None:
+            for _, rows in pairs:
+                added = 0
+                for it in rows:
+                    if len(items) >= cap:
+                        return
+                    if quota is not None and added >= quota:
+                        break
+                    key = _norm_title(it["title"])
+                    if not key or key in seen:
+                        continue
+                    seen.add(key)
+                    items.append(it)
+                    added += 1
+
+        if active:
+            quota = max(6, min(20, cap // max(1, len(active))))
+            _take(active, quota)          # pass 1: balanced
+            if len(items) < cap:
+                _take(active, None)       # pass 2: fill remaining
+        return items[:cap], provenance
+    finally:
+        _SOURCE_TIMEOUT.reset(token)

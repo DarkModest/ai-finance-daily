@@ -18,6 +18,8 @@ import re
 from datetime import datetime
 from typing import Any, Iterable
 
+from tools.lib.constants import TZ_SHANGHAI
+
 _WS_RE = re.compile(r"\s+")
 _NUM_RE = re.compile(r"\d+(?:\.\d+)?")
 _AMOUNT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(万亿|亿|万元|万|%)")
@@ -111,6 +113,10 @@ def is_procedural(item: dict[str, Any]) -> tuple[bool, str]:
             if any(k in title for k in ("收购", "中标", "订单", "临床", "获批", "集采")) and kw == "说明":
                 continue
             return True, f"程序性公告:{kw}"
+    # A genuine fundamental event approved by a board overrides 董事会/决议 etc.
+    # (checked after GOVERNANCE_DOC_KW so pure rules/说明 filings stay procedural).
+    if any(kw in title for kw in FUNDAMENTAL_OVERRIDE_KW):
+        return False, ""
     for kw in PROCEDURAL_KEYWORDS:
         if kw in title:
             return True, f"程序性公告:{kw}"
@@ -148,9 +154,12 @@ def _parse_dt(value: Any) -> datetime | None:
     if not value:
         return None
     try:
-        return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        dt = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
     except ValueError:
         return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=TZ_SHANGHAI)
+    return dt.astimezone(TZ_SHANGHAI)
 
 
 def _subject_key(item: dict[str, Any]) -> str:
@@ -258,7 +267,9 @@ def cluster_events(
                 groups.append(current)
                 current = []
             current.append(row)
-            prev_dt = dt
+            # Unparseable timestamps never erase the last known anchor time.
+            if dt is not None:
+                prev_dt = dt
         if current:
             groups.append(current)
 
@@ -287,10 +298,10 @@ def cluster_events(
 # Rule scoring
 # ---------------------------------------------------------------------------
 _OFFICIAL_SOURCES = ("央行", "证监会", "财政部", "发改委", "统计局", "工信部", "商务部",
-                     "国务院", "国资委", "外汇局", "金融监管", "上交所", "深交所", "北交所",
-                     "医保局", "社保基金", "人民银行", "新华社")
+                     "国务院", "中国政府网", "国资委", "外汇局", "金融监管", "上交所", "深交所", "北交所",
+                     "医保局", "社保基金", "人民银行", "新华社", "央视", "央视新闻", "人民网", "人民网财经")
 _TOP_SOURCES = ("财联社", "中国证券报", "中国证券网", "第一财经", "上海证券报", "证券时报",
-                "金十数据", "澎湃新闻", "界面新闻")
+                "金十数据", "澎湃新闻", "界面新闻", "华尔街见闻", "每日经济新闻")
 
 _POLICY_STRONG = ("降准", "降息", "LPR", "MLF", "中期借贷便利", "逆回购", "公开市场操作",
                   "国库现金", "再贷款", "PSL", "买断式回购", "以上率下", "国常会", "国务院常务",
@@ -434,11 +445,12 @@ def current_market_metrics(data: dict[str, Any]) -> dict[str, float | None]:
 
 def _as_float(v: Any) -> float | None:
     try:
-        if v is None:
+        if v is None or isinstance(v, bool):
             return None
-        return float(v)
-    except (TypeError, ValueError):
+        f = float(v)
+    except (TypeError, ValueError, OverflowError):
         return None
+    return f if math.isfinite(f) else None
 
 
 def detect_market_anomalies(
@@ -496,7 +508,7 @@ def detect_market_anomalies(
             out.append(_anomaly("index_move", "指数单日波动异常放大", val,
                                 f"偏离均值2σ以上（均值{mean:.2f}%，σ={sd:.2f}%）",
                                 min(100, 55 + int(abs(val - mean) / sd * 5)),
-                                detail=f"指数单日涨跌幅 {val:.2f}%，偏离 60 日均值 {mean:.2f}% 超过 2σ"))
+                                detail=f"指数单日涨跌幅 {val:.2f}%，偏离 {len(series)} 日均值 {mean:.2f}% 超过 2σ"))
 
     # north-bound extreme
     val = _as_float(cur.get("north_net_yi"))

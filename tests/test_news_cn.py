@@ -152,16 +152,17 @@ def test_fetch_csrc_drops_frozen_2021_archive(monkeypatch):
 
 
 def test_fetch_csrc_parses_searchlist_json(monkeypatch):
-    year = datetime.now(news_cn.TZ).year
+    now = datetime(2027, 1, 10, 12, 0, tzinfo=news_cn.TZ)
+    monkeypatch.setattr(news_cn, "_now", lambda: now)
     payload = {"data": {"results": [
         {"title": "<em>中国证监会</em>就资本市场改革发展稳定相关工作召开座谈会",
          "url": "//www.csrc.gov.cn/csrc/c100028/c7680206/content.shtml",
-         "publishedTimeStr": f"{year}-12-25 19:10:26"},
+         "publishedTimeStr": "2027-01-09 19:10:26"},
         {"title": "缺日期的一条证监会记录不应被补成当天",
          "url": "//www.csrc.gov.cn/csrc/c100028/c0000000/content.shtml",
          "publishedTimeStr": ""},
         {"title": "短", "url": "//www.csrc.gov.cn/x",
-         "publishedTimeStr": f"{year}-12-25 10:00:00"},
+         "publishedTimeStr": "2027-01-09 10:00:00"},
     ]}}
     monkeypatch.setattr(news_cn, "_http_get_json_u8", lambda *a, **k: payload)
     items = news_cn.fetch_csrc()
@@ -170,7 +171,7 @@ def test_fetch_csrc_parses_searchlist_json(monkeypatch):
     assert it["source"] == "证监会"
     assert it["title"] == "中国证监会就资本市场改革发展稳定相关工作召开座谈会"
     assert it["url"] == "https://www.csrc.gov.cn/csrc/c100028/c7680206/content.shtml"
-    assert it["published_at"] == f"{year}-12-25T19:10:26+08:00"
+    assert it["published_at"] == "2027-01-09T19:10:26+08:00"
     assert it["time"] == "19:10"
 
 

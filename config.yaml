@@ -33,6 +33,8 @@ schedule:                                     # 三档调度（Asia/Shanghai）�
 
 sources:
   a_share:
+    # 指数链与下方 legacy primary 列表无关：固定走 akshare.index_zh_spot_em → easyquotation.sina → akshare.index_zh_daily_em，指数侧已移除 efinance。
+    # efinance 仅保留作主力资金流兜底（adapters._main_flow_efinance），不用于指数抓取。
     primary: ["akshare", "efinance"]
     fallback: ["easyquotation"]
     timeout_sec: 20
