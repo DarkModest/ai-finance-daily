@@ -21,7 +21,9 @@ serves the last-good in-memory snapshot (or local cache files) unchanged.
 """
 from __future__ import annotations
 
+import gzip
 import hashlib
+import http.client
 import json
 import math
 import os
@@ -54,6 +56,33 @@ SINA_HQ_URL = "https://hq.sinajs.cn/list=sh000001,sz399001"
 TENCENT_DAY_QUERY_URL = "https://web.ifzq.gtimg.cn/appstock/app/day/query"
 TENCENT_KLINE_URL = "https://web.ifzq.gtimg.cn/appstock/app/newfqkline/get"
 TENCENT_FUND_FLOW_URL = "https://proxy.finance.qq.com/cgi/cgi-bin/fundflow/hsfundtab"
+TENCENT_RANK_HOST = "proxy.finance.qq.com"
+TENCENT_RANK_PATH = "/cgi/cgi-bin/rank/hs/getBoardRankList"
+TENCENT_RANK_REFERER = "https://stockapp.finance.qq.com/"
+TENCENT_RANK_PAGE_SIZE = 200
+TENCENT_RANK_MAX_PAGES = 80
+TENCENT_RANK_MAX_PASSES = 2
+TENCENT_RANK_ROUND_DEADLINE_S = 25.0
+MAIN_FLOW_CALIBER = "tencent"
+MAIN_FLOW_SRC = "tencent.market_snapshot"
+MAIN_FLOW_MAX_ABS_YI = 2000.0
+MAIN_FLOW_KEYS = (
+    "main_net_yi",
+    "sh_net_yi",
+    "sz_net_yi",
+    "stock_count",
+    "caliber",
+    "src",
+    "ts",
+    "stale",
+    "last_error",
+)
+_SYMBOL_RE = re.compile(r"^(sh|sz|bj)[0-9]{6}$")
+_SECRET_KV_RE = re.compile(
+    r"(?i)(token|secret|apikey|api_key|authorization|cookie|password)=[^&\s]+"
+)
+_URL_QUERY_RE = re.compile(r"\?[^\s]+")
+_CTRL_RE = re.compile(r"[\x00-\x1f\x7f]+")
 SINA_FUND_FLOW_URL = (
     "https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/"
     "MoneyFlow.ssl_qsfx_zjlrqs"
@@ -1497,6 +1526,413 @@ def fetch_watch_fund_flow(code, timeout=None):
 
 
 # ======================================================================
+# Market-wide main flow (Tencent market_snapshot, SH+SZ only, non-blocking)
+# ======================================================================
+_main_flow_lock = threading.Lock()
+_main_flow_fetch_lock = threading.Lock()
+
+
+def _default_main_flow_state():
+    return {
+        "snapshot": None,
+        "stale": True,
+        "last_error": None,
+        "consecutive_failures": 0,
+        "next_attempt_mono": 0.0,
+        "last_attempt_mono": 0.0,
+        "last_duration_s": None,
+        "last_backoff_s": 0.0,
+        "prev_open": None,
+    }
+
+
+_main_flow_state = _default_main_flow_state()
+
+
+class _RankHttpError(RuntimeError):
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = int(status)
+
+
+def _main_flow_interval():
+    return max(10.0, _env_float("QUOTE_MAIN_FLOW_INTERVAL", 60.0))
+
+
+def _sanitize_error(exc):
+    text = f"{type(exc).__name__}: {exc}"
+    text = _SECRET_KV_RE.sub(r"\1=<redacted>", text)
+    text = _URL_QUERY_RE.sub("", text)
+    text = _CTRL_RE.sub(" ", text)
+    text = " ".join(text.split())
+    return text[:160] if text else "unknown error"
+
+
+def empty_main_flow():
+    return {
+        "main_net_yi": None,
+        "sh_net_yi": None,
+        "sz_net_yi": None,
+        "stock_count": None,
+        "caliber": MAIN_FLOW_CALIBER,
+        "src": MAIN_FLOW_SRC,
+        "ts": None,
+        "stale": True,
+        "last_error": None,
+    }
+
+
+def _snapshot_main_flow_unlocked():
+    snap = _main_flow_state["snapshot"]
+    if snap is None:
+        out = empty_main_flow()
+        out["stale"] = True
+        out["last_error"] = _main_flow_state["last_error"]
+        return out
+    out = dict(snap)
+    out["stale"] = bool(_main_flow_state["stale"])
+    out["last_error"] = _main_flow_state["last_error"]
+    return out
+
+
+def get_main_flow():
+    """Return the latest in-memory main_flow snapshot without network I/O."""
+    with _main_flow_lock:
+        return _snapshot_main_flow_unlocked()
+
+
+def main_flow_next_delay_s():
+    """Seconds until the next scheduled main_flow refresh attempt."""
+    with _main_flow_lock:
+        nxt = _main_flow_state["next_attempt_mono"]
+    if nxt <= 0.0:
+        return 0.0
+    return max(0.0, nxt - time.monotonic())
+
+
+def _main_flow_backoff_seconds(failures, base_interval, severe=False):
+    step = min(max(0, failures - 1), 3)
+    if severe:
+        return min(600.0, max(base_interval, 120.0) * (2 ** step))
+    return min(300.0, base_interval * (2 ** step))
+
+
+def _is_severe_rank_error(exc):
+    if isinstance(exc, _RankHttpError) and exc.status in (403, 429):
+        return True
+    msg = str(exc).lower()
+    return any(tok in msg for tok in ("429", "403", "waf", "captcha", "non-json"))
+
+
+def parse_tencent_rank_page(payload):
+    """Validate one getBoardRankList JSON page and return (total, rank_list)."""
+    if not isinstance(payload, dict) or payload.get("code") != 0:
+        raise RuntimeError("tencent rank returned non-zero code")
+    data = payload.get("data")
+    if not isinstance(data, dict):
+        raise RuntimeError("tencent rank missing data object")
+    total_raw = data.get("total")
+    if isinstance(total_raw, bool):
+        raise RuntimeError("tencent rank invalid total")
+    total = _parse_int(total_raw)
+    rows = data.get("rank_list")
+    if total is None or total < 0 or not isinstance(rows, list):
+        raise RuntimeError("tencent rank missing total or rank_list")
+    return total, [r for r in rows if isinstance(r, dict)]
+
+
+def _parse_stock_zljlr_wan(symbol, rec):
+    if not isinstance(symbol, str) or not _SYMBOL_RE.match(symbol):
+        return None
+    if symbol.startswith("bj"):
+        return None
+    raw = rec.get("zljlr") if isinstance(rec, dict) else rec
+    if raw is None or isinstance(raw, bool):
+        return None
+    text = str(raw).strip()
+    if not text or text in ("-", "--", "null", "None"):
+        return None
+    try:
+        val = float(text)
+    except ValueError:
+        return None
+    return val if math.isfinite(val) else None
+
+
+def aggregate_tencent_main_flow(rows):
+    """Aggregate SH+SZ main net inflow (万元 -> 亿元, 2 decimals), excluding BJ.
+
+    Matches ``tools/sources/adapters.py::_main_flow_tencent_snapshot`` caliber:
+    - only valid ``(sh|sz)[0-9]{6}`` codes contribute; ``bj*`` is excluded
+    - missing/invalid ``zljlr`` values are skipped; all-empty raises (no fake 0)
+    - sanity-bounds total magnitude to ``<= 2000`` 亿元
+    """
+    if isinstance(rows, dict):
+        items = rows.items()
+    else:
+        dedup = {}
+        for rec in rows or ():
+            if not isinstance(rec, dict):
+                continue
+            symbol = str(rec.get("code") or "")
+            if not _SYMBOL_RE.match(symbol):
+                continue
+            if symbol.startswith("bj"):
+                dedup[symbol] = None
+                continue
+            raw = rec.get("zljlr") if "zljlr" in rec else rec.get("main_net_wan")
+            dedup[symbol] = _parse_stock_zljlr_wan(symbol, raw)
+        items = dedup.items()
+
+    sh_wan = 0.0
+    sz_wan = 0.0
+    sh_cnt = 0
+    sz_cnt = 0
+    for symbol, val in items:
+        if not isinstance(symbol, str) or not _SYMBOL_RE.match(symbol):
+            continue
+        if not symbol.startswith(("sh", "sz")):
+            continue
+        if val is None or isinstance(val, bool) or not math.isfinite(val):
+            continue
+        if symbol.startswith("sh"):
+            sh_wan += val
+            sh_cnt += 1
+        else:
+            sz_wan += val
+            sz_cnt += 1
+
+    total_cnt = sh_cnt + sz_cnt
+    if total_cnt == 0:
+        raise RuntimeError("tencent main flow has no valid SH/SZ stocks")
+    main_yi = (sh_wan + sz_wan) / 10000.0
+    if not math.isfinite(main_yi) or abs(main_yi) > MAIN_FLOW_MAX_ABS_YI:
+        raise RuntimeError("tencent main flow magnitude out of bounds")
+    return {
+        "main_net_yi": round(main_yi, 2),
+        "sh_net_yi": round(sh_wan / 10000.0, 2) if sh_cnt > 0 else None,
+        "sz_net_yi": round(sz_wan / 10000.0, 2) if sz_cnt > 0 else None,
+        "stock_count": total_cnt,
+    }
+
+
+class _TencentRankClient:
+    """Keep-alive HTTPS client for Tencent getBoardRankList."""
+
+    def __init__(self, timeout):
+        self.timeout = float(timeout)
+        self._conn = None
+        self.reconnects = 0
+
+    def close(self):
+        if self._conn is not None:
+            try:
+                self._conn.close()
+            except Exception:
+                pass
+            self._conn = None
+
+    def _ensure_conn(self):
+        if self._conn is None:
+            self._conn = http.client.HTTPSConnection(
+                TENCENT_RANK_HOST, timeout=self.timeout
+            )
+        return self._conn
+
+    def fetch_page(self, offset, count):
+        query = urllib.parse.urlencode({
+            "_appver": "11.17.0",
+            "board_code": "aStock",
+            "sort_type": "price",
+            "direct": "down",
+            "offset": int(offset),
+            "count": int(count),
+        })
+        path = f"{TENCENT_RANK_PATH}?{query}"
+        headers = {
+            "User-Agent": UA,
+            "Referer": TENCENT_RANK_REFERER,
+            "Accept": "*/*",
+            "Accept-Encoding": "identity",
+            "Connection": "keep-alive",
+        }
+        last_exc = None
+        for attempt in range(2):
+            try:
+                conn = self._ensure_conn()
+                conn.request("GET", path, headers=headers)
+                resp = conn.getresponse()
+                body = resp.read()
+                status = resp.status
+                enc = (resp.getheader("Content-Encoding") or "").lower()
+                conn_hdr = (resp.getheader("Connection") or "").lower()
+                if conn_hdr == "close":
+                    self.close()
+                if status != 200:
+                    raise _RankHttpError(status, f"HTTP {status} from tencent rank")
+                if enc == "gzip":
+                    body = gzip.decompress(body)
+                try:
+                    return json.loads(body.decode("utf-8", errors="strict"))
+                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    raise RuntimeError(f"non-JSON response from tencent rank: {exc}") from exc
+            except (_RankHttpError, RuntimeError):
+                raise
+            except (http.client.HTTPException, OSError) as exc:
+                last_exc = exc
+                self.close()
+                if attempt == 0 and self.reconnects < 3:
+                    self.reconnects += 1
+                    continue
+                raise RuntimeError(f"tencent rank network error: {exc}") from exc
+        raise RuntimeError(f"tencent rank network error: {last_exc}")
+
+
+def fetch_tencent_main_flow_snapshot(timeout=None, page_fetcher=None, deadline_s=None):
+    """Fetch full A-share Tencent snapshot and aggregate SH+SZ main net inflow.
+
+    Pagination overlaps by 1/5 (step ``max(1, len*4//5)``) and deduplicates by
+    stock code, matching ``tools/sources/adapters.py::_tencent_rank_all``.
+    Only compact ``code -> zljlr_wan|None`` entries are retained in memory.
+    """
+    per_page_timeout = min(8.0, float(timeout if timeout is not None else _timeout()))
+    max_duration = float(deadline_s if deadline_s is not None else TENCENT_RANK_ROUND_DEADLINE_S)
+    deadline_mono = time.monotonic() + max_duration
+    client = None if page_fetcher is not None else _TencentRankClient(per_page_timeout)
+    fetch_fn = page_fetcher if page_fetcher is not None else client.fetch_page
+    last_err = "incomplete"
+    try:
+        for _pass in range(TENCENT_RANK_MAX_PASSES):
+            found = {}
+            total = None
+            offset = 0
+            pages = 0
+            while total is None or offset < total:
+                if time.monotonic() >= deadline_mono:
+                    raise TimeoutError(f"tencent rank round exceeded {max_duration:.0f}s deadline")
+                if pages >= TENCENT_RANK_MAX_PAGES:
+                    raise RuntimeError(f"tencent rank exceeded {TENCENT_RANK_MAX_PAGES} pages")
+                payload = fetch_fn(offset, TENCENT_RANK_PAGE_SIZE)
+                pages += 1
+                count, batch = parse_tencent_rank_page(payload)
+                if count == 0:
+                    raise RuntimeError("tencent rank returned 0 rows")
+                if not batch or (total is not None and count != total):
+                    last_err = f"batch empty or total changed ({count} != {total})"
+                    break
+                total = count
+                for rec in batch:
+                    code = rec.get("code")
+                    if code is None:
+                        continue
+                    symbol = str(code)
+                    found[symbol] = _parse_stock_zljlr_wan(symbol, rec)
+                step = len(batch) if offset + len(batch) >= total else max(1, len(batch) * 4 // 5)
+                offset += step
+            else:
+                if len(found) == total:
+                    return aggregate_tencent_main_flow(found)
+                last_err = f"got {len(found)} unique rows, expected {total}"
+        raise RuntimeError(f"tencent rank incomplete after {TENCENT_RANK_MAX_PASSES} passes: {last_err}")
+    finally:
+        if client is not None:
+            client.close()
+
+
+def refresh_main_flow(now=None, market_open=None, force=False, fetcher=None):
+    """Refresh market-wide main_flow snapshot if open and due.
+
+    Returns ``(snapshot_dict, event_dict_or_None)``. Closed market guarantees
+    zero upstream requests and leaves the last in-memory snapshot intact.
+    Concurrent calls never overlap (non-blocking fetch mutex).
+    """
+    now_dt = _to_shanghai(now)
+    if market_open is None:
+        is_open, _ = market_status(now_dt)
+    else:
+        is_open = bool(market_open)
+
+    if not is_open:
+        with _main_flow_lock:
+            _main_flow_state["prev_open"] = False
+            return _snapshot_main_flow_unlocked(), None
+
+    now_mono = time.monotonic()
+    with _main_flow_lock:
+        was_closed = _main_flow_state["prev_open"] is False
+        _main_flow_state["prev_open"] = True
+        if was_closed:
+            _main_flow_state["next_attempt_mono"] = 0.0
+        if not force and now_mono < _main_flow_state["next_attempt_mono"]:
+            return _snapshot_main_flow_unlocked(), None
+
+    if not _main_flow_fetch_lock.acquire(blocking=False):
+        with _main_flow_lock:
+            return _snapshot_main_flow_unlocked(), None
+
+    interval = _main_flow_interval()
+    start_mono = time.monotonic()
+    fetch_fn = fetcher if fetcher is not None else fetch_tencent_main_flow_snapshot
+    try:
+        agg = fetch_fn()
+        dur = time.monotonic() - start_mono
+        ts_iso = now_dt.isoformat(timespec="seconds")
+        snap = {
+            "main_net_yi": agg["main_net_yi"],
+            "sh_net_yi": agg["sh_net_yi"],
+            "sz_net_yi": agg["sz_net_yi"],
+            "stock_count": agg["stock_count"],
+            "caliber": MAIN_FLOW_CALIBER,
+            "src": MAIN_FLOW_SRC,
+            "ts": ts_iso,
+            "stale": False,
+            "last_error": None,
+        }
+        with _main_flow_lock:
+            _main_flow_state["snapshot"] = snap
+            _main_flow_state["stale"] = False
+            _main_flow_state["last_error"] = None
+            _main_flow_state["consecutive_failures"] = 0
+            _main_flow_state["last_attempt_mono"] = start_mono
+            _main_flow_state["last_duration_s"] = round(dur, 2)
+            _main_flow_state["last_backoff_s"] = 0.0
+            _main_flow_state["next_attempt_mono"] = max(
+                time.monotonic() + 10.0, start_mono + interval
+            )
+            return _snapshot_main_flow_unlocked(), {
+                "ok": True,
+                "dur_s": round(dur, 2),
+                "main_net_yi": snap["main_net_yi"],
+                "sh_net_yi": snap["sh_net_yi"],
+                "sz_net_yi": snap["sz_net_yi"],
+                "stock_count": snap["stock_count"],
+            }
+    except Exception as exc:
+        dur = time.monotonic() - start_mono
+        err = _sanitize_error(exc)
+        severe = _is_severe_rank_error(exc)
+        with _main_flow_lock:
+            fails = _main_flow_state["consecutive_failures"] + 1
+            backoff = _main_flow_backoff_seconds(fails, interval, severe=severe)
+            _main_flow_state["consecutive_failures"] = fails
+            _main_flow_state["stale"] = True
+            _main_flow_state["last_error"] = err
+            _main_flow_state["last_attempt_mono"] = start_mono
+            _main_flow_state["last_duration_s"] = round(dur, 2)
+            _main_flow_state["last_backoff_s"] = backoff
+            _main_flow_state["next_attempt_mono"] = time.monotonic() + backoff
+            return _snapshot_main_flow_unlocked(), {
+                "ok": False,
+                "dur_s": round(dur, 2),
+                "failures": fails,
+                "backoff_s": backoff,
+                "error": err,
+            }
+    finally:
+        _main_flow_fetch_lock.release()
+
+
+# ======================================================================
 # Test helpers
 # ======================================================================
 def reset_state():
@@ -1507,6 +1943,9 @@ def reset_state():
     with _cache_lock:
         _turnover_state["last_result"] = None
         _fallback_mem.clear()
+    with _main_flow_lock:
+        _main_flow_state.clear()
+        _main_flow_state.update(_default_main_flow_state())
     _HOLIDAY_CACHE["path"] = None
     _HOLIDAY_CACHE["mtime"] = None
     _HOLIDAY_CACHE["days"] = set()
