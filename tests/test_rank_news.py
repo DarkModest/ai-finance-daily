@@ -18,6 +18,7 @@ from tools.rank_news import (
 
 TEST_KEY_ENV = "RANK_TEST_KEY"
 TEST_KEY_VALUE = "sk-test-secret-abcdef1234567890"
+_REAL_PROBE_ENDPOINT = rn._probe_endpoint
 
 
 def item(title, *, cat="company", code=None, name=None, source="中国证券报",
@@ -90,6 +91,11 @@ def _no_key(monkeypatch):
 @pytest.fixture(autouse=True)
 def _no_sleep(monkeypatch):
     monkeypatch.setattr(rn.time, "sleep", lambda _s: None)
+
+
+@pytest.fixture(autouse=True)
+def _stub_connect_probe(monkeypatch):
+    monkeypatch.setattr(rn, "_probe_endpoint", lambda *_args, **_kwargs: None)
 
 
 def llm_payload_for(cands, limit=None, score=92):
@@ -539,6 +545,8 @@ def test_sensenova_config_and_env_key_present(monkeypatch):
     assert llm["model"] == "sensenova-6.9-flash"
     assert llm["api_key_env"] == "SENSENOVA_API_KEY"
     assert llm["timeout_sec"] == 60
+    assert llm["connect_timeout_sec"] == 10
+    assert llm["total_budget_sec"] == 150
     for bad in ("a6api", "deepseek-v4.1-flash-1017", "LLM_API_KEY"):
         assert bad not in json.dumps(llm)
 
@@ -559,3 +567,210 @@ def test_sensenova_config_and_env_key_present(monkeypatch):
     monkeypatch.setenv("SENSENOVA_API_KEY", "   ")
     with pytest.raises(RuntimeError, match="missing_api_key"):
         http_chat("ping", llm)
+
+
+def test_probe_endpoint_uses_tls_sni_and_connect_timeout(monkeypatch):
+    seen = {}
+
+    class _FakeSock:
+        def settimeout(self, timeout):
+            seen["sock_timeout"] = timeout
+
+        def close(self):
+            seen["closed"] = True
+
+    class _FakeTLS:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    class _FakeContext:
+        def wrap_socket(self, sock, server_hostname=None):
+            seen["sni"] = server_hostname
+            return _FakeTLS()
+
+    def fake_create_connection(addr, timeout=None):
+        seen["addr"] = addr
+        seen["timeout"] = timeout
+        return _FakeSock()
+
+    monkeypatch.setattr(rn.socket, "create_connection", fake_create_connection)
+    monkeypatch.setattr(rn.ssl, "create_default_context", lambda: _FakeContext())
+    _REAL_PROBE_ENDPOINT("https://token.sensenova.cn/v1/chat/completions", 7.5)
+    assert seen["addr"] == ("token.sensenova.cn", 443)
+    assert seen["timeout"] == 7.5
+    assert seen["sni"] == "token.sensenova.cn"
+    assert 0 < seen["sock_timeout"] <= 7.5
+    assert seen["closed"] is True
+
+
+def test_http_chat_probe_failure_retries_without_calling_urlopen(monkeypatch):
+    monkeypatch.setenv(TEST_KEY_ENV, TEST_KEY_VALUE)
+    sleeps = []
+    monkeypatch.setattr(rn.time, "sleep", lambda s: sleeps.append(float(s)))
+    probes = {"n": 0}
+
+    def always_timeout_probe(endpoint, timeout):
+        probes["n"] += 1
+        raise TimeoutError("connect probe timed out")
+
+    urlopen_calls = {"n": 0}
+
+    def forbidden_urlopen(*args, **kwargs):
+        urlopen_calls["n"] += 1
+        raise AssertionError("urlopen must not be called when probe fails")
+
+    monkeypatch.setattr(rn, "_probe_endpoint", always_timeout_probe)
+    monkeypatch.setattr(urllib.request, "urlopen", forbidden_urlopen)
+    with pytest.raises(TimeoutError) as ei:
+        http_chat("hi", make_cfg()["llm"])
+    assert probes["n"] == rn._LLM_MAX_ATTEMPTS == 5
+    assert urlopen_calls["n"] == 0
+    assert sleeps == [2.0, 5.0, 10.0, 20.0]
+    assert rn._classify_llm_error(ei.value) == "timeout"
+
+
+def test_http_chat_probe_success_on_later_attempt(monkeypatch):
+    monkeypatch.setenv(TEST_KEY_ENV, TEST_KEY_VALUE)
+    probes = {"n": 0}
+    probe_timeouts = []
+
+    def flaky_probe(endpoint, timeout):
+        probes["n"] += 1
+        probe_timeouts.append(float(timeout))
+        if probes["n"] < 3:
+            raise TimeoutError("connect probe timed out")
+
+    urlopen_calls = {"n": 0}
+
+    def fake_urlopen(req, timeout=None):
+        urlopen_calls["n"] += 1
+        return _FakeResp({"choices": [{"message": {"content": '{"items": []}'}}]})
+
+    monkeypatch.setattr(rn, "_probe_endpoint", flaky_probe)
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    cfg = make_cfg(llm={"connect_timeout_sec": 3.5, "total_budget_sec": 60.0})
+    assert http_chat("hi", cfg["llm"]) == '{"items": []}'
+    assert probes["n"] == 3
+    assert urlopen_calls["n"] == 1
+    assert probe_timeouts == [3.5, 3.5, 3.5]
+
+
+def test_http_chat_all_attempts_exhausted_is_timeout(monkeypatch):
+    monkeypatch.setenv(TEST_KEY_ENV, TEST_KEY_VALUE)
+    calls = {"n": 0}
+    probe_timeouts = []
+
+    def fake_probe(endpoint, timeout):
+        probe_timeouts.append(float(timeout))
+
+    def always_timeout(req, timeout=None):
+        calls["n"] += 1
+        raise TimeoutError("The read operation timed out")
+
+    monkeypatch.setattr(rn, "_probe_endpoint", fake_probe)
+    monkeypatch.setattr(urllib.request, "urlopen", always_timeout)
+    with pytest.raises(TimeoutError) as ei:
+        http_chat("hi", make_cfg()["llm"])
+    assert calls["n"] == rn._LLM_MAX_ATTEMPTS
+    assert probe_timeouts == [10.0] * rn._LLM_MAX_ATTEMPTS
+    assert rn._classify_llm_error(ei.value) == "timeout"
+
+
+def test_probe_failure_exhausted_reports_timeout_failure(monkeypatch):
+    monkeypatch.setenv(TEST_KEY_ENV, TEST_KEY_VALUE)
+
+    def hung_probe(endpoint, timeout):
+        raise TimeoutError("connect probe timed out")
+
+    monkeypatch.setattr(rn, "_probe_endpoint", hung_probe)
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: pytest.fail("urlopen called"))
+    nr, decisions = rank_news_data(make_data(STRONG_ITEMS), make_cfg(), history=[], write_log=False)
+    assert_failed_empty(nr, "timeout")
+    assert decisions == []
+
+
+def test_http_chat_total_budget_exhausted_is_timeout(monkeypatch):
+    monkeypatch.setenv(TEST_KEY_ENV, TEST_KEY_VALUE)
+    clock = {"t": 100.0}
+    monkeypatch.setattr(rn.time, "monotonic", lambda: clock["t"])
+    sleeps = []
+
+    def fake_sleep(seconds):
+        sleeps.append(float(seconds))
+        clock["t"] += float(seconds)
+
+    monkeypatch.setattr(rn.time, "sleep", fake_sleep)
+    calls = {"n": 0}
+
+    def always_timeout(req, timeout=None):
+        calls["n"] += 1
+        raise TimeoutError("The read operation timed out")
+
+    monkeypatch.setattr(urllib.request, "urlopen", always_timeout)
+    with pytest.raises(TimeoutError) as ei:
+        http_chat("hi", make_cfg(llm={"total_budget_sec": 4.0})["llm"])
+    assert calls["n"] == 2
+    assert sleeps == [2.0, 2.0]
+    assert clock["t"] == 104.0
+    assert rn._classify_llm_error(ei.value) == "timeout"
+
+    nr, _ = rank_news_data(
+        make_data(STRONG_ITEMS), make_cfg(llm={"total_budget_sec": 4.0}),
+        history=[], write_log=False,
+    )
+    assert_failed_empty(nr, "timeout")
+
+
+def test_http_chat_401_fails_fast_without_retry(monkeypatch):
+    monkeypatch.setenv(TEST_KEY_ENV, TEST_KEY_VALUE)
+    probes = {"n": 0}
+
+    def fake_probe(endpoint, timeout):
+        probes["n"] += 1
+
+    calls = {"n": 0}
+
+    def always_401(req, timeout=None):
+        calls["n"] += 1
+        raise _http_error(401)
+
+    sleeps = []
+    monkeypatch.setattr(rn, "_probe_endpoint", fake_probe)
+    monkeypatch.setattr(rn.time, "sleep", lambda s: sleeps.append(s))
+    monkeypatch.setattr(urllib.request, "urlopen", always_401)
+    with pytest.raises(urllib.error.HTTPError) as ei:
+        http_chat("hi", make_cfg()["llm"])
+    assert ei.value.code == 401
+    assert calls["n"] == 1
+    assert probes["n"] == 1
+    assert sleeps == []
+
+
+def test_probe_failure_error_detail_redacts_secret(monkeypatch):
+    monkeypatch.setenv(TEST_KEY_ENV, TEST_KEY_VALUE)
+
+    def leaky_probe(endpoint, timeout):
+        raise TimeoutError(f"connect probe timed out Bearer {TEST_KEY_VALUE} api_key={TEST_KEY_VALUE}")
+
+    monkeypatch.setattr(rn, "_probe_endpoint", leaky_probe)
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: pytest.fail("urlopen called"))
+    nr, _ = rank_news_data(make_data(STRONG_ITEMS), make_cfg(), history=[], write_log=False)
+    assert_failed_empty(nr, "timeout")
+    blob = json.dumps(nr, ensure_ascii=False)
+    assert TEST_KEY_VALUE not in blob
+    assert "[REDACTED]" in nr["error"]
+    assert len(nr["error"]) <= 200
+
+
+@pytest.mark.parametrize("key", ["connect_timeout_sec", "total_budget_sec"])
+@pytest.mark.parametrize("bad", [0, -5, True, "10", float("nan"), float("inf")])
+def test_llm_transport_timeout_config_validation(key, bad):
+    from tools.lib.config import ConfigError, load_config, validate_config
+
+    cfg = load_config()
+    cfg["llm"][key] = bad
+    with pytest.raises(ConfigError):
+        validate_config(cfg)

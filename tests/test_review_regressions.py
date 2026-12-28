@@ -59,6 +59,13 @@ def _http_429(retry_after: str | None = None) -> urllib.error.HTTPError:
     )
 
 
+@pytest.fixture(autouse=True)
+def _stub_llm_connect_probe(monkeypatch):
+    import tools.rank_news as rn
+
+    monkeypatch.setattr(rn, "_probe_endpoint", lambda *_args, **_kwargs: None)
+
+
 # ---------------------------------------------------------------------------
 # a) wire-url XSS (R-P1-01)
 # ---------------------------------------------------------------------------

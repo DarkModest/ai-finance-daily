@@ -16,7 +16,11 @@ Pipeline (see prompts/rank_news.md):
 LLM failure / timeout / bad JSON / empty content / missing key yields an explicit
 ``mode: "failed"`` block with ``items: []`` and ``llm_available: false`` (the front
 end renders a visible failure banner; never mechanical ``rule_fallback`` text).
-No third-party dependency is added: HTTP uses urllib.
+No third-party dependency is added: HTTP uses urllib. Each transport attempt is
+preceded by a short TCP+TLS probe (``llm.connect_timeout_sec``, default 10 s) so a
+hung connect fails fast instead of consuming the read timeout; transient failures
+retry with capped backoff within ``llm.total_budget_sec`` (default 150 s), after
+which the last error is raised (classified as ``timeout``).
 """
 from __future__ import annotations
 
@@ -27,6 +31,8 @@ import json
 import math
 import os
 import re
+import socket
+import ssl
 import sys
 import time
 import urllib.error
@@ -34,6 +40,7 @@ import urllib.request
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
+from urllib.parse import urlsplit
 
 from tools.lib.logger import redact_text
 from tools.lib.news_signals import (
@@ -49,11 +56,14 @@ from tools.lib.news_signals import (
 # ("Python-urllib/x.y") at their upstream with 502 "access forbidden".
 _HTTP_USER_AGENT = "ai-finance-daily/1.0"
 
-# Transient gateway drops (SSL EOF / 502 / timeouts) are retried a few times;
-# auth/client errors (4xx) surface immediately so a bad key never silently retries.
-_LLM_MAX_ATTEMPTS = 3
-_LLM_RETRY_BACKOFF_SEC = (2, 5)
+# Transient gateway drops / hung connects / timeouts are retried with capped
+# backoff; auth/client errors (4xx) surface immediately so a bad key never
+# silently retries.
+_LLM_MAX_ATTEMPTS = 5
+_LLM_RETRY_BACKOFF_SEC = (2, 5, 10, 20)
 _MAX_RETRY_AFTER_SEC = 60.0
+_DEFAULT_CONNECT_TIMEOUT_SEC = 10.0
+_DEFAULT_TOTAL_BUDGET_SEC = 150.0
 _SUMMARY_MAX_LEN = 80
 
 
@@ -130,6 +140,40 @@ def _endpoint(base_url: str) -> str:
     return base + "/v1/chat/completions"
 
 
+def _probe_endpoint(endpoint: str, timeout: float) -> None:
+    """Short TCP (+ TLS handshake with SNI) probe so hung connects fail fast.
+
+    Uses the endpoint hostname as SNI and certificate-verification hostname.
+    Raises ``TimeoutError`` / ``OSError`` when the path is dead or stalled.
+    """
+    parts = urlsplit(endpoint)
+    host = parts.hostname
+    if not host:
+        raise TimeoutError("connect probe failed: missing host")
+    https = parts.scheme.lower() == "https"
+    port = parts.port or (443 if https else 80)
+    probe_timeout = float(timeout)
+    if not math.isfinite(probe_timeout) or probe_timeout <= 0:
+        raise TimeoutError("connect probe timed out")
+    deadline = time.monotonic() + probe_timeout
+    sock = socket.create_connection((host, port), timeout=probe_timeout)
+    try:
+        if not https:
+            return
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("connect probe timed out during TLS handshake")
+        sock.settimeout(remaining)
+        ctx = ssl.create_default_context()
+        with ctx.wrap_socket(sock, server_hostname=host):
+            return
+    finally:
+        try:
+            sock.close()
+        except OSError:
+            pass
+
+
 def _backoff_seconds(attempt: int) -> float:
     return float(_LLM_RETRY_BACKOFF_SEC[min(attempt, len(_LLM_RETRY_BACKOFF_SEC) - 1)])
 
@@ -178,18 +222,53 @@ def http_chat(prompt: str, llm_cfg: dict[str, Any]) -> str:
         ],
     }
     data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+    endpoint = _endpoint(str(llm_cfg.get("base_url") or ""))
     req = urllib.request.Request(
-        _endpoint(str(llm_cfg.get("base_url") or "")),
+        endpoint,
         data=data,
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}",
                  "User-Agent": _HTTP_USER_AGENT},
         method="POST",
     )
     timeout = float(llm_cfg.get("timeout_sec", 30))
+    connect_timeout = float(llm_cfg.get("connect_timeout_sec", _DEFAULT_CONNECT_TIMEOUT_SEC))
+    total_budget = float(llm_cfg.get("total_budget_sec", _DEFAULT_TOTAL_BUDGET_SEC))
+    if not math.isfinite(connect_timeout) or connect_timeout <= 0:
+        connect_timeout = _DEFAULT_CONNECT_TIMEOUT_SEC
+    if not math.isfinite(total_budget) or total_budget <= 0:
+        total_budget = _DEFAULT_TOTAL_BUDGET_SEC
+    deadline = time.monotonic() + total_budget
     last_exc: Exception | None = None
+
+    def _budget_exhausted() -> Exception:
+        if last_exc is not None and _classify_llm_error(last_exc) == "timeout":
+            return last_exc
+        return TimeoutError("timeout: llm total_budget_sec exhausted")
+
+    def _sleep_before_retry(attempt: int, delay: float | None = None) -> None:
+        wait = _backoff_seconds(attempt) if delay is None else delay
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise _budget_exhausted()
+        time.sleep(min(wait, remaining))
+
     for attempt in range(_LLM_MAX_ATTEMPTS):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise _budget_exhausted()
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - config-controlled URL
+            _probe_endpoint(endpoint, min(connect_timeout, remaining))
+        except (TimeoutError, OSError, http.client.HTTPException) as exc:
+            last_exc = exc
+            if attempt >= _LLM_MAX_ATTEMPTS - 1:
+                raise
+            _sleep_before_retry(attempt)
+            continue
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise _budget_exhausted()
+        try:
+            with urllib.request.urlopen(req, timeout=min(timeout, remaining)) as resp:  # noqa: S310 - config-controlled URL
                 payload = json.loads(resp.read().decode("utf-8"))
             if not isinstance(payload, dict):
                 raise RuntimeError("bad_response")
@@ -208,12 +287,12 @@ def http_chat(prompt: str, llm_cfg: dict[str, Any]) -> str:
             if (exc.code < 500 and exc.code not in (408, 429)) or attempt >= _LLM_MAX_ATTEMPTS - 1:
                 raise
             delay = _retry_after_seconds(exc) if exc.code == 429 else None
-            time.sleep(delay if delay is not None else _backoff_seconds(attempt))
+            _sleep_before_retry(attempt, delay)
         except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError) as exc:
             last_exc = exc
             if attempt >= _LLM_MAX_ATTEMPTS - 1:
                 raise
-            time.sleep(_backoff_seconds(attempt))
+            _sleep_before_retry(attempt)
         except RuntimeError:
             raise
         except (KeyError, IndexError, TypeError, ValueError) as exc:

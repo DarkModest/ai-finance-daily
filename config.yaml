@@ -90,7 +90,9 @@ llm:                      # 全站唯一 LLM 配置，所有需要大模型的�
   api_key_env: SENSENOVA_API_KEY
   model: sensenova-6.9-flash
   temperature: 0.2
-  timeout_sec: 60         # 实测 16 候选约 21s；3 次重试+退避最坏约 3 分钟，不无限挂起
+  timeout_sec: 60         # 单次请求读超时；实测 16 候选约 21s
+  connect_timeout_sec: 10 # 每次请求前 TCP+TLS 握手探活超时；链路挂死时快速失败并退避重试
+  total_budget_sec: 150   # 整个 http_chat 调用（探活+重试+退避）墙钟预算，耗尽按 timeout 失败
 
 news_rank:                # 今日要闻筛选（引用上面的全局 llm，不单独配模型）
   enabled: true

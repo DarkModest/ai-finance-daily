@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def _isolate_dotenv(monkeypatch):
     monkeypatch.setattr(rn, "_DOTENV_LOADED", True)
     monkeypatch.setattr(rn.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(rn, "_probe_endpoint", lambda *_args, **_kwargs: None)
 
 
 # --------------------------------------------------------------------------- #

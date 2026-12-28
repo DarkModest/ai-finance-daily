@@ -160,6 +160,8 @@ def validate_config(cfg: dict[str, Any]) -> None:
             if not isinstance(llm.get(key), str) or not llm.get(key, "").strip():
                 raise ConfigError(f"llm.{key} is required")
         _check_positive_timeout(llm, "timeout_sec", "llm")
+        _check_positive_timeout(llm, "connect_timeout_sec", "llm")
+        _check_positive_timeout(llm, "total_budget_sec", "llm")
         if "temperature" in llm and not (_is_number(llm["temperature"]) and 0.0 <= llm["temperature"] <= 2.0):
             raise ConfigError("llm.temperature must be a number in [0, 2]")
 
