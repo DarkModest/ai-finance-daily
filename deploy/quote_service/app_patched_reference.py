@@ -70,6 +70,7 @@ TURNOVER_INDEX_CODES = ["sh000001", "sz399001"]
 
 # ---------- 全局快照 ----------
 _lock = threading.Lock()
+_main_flow_wake = threading.Event()
 
 
 def _default_state():
@@ -382,7 +383,7 @@ def _persist_close_snapshot(now_dt):
 
 def _build_quote_payload():
     with _lock:
-        return {
+        payload = {
             "ts": _state["ts"],
             "interval": INTERVAL,
             "src": _state["src"] or "none",
@@ -394,6 +395,8 @@ def _build_quote_payload():
             "breadth": dict(_state["breadth"]) if isinstance(_state["breadth"], dict) else _state["breadth"],
             "turnover": dict(_state["turnover"]) if isinstance(_state["turnover"], dict) else _state["turnover"],
         }
+    payload["main_flow"] = quote_adapter.get_main_flow()
+    return payload
 
 
 def poll_once(now=None):
@@ -417,6 +420,9 @@ def poll_once(now=None):
         with _lock:
             _state["prev_open"] = False
         return _build_quote_payload()
+
+    if prev_open is False:
+        _main_flow_wake.set()
 
     ts = int(now_dt.timestamp())
     errors = []
@@ -483,6 +489,46 @@ def refresh_loop():
     while True:
         poll_once()
         time.sleep(INTERVAL)
+
+
+def main_flow_poll_once(now=None):
+    """单次检查并在开市且到期时刷新腾讯主力净流入（独立线程调用）。"""
+    now_dt = now if now is not None else datetime.now(TZ)
+    if now_dt.tzinfo is None:
+        now_dt = now_dt.replace(tzinfo=TZ)
+    else:
+        now_dt = now_dt.astimezone(TZ)
+    opn, _ = resolve_status(now_dt)
+    snap, event = quote_adapter.refresh_main_flow(now=now_dt, market_open=opn)
+    if event is not None:
+        if event["ok"]:
+            log("MAIN_FLOW ok net=%.2f sh=%.2f sz=%.2f n=%d dur=%.2fs" % (
+                event["main_net_yi"],
+                event["sh_net_yi"] if event["sh_net_yi"] is not None else 0.0,
+                event["sz_net_yi"] if event["sz_net_yi"] is not None else 0.0,
+                event["stock_count"],
+                event["dur_s"],
+            ))
+        else:
+            log("WARN MAIN_FLOW fail #%d backoff=%ds dur=%.2fs: %s" % (
+                event["failures"], event["backoff_s"], event["dur_s"], event["error"],
+            ))
+    return snap, opn
+
+
+def main_flow_loop(stop_event=None):
+    while stop_event is None or not stop_event.is_set():
+        opn = False
+        try:
+            _, opn = main_flow_poll_once()
+        except Exception as e:
+            log("WARN MAIN_FLOW loop: %s: %s" % (type(e).__name__, e))
+        if opn:
+            delay = min(5.0, max(0.5, quote_adapter.main_flow_next_delay_s()))
+        else:
+            delay = 5.0
+        _main_flow_wake.wait(timeout=delay)
+        _main_flow_wake.clear()
 
 
 # ---------- HTTP ----------
@@ -576,6 +622,8 @@ def main():
         % (HOST, PORT, INTERVAL, TIMEOUT, FORCE_MARKET, len(HOLIDAYS), quote_adapter.get_cache_dir()))
     t = threading.Thread(target=refresh_loop, name="refresh", daemon=True)
     t.start()
+    t_mf = threading.Thread(target=main_flow_loop, name="main_flow", daemon=True)
+    t_mf.start()
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     log("listening on http://%s:%d" % (HOST, PORT))
     try:
