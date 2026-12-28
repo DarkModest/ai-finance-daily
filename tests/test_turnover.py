@@ -55,7 +55,7 @@ def test_exchange_fallback_uses_official_sse_szse(monkeypatch):
 
 def test_attach_prev_turnover_computes_chg_and_never_fakes(monkeypatch):
     t = {"total_yi": 11982.7, "prev_yi": None, "chg_pct": None, "scope": "sh_sz"}
-    monkeypatch.setattr(tv, "fetch_prev_turnover", lambda d: {"prev_yi": 13123.5, "source": "sse_szse"})
+    monkeypatch.setattr(tv, "fetch_prev_turnover", lambda d: {"prev_yi": 13123.5, "date": "2026-12-23", "source": "sse_szse"})
     tv.attach_prev_turnover(t, date(2026, 12, 23))
     assert t["prev_yi"] == pytest.approx(13123.5)
     assert t["chg_pct"] == pytest.approx(round((11982.7 - 13123.5) / 13123.5 * 100, 1))
