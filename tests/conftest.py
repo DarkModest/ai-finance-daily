@@ -32,6 +32,8 @@ def _reset_module_globals() -> None:
     for mod_name, dict_names in (
         ("tools.sources.adapters", ("LAST_SUB_PROVENANCE", "LAST_OVERSEAS_EXTRAS", "SECTORS_RUN_META", "_INDUSTRY_BOARDS_CACHE")),
         ("tools.sources.overseas_multi", ("LAST_OVERSEAS_EXTRAS",)),
+        ("tools.lib.http_client", ("SOURCE_HTTP_STATS",)),
+        ("tools.sources.market_cn_extra", ("_CNINFO_ORGID_CACHE",)),
     ):
         try:
             mod = importlib.import_module(mod_name)
@@ -46,6 +48,15 @@ def _reset_module_globals() -> None:
                 if callable(clear):
                     clear()
 
+    try:
+        import tools.lib.http_client as _hc
+
+        clear_lg = getattr(_hc, "clear_last_good", None)
+        if callable(clear_lg):
+            clear_lg()
+    except ImportError:
+        pass
+
     for mod_name in ("tools.fetch", "tools.rank_news"):
         try:
             mod = importlib.import_module(mod_name)
@@ -56,7 +67,8 @@ def _reset_module_globals() -> None:
 
 
 @pytest.fixture(autouse=True)
-def _reset_shared_module_globals():
+def _reset_shared_module_globals(monkeypatch, tmp_path):
+    monkeypatch.setenv("AFD_TURNOVER_CACHE_DIR", str(tmp_path / "turnover-cache"))
     _reset_module_globals()
     yield
     _reset_module_globals()
