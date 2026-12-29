@@ -7,7 +7,7 @@
     "edition": "morning",
     "slot": "08:15",
     "data_ref": "data/fetched/2026/12/2026-12-29-morning.json",
-    "data_hash": "sha256:250dcbeee5d6308595e7d909fdb7575544a3b35f42e2a6981621b7631598f6cf",
+    "data_hash": "sha256:6f79edbb22e597573de5aea6be91cd812cab3afcabba395a120fae9f86a6d289",
     "title": "软件开发领涨，上证指数-0.09%",
     "dek": "上证指数3550.59点（-0.09%），两市成交3513.9亿，涨1990跌3421。",
     "published_at": "2026-12-29T10:03:18+08:00",

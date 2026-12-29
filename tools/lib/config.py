@@ -171,10 +171,10 @@ def validate_config(cfg: dict[str, Any]) -> None:
             raise ConfigError("news_rank must be a mapping")
         if "enabled" in news_rank and not isinstance(news_rank["enabled"], bool):
             raise ConfigError("news_rank.enabled must be a bool")
-        lo = news_rank.get("min_items", 1)
+        lo = news_rank.get("min_items", 0)
         hi = news_rank.get("max_items", 10)
-        if not (_is_strict_int(lo) and _is_strict_int(hi) and 1 <= lo <= hi <= 20):
-            raise ConfigError("news_rank.min_items/max_items must satisfy 1 <= min <= max <= 20")
+        if not (_is_strict_int(lo) and _is_strict_int(hi) and 0 <= lo <= hi <= 20):
+            raise ConfigError("news_rank.min_items/max_items must satisfy 0 <= min <= max <= 20")
         thr = news_rank.get("score_threshold", 50)
         if not (_is_number(thr) and 0 <= thr <= 100):
             raise ConfigError("news_rank.score_threshold must be in [0, 100]")

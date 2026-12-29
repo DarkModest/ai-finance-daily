@@ -13,7 +13,7 @@
 - **海外行情**：优先 `overseas_multi` 多源链（Yahoo/Stooq/新浪/腾讯/push2 直连等）与 `yfinance` / `akshare.global` 兜底；配置符号仅含美股宽基（`^GSPC`/`^IXIC`/`^DJI`/`^SOX`）、美债 10Y `^TNX`、美元指数 `DX-Y.NYB`、日经 `^N225`、韩国 KOSPI `^KS11`，不配置 `^TYX`/`^IRX`/`^KQ11`（无对应口径源时如实标 `null`/`—`，不编造）。
 - **资金口径**：资金卡展示「北向成交额」（标注「成交额（非净买入）」，东财 `datacenter` 失败时 HKEX 官方日统计兜底）与主力资金净额（主源腾讯 `market_snapshot()` 沪深聚合 `main_net_source="tencent"`，腾讯口径 ≠ 东财口径，绝不混比；低频降级 `tencent.market_snapshot → push2his fflow → akshare → efinance`，绝不进 60s 实时轮询），不放南向资金净买入字段。
 - **新闻**：财联社、东方财富、新浪财经、金十数据、巨潮/交易所公告、澎湃、央视等公开 RSS/接口，经财经相关性门控、去重与时间窗过滤后进入日报。
-- **大模型（近期要闻）**：全站唯一 LLM 为 SenseNova **`sensenova-6.9-flash`**（`provider: openai_compatible`，`base_url: https://token.sensenova.cn/v1`），通过环境变量 **`SENSENOVA_API_KEY`** 提供密钥（支持运行时读取 gitignored `.env`，真实环境变量优先），`llm.timeout_sec: 60`（单次读超时）、`llm.connect_timeout_sec: 10`（每次请求前 TCP+TLS 握手探活超时，链路挂死时快速失败并重试）与 `llm.total_budget_sec: 150`（整个 `http_chat` 调用墙钟预算）。`news_rank` 通过 `use_llm: llm` 复用该全局配置，不单独配置模型；筛选阈值 `score_threshold: 50`、`min_items: 1`、`max_items: 10`。原 `rule_fallback` 机械兜底与 `a6api` 网关均已移除：LLM 未配置、缺 key、超时、HTTP 错误或坏 JSON 时，`news_rank` 返回 `mode="failed"`、`status="error"`、`items=[]`、`llm_available=false`，页面顶部与 `02 近期要闻` 区块显式渲染 `LLM 生成失败` 告警横幅（`role="alert"`）并注明「本期未更新」，**绝不降级生成规则兜底摘要**；若历史窗口已有要闻则照常保留展示，若历史也为空只显示失败告警不显示空态。
+- **大模型（近期要闻）**：全站唯一 LLM 为 SenseNova **`sensenova-6.9-flash`**（`provider: openai_compatible`，`base_url: https://token.sensenova.cn/v1`），通过环境变量 **`SENSENOVA_API_KEY`** 提供密钥（支持运行时读取 gitignored `.env`，真实环境变量优先），`llm.timeout_sec: 60`（单次读超时）、`llm.connect_timeout_sec: 10`（每次请求前 TCP+TLS 握手探活超时，链路挂死时快速失败并重试）与 `llm.total_budget_sec: 150`（整个 `http_chat` 调用墙钟预算）。`news_rank` 通过 `use_llm: llm` 复用该全局配置，不单独配置模型；筛选阈值 `score_threshold: 70`、`min_items: 0`、`max_items: 10`，权重 `llm: 0.9 / rule: 0.1 / a_share_bonus: 0`。提示词按 0–40 / 41–69 / 70–84 / 85–100 四档「产业外溢影响力」打分（不看股票简称或标签；候选 payload 不喂 `rule_score`），只有行业/产业链级与全市场级事件够格入选。原 `rule_fallback` 机械兜底与 `a6api` 网关均已移除：LLM 未配置、缺 key、超时、HTTP 错误或坏 JSON 时，`news_rank` 返回 `mode="failed"`、`status="error"`、`items=[]`、`llm_available=false`，页面顶部与 `02 近期要闻` 区块显式渲染 `LLM 生成失败` 告警横幅（`role="alert"`）并注明「本期未更新」，**绝不降级生成规则兜底摘要**；若历史窗口已有要闻则照常保留展示，若历史也为空只显示失败告警不显示空态。
 - **更新机制**：数据抓取与渲染在本地/受控环境执行，工作日按早刊/晚刊生成；生成后的静态站点通过 GitHub Actions 部署 `public/` 到 GitHub Pages。仓库不保存抓取原始数据目录 `data/fetched/`。
 
 ## 页面结构（与模板 `templates/issue.html.j2` 对齐）
@@ -56,6 +56,7 @@ tools/
   validate.py                  # A/B 组 schema、数字回查零容差、禁词与渲染门禁
   render.py                    # 静态站点渲染（内联 report.json，file:// 可开）
   rank_news.py                 # 近期要闻筛选（唯一 LLM：SenseNova；失败显式告警，无规则文案兜底）
+  requalify_news.py            # 旧队列复评清洗（新标尺重打分，<70 剔除，≥70 保留并更新分数/理由）
   build_archive_index.py       # 扫描磁盘生成 archive/index.json 与 365 天滚动清理
   publish.py                   # 默认 preview-only；FIN_DAILY_PUBLISH=1 才允许白名单提交
   notify.py                    # 离线卡片格式化（行数受 card_lines 约束）与脱敏检查

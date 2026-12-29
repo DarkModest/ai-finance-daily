@@ -499,7 +499,7 @@
       "2024-08-19 起北向资金不再披露单日净买入额，north_net_yi 标 null/unavailable 不补 0；北向成交额见 north_turnover_yi（非净买入口径，datacenter 失败时 HKEX 官方日统计兜底），资金卡不放南向。",
       "本期为补跑/非标准窗口抓取，数据截止时间以 generated_at 为准。"
     ],
-    "content_hash": "sha256:250dcbeee5d6308595e7d909fdb7575544a3b35f42e2a6981621b7631598f6cf"
+    "content_hash": "sha256:6f79edbb22e597573de5aea6be91cd812cab3afcabba395a120fae9f86a6d289"
   },
   "overview": {
     "lead_index": {
@@ -37185,86 +37185,15 @@
     "index_ref": "archive/index.json"
   },
   "news_rank": {
-    "items": [
-      {
-        "rank": 1,
-        "category": "基本面",
-        "headline": "理想汽车拟向李想授予1.03亿股购股权",
-        "summary": "理想汽车拟调整股权激励计划，向李想授予1.03亿股购股权，最高市值考核目标达1万亿港元。",
-        "reason": "头部新势力调整核心管理层激励，考核目标与市值挂钩，市场关注度高。",
-        "score": 58,
-        "ids": [
-          "n_6c3665a9b3"
-        ],
-        "sectors": [
-          "汽车整车",
-          "港股"
-        ],
-        "sources": [
-          "每日经济新闻"
-        ],
-        "direction": "中性",
-        "key_numbers": [
-          "1.03亿股",
-          "1万亿港元"
-        ]
-      },
-      {
-        "rank": 2,
-        "category": "基本面",
-        "headline": "ST龙元获宁波国资要约收购1.07亿股",
-        "summary": "ST龙元公告，宁波国资再度出手，拟要约收购公司1.07亿股股份。",
-        "reason": "地方国资要约收购上市公司股份，涉及控制权与股权结构变化，属重大公司事件。",
-        "score": 57,
-        "ids": [
-          "n_ab407a56f0"
-        ],
-        "sectors": [
-          "建筑"
-        ],
-        "sources": [
-          "中国证券报"
-        ],
-        "direction": "利好",
-        "key_numbers": [
-          "1.07亿股"
-        ]
-      },
-      {
-        "rank": 3,
-        "category": "基本面",
-        "headline": "*ST香雪复牌 广药资本16.88亿元拟入主",
-        "summary": "*ST香雪9.22亿股转增完毕今日复牌，广药资本拟以16.88亿元入主。",
-        "reason": "重整转增落地叠加产业资本拟入主，涉及公司控制权变更与复牌交易。",
-        "score": 57,
-        "ids": [
-          "n_5edbd782a6"
-        ],
-        "sectors": [
-          "医药"
-        ],
-        "sources": [
-          "每日经济新闻"
-        ],
-        "direction": "利好",
-        "key_numbers": [
-          "9.22亿股",
-          "16.88亿元"
-        ]
-      }
-    ],
-    "generated_at": "2026-12-29T10:03:18+08:00",
-    "count": 3,
+    "items": [],
+    "generated_at": "2026-12-29T10:37:33+08:00",
+    "count": 0,
     "mode": "llm",
     "llm_available": true,
-    "status": "ok",
+    "status": "empty",
     "model": "sensenova-6.9-flash",
     "provider": "openai_compatible",
     "base_url": "https://token.sensenova.cn/v1"
   },
-  "news_rank_ids": [
-    "n_6c3665a9b3",
-    "n_ab407a56f0",
-    "n_5edbd782a6"
-  ]
+  "news_rank_ids": []
 }

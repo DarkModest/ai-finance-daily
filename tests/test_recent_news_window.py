@@ -91,48 +91,54 @@ def _write_issue(public_dir: Path, issue_date: str, edition: str, data: dict) ->
 # ---------------------------------------------------------------------------
 
 
-def test_config_threshold_and_min_items_relaxed(cfg):
+def test_config_threshold_weights_and_min_items_zero(cfg):
     loaded = load_config(ROOT / "config.yaml")
     nr = loaded["news_rank"]
-    assert nr["score_threshold"] == 50
-    assert nr["min_items"] == 1
+    assert nr["score_threshold"] == 70
+    assert nr["min_items"] == 0
     assert nr["max_items"] == 10
+    assert nr["weights"] == {"llm": 0.9, "rule": 0.1, "a_share_bonus": 0}
     assert cfg["llm"]["model"] == "sensenova-6.9-flash"
 
 
-def test_single_item_scoring_above_50_survives_min_items_1():
+def test_new_weights_threshold_70_and_zero_bonus():
     cluster = {
         "cluster_id": 1,
-        "s_rule": 40,
+        "s_rule": 30,
         "ids": ["x1"],
         "category": "基本面",
-        "title": "重大产业政策正式发布",
+        "title": "半导体行业重大政策正式发布",
         "sources": ["来源"],
         "sectors": [],
         "is_overseas": False,
-        "watch": False,
+        "watch": True,
         "comp_key": "",
     }
     scored = [{
         "cluster": cluster,
-        "item": {"category": "基本面", "headline": "重大产业政策正式发布", "summary": "摘要", "score": 78},
-        "s_llm": 78,
+        "item": {"category": "基本面", "headline": "重大产业政策正式发布", "summary": "摘要", "score": 77},
+        "s_llm": 77,
     }]
-    # s_final = 0.75*78 + 0.25*40 = 68.5 -> 69 (>= 50); also test borderline s_final between 50 and 60.
-    scored[0]["s_llm"] = 66  # 0.75*66 + 0.25*40 = 59.5 -> 60
-    cfg = {"news_rank": {"score_threshold": 50, "min_items": 1, "max_items": 10, "quota": {}}}
-    selected, decisions = select_items(scored, cfg=cfg, sectors=[], alias_map={})
+    # s_final = 0.9*77 + 0.1*30 = 72.3 -> 72; a_share_bonus 0 means no +3 even on watch sector.
+    cfg = {"news_rank": {
+        "score_threshold": 70, "min_items": 0, "max_items": 10, "quota": {},
+        "weights": {"llm": 0.9, "rule": 0.1, "a_share_bonus": 0},
+    }}
+    selected, _ = select_items(scored, cfg=cfg, sectors=["半导体"], alias_map={})
     assert len(selected) == 1
-    assert selected[0]["s_final"] == 60
+    assert selected[0]["s_final"] == 72
+    assert selected[0]["watch_bonus"] is True
 
-    # Score 54 (between old threshold 60 and new 50) with min_items=1 is selected.
-    scored[0]["s_llm"] = 52  # 0.75*52 + 0.25*40 = 49.0 -> below 50
-    cfg["news_rank"]["score_threshold"] = 50
+    # Threshold 70 rejects an otherwise valid LLM score.
+    scored[0]["s_llm"] = 70  # 63 + 3 = 66
     assert select_items(scored, cfg=cfg, sectors=[], alias_map={})[0] == []
 
-    scored[0]["s_llm"] = 56  # 0.75*56 + 0.25*40 = 52.0 -> in [50, 60)
-    selected2, _ = select_items(scored, cfg=cfg, sectors=[], alias_map={})
-    assert len(selected2) == 1 and selected2[0]["s_final"] == 52
+    # min_items=0 keeps a genuine empty result instead of falling back to one item.
+    scored[0]["s_llm"] = 20
+    selected_empty, decisions = select_items(scored, cfg=cfg, sectors=[], alias_map={})
+    assert selected_empty == []
+    assert any(d["decision"] == "rejected" and "低于阈值 70" in d["reason"] for d in decisions)
+    assert not any("整块置空" in d["reason"] for d in decisions)
 
 
 def test_prompt_renamed_and_safety_rules_unchanged():
@@ -144,6 +150,27 @@ def test_prompt_renamed_and_safety_rules_unchanged():
     assert "今日要闻" not in prompt
     assert "不可信外部数据" in prompt
     assert "禁止荐股" in prompt
+    # Rule score is no longer fed to the LLM (de-anchoring).
+    assert "rule_score" not in prompt
+    assert '"rule_score"' not in prompt
+    # Impact rubric bands/examples and no stock tag label in the prompt.
+    for phrase in (
+        "不看股票简称或任何标签", "0-40分（不够格）", "41-69分（不够格）",
+        "70-84分（可入选）", "85-100分（重大）", "上限40分",
+        "海外只有S级", "score 25", "score 20", "score 30",
+        "score 90", "score 78", "score 76",
+    ):
+        assert phrase in prompt, phrase
+    assert "ST" not in prompt
+    doc = (ROOT / "prompts" / "rank_news.md").read_text(encoding="utf-8")
+    assert "ST" not in doc
+    for phrase in (
+        "不看股票简称或任何标签", "0–40 分（不够格）", "41–69 分（不够格）",
+        "70–84 分（可入选）", "85–100 分（重大）", "上限 40 分",
+        "海外只有 S 级", "S_final = 0.9*S_llm + 0.1*S_rule",
+        "score_threshold: 70", "min_items: 0", "不喂 `rule_score`",
+    ):
+        assert phrase in doc, phrase
 
     # Number boundary and banned investment-advice gates still enforced.
     ok, _ = gate_item({"headline": "拟3.2亿元收购", "summary": "拟出资3.2亿元收购", "category": "基本面", "key_numbers": ["3.2亿元"]},

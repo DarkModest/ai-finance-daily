@@ -104,7 +104,7 @@
       "2024-08-19 起北向资金不再披露单日净买入额，缺省标 null/unavailable，不补 0。",
       "本期为补跑/非标准窗口抓取，数据截止时间以 generated_at 为准。"
     ],
-    "content_hash": "sha256:710b171a26d7824efe65532ca59654eb45250e119d8ae9a6b66b872766ed91dd"
+    "content_hash": "sha256:353dc2eba1da9397625afdfbaf7d29b92c62df8335164995c2fba301adc65fc6"
   },
   "overview": {
     "lead_index": {
@@ -31925,64 +31925,15 @@
     "index_ref": "archive/index.json"
   },
   "news_rank": {
-    "items": [
-      {
-        "rank": 1,
-        "category": "基本面",
-        "headline": "央行25日开展2000亿元MLF操作",
-        "summary": "央行公告，为保持银行体系流动性充裕，2026年12月25日将以固定数量、利率招标、多重价位中标方式开展2000亿元MLF操作，期限为1年期。",
-        "reason": "央行公开市场中期流动性投放，直接关系年末资金面与银行体系流动性，属资金面政策要闻。",
-        "score": 72,
-        "ids": [
-          "n_aa54d2e2e7"
-        ],
-        "sectors": [
-          "银行",
-          "非银金融"
-        ],
-        "sources": [
-          "财联社"
-        ],
-        "direction": "利好",
-        "key_numbers": [
-          "2000亿元",
-          "1年期",
-          "2026年12月25日"
-        ]
-      },
-      {
-        "rank": 2,
-        "category": "基本面",
-        "headline": "上交所研究推出REITs ETF产品",
-        "summary": "上交所发布通知优化REITs发行交易机制，将丰富REITs指数体系、研究推出REITs交易型开放式基金（ETF）产品，并推动将REITs纳入沪深港通、引导保险资金等中长期资金参与。",
-        "reason": "交易所层面完善REITs交易与指数化投资工具、拓宽中长期资金入市渠道，属资金入市制度建设类要闻。",
-        "score": 64,
-        "ids": [
-          "n_e7b252f022"
-        ],
-        "sectors": [
-          "REITs",
-          "公募基金",
-          "券商"
-        ],
-        "sources": [
-          "财联社"
-        ],
-        "direction": "利好",
-        "key_numbers": []
-      }
-    ],
+    "items": [],
     "generated_at": "2026-12-25T08:29:44+08:00",
-    "count": 2,
+    "count": 0,
     "mode": "llm",
     "llm_available": true,
-    "status": "ok",
+    "status": "empty",
     "model": "deepseek-v4.1-flash-1017",
     "provider": "openai_compatible",
     "base_url": "https://cf.a6api.net/v1"
   },
-  "news_rank_ids": [
-    "n_aa54d2e2e7",
-    "n_e7b252f022"
-  ]
+  "news_rank_ids": []
 }
