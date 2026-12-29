@@ -100,7 +100,7 @@ def test_r_p1_19_quote_endpoint_only_on_latest_homepage(tmp_path, sample_data, c
     issue = (issue_dir / "index.html").read_text(encoding="utf-8")
     arc = (pub / "archive" / "index.html").read_text(encoding="utf-8")
 
-    assert 'data-quote-endpoint="https://symptoms-findarticles-innovative-justify.trycloudflare.com/quote"' in home
+    assert 'data-quote-endpoint="https://api.u1173239.nyat.app:30201/quote"' in home
     assert "data-quote-endpoint" not in issue
     assert "data-quote-endpoint" not in arc
 
