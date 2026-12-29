@@ -234,7 +234,7 @@ def test_r_p3_15_disabled_news_rank_hides_fallback_badge(tmp_path, sample_data, 
     df.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
     pub, _ = _render_ok(df, tmp_path, cfg)
     html = (pub / "index.html").read_text(encoding="utf-8")
-    nr_sec = html.split('id="news-rank"', 1)[1].split('id="watch"', 1)[0]
+    nr_sec = html.split('id="news-rank"', 1)[1].split('<section', 1)[0]
     assert "算法初筛" not in nr_sec
     assert "LLM 生成失败" not in nr_sec
 
@@ -252,7 +252,7 @@ def test_r_p3_15_genuine_fallback_badge_still_shown(tmp_path, sample_data, cfg, 
     df.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
     pub, _ = _render_ok(df, tmp_path, cfg, sub="pub_fb")
     html = (pub / "index.html").read_text(encoding="utf-8")
-    nr_sec = html.split('id="news-rank"', 1)[1].split('id="watch"', 1)[0]
+    nr_sec = html.split('id="news-rank"', 1)[1].split('<section', 1)[0]
     assert "算法初筛" in nr_sec
 
 
@@ -266,7 +266,7 @@ def test_r_p3_17_north_turnover_date_displayed(tmp_path, cfg):
     df.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
     pub, _ = _render_ok(df, tmp_path, cfg)
     html = (pub / "index.html").read_text(encoding="utf-8")
-    ov = html.split('id="overview"', 1)[1].split('id="watch"', 1)[0]
+    ov = html.split('id="overview"', 1)[1].split('<section', 1)[0]
     fund_html = ov.split('data-quote-main-flow', 1)[1].split('</aside>', 1)[0]
     assert "北向成交额" in fund_html and "主力净流入" in fund_html
     assert fund_html.index("主力净流入") < fund_html.index("北向成交额")

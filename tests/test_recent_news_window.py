@@ -381,7 +381,7 @@ def test_render_fail_keeps_old_queue_and_both_banners(tmp_path, sample_data, cfg
     cur["news_rank_ids"] = []
 
     html = _render_current(pub, cur, cfg, tmp_path)
-    nr_sec = html.split('id="news-rank"', 1)[1].split('id="watch"', 1)[0]
+    nr_sec = html.split('id="news-rank"', 1)[1].split('<section', 1)[0]
     assert 'class="llm-fail-banner"' in html
     assert 'class="nr-fail-box"' in nr_sec
     assert "本期未更新" in nr_sec and "列表本期未更新" in nr_sec
@@ -399,7 +399,7 @@ def test_render_fail_keeps_old_queue_and_both_banners(tmp_path, sample_data, cfg
     pub2 = tmp_path / "public_empty"
     cur2 = copy.deepcopy(cur)
     html2 = _render_current(pub2, cur2, cfg, tmp_path)
-    nr_sec2 = html2.split('id="news-rank"', 1)[1].split('id="watch"', 1)[0]
+    nr_sec2 = html2.split('id="news-rank"', 1)[1].split('<section', 1)[0]
     assert 'class="llm-fail-banner"' in html2
     assert 'class="nr-fail-box"' in nr_sec2
     assert '<article class="nr-card"' not in nr_sec2
@@ -420,7 +420,7 @@ def test_render_empty_success_shows_recent_empty_state(tmp_path, sample_data, cf
     }
     cur["news_rank_ids"] = []
     html = _render_current(tmp_path / "pub", cur, cfg, tmp_path)
-    nr_sec = html.split('id="news-rank"', 1)[1].split('id="watch"', 1)[0]
+    nr_sec = html.split('id="news-rank"', 1)[1].split('<section', 1)[0]
     assert 'id="nr-title">近期要闻</h2>' in nr_sec
     assert "今日要闻" not in html
     assert "近期无重大基本面要闻" in nr_sec
@@ -463,7 +463,7 @@ def test_homepage_only_leaves_issues_and_latest_untouched(tmp_path, sample_data,
     assert latest_path.read_text(encoding="utf-8") == '{"sentinel": true}'
 
     html = (pub / "index.html").read_text(encoding="utf-8")
-    nr_sec = html.split('id="news-rank"', 1)[1].split('id="watch"', 1)[0]
+    nr_sec = html.split('id="news-rank"', 1)[1].split('<section', 1)[0]
     assert "近期要闻" in nr_sec and "今日要闻" not in html
     assert "12月28日要闻一" in nr_sec and "12月28日要闻二" in nr_sec and "12月24日要闻" in nr_sec
     assert nr_sec.index("12月28日要闻二") < nr_sec.index("12月24日要闻")

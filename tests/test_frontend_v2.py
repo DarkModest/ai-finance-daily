@@ -79,8 +79,8 @@ def test_v2_site_contract_with_fixture(tmp_path, sample_data, cfg):
 
     required_ids = {
         "themeToggle", "themeLabel", "report", "archive-data",
-        "overview", "watch", "wire", "archive",
-        "ov-title", "watch-title", "wire-title", "arc-title", "map-title",
+        "overview", "wire", "archive",
+        "ov-title", "wire-title", "arc-title", "map-title",
         "expandAll", "collapseAll",
         "accbtn-policy", "accbtn-macro", "accbtn-company", "accbtn-flash",
         "acc-policy", "acc-macro", "acc-company", "acc-flash",
@@ -92,6 +92,9 @@ def test_v2_site_contract_with_fixture(tmp_path, sample_data, cfg):
     }
     missing = required_ids - probe.ids
     assert not missing, f"missing ids: {sorted(missing)}"
+    assert "watch" not in probe.ids and "watch-title" not in probe.ids
+    assert "mainlines" not in probe.ids and "ml-title" not in probe.ids
+    assert 'href="#watch"' not in html and 'href="#mainlines"' not in html
     assert probe.mastheads >= 1
     assert probe.tocs >= 1
     assert probe.header_tags == 0, "use <div class='masthead'>/<div class='sec-head'> so sticky nav is .toc"
@@ -238,7 +241,7 @@ def test_owner_v2_revision_overview_and_wire(tmp_path):
     cfg = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
     html = _render(tmp_path, fetched, cfg)
 
-    ov = html.split('id="overview"', 1)[1].split('id="watch"', 1)[0]
+    ov = html.split('id="overview"', 1)[1].split('<section', 1)[0]
     ov_clean = re.sub(r"<!--.*?-->", "", ov, flags=re.S)
     assert "000688" not in ov and "899050" not in ov  # 科创50 / 北证50 removed
     assert "深证成指" not in ov  # 399001 no longer displayed
@@ -332,7 +335,7 @@ def test_gemini_review_visual_and_mobile_fixes(tmp_path, sample_data, cfg):
     assert "追溯至" in arc_html
 
     # 6.1 owner constraint: sentiment blocks stay absent, breadth still present below ov-top
-    ov = html.split('id="overview"', 1)[1].split('id="watch"', 1)[0]
+    ov = html.split('id="overview"', 1)[1].split('<section', 1)[0]
     assert ov.index('class="ov-top"') < ov.index('class="breadth"')
     assert "赚钱效应" not in ov and "封板率" not in ov and "最高连板" not in ov
 
@@ -444,7 +447,7 @@ def test_news_rank_original_link_button_and_render_url(tmp_path, sample_data, cf
     assert compute_data_hash(issue_data) == d["meta"]["content_hash"]
     assert all("url" not in it for it in issue_data["news_rank"]["items"])
 
-    nr_sec = html.split('id="news-rank"', 1)[1].split('id="watch"', 1)[0]
+    nr_sec = html.split('id="news-rank"', 1)[1].split('<section', 1)[0]
     cards = nr_sec.split('<article class="nr-card"')[1:]
     assert len(cards) == 5
 

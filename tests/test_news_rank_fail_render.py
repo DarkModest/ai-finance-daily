@@ -58,7 +58,7 @@ def test_llm_fail_state_valid_and_banner_rendered(tmp_path, sample_data, cfg):
     assert validate_data(d) == []
 
     html, saved = _render_data(tmp_path, d, cfg)
-    nr_sec = html.split('id="news-rank"', 1)[1].split('id="watch"', 1)[0]
+    nr_sec = html.split('id="news-rank"', 1)[1].split('<section', 1)[0]
 
     # Top-of-page banner + in-section banner/tag, all with alert semantics.
     assert 'class="llm-fail-banner"' in html
@@ -87,7 +87,7 @@ def test_http_timeout_and_bad_json_fail_reasons_render(tmp_path, sample_data, cf
         d["meta"]["content_hash"] = compute_data_hash(d)
         html, _ = _render_data(tmp_path, d, cfg)
         assert 'class="llm-fail-banner"' in html
-        assert reason in html.split('id="news-rank"', 1)[1].split('id="watch"', 1)[0]
+        assert reason in html.split('id="news-rank"', 1)[1].split('<section', 1)[0]
 
 
 def test_llm_success_renders_normally_without_fail_banner(tmp_path, sample_data, cfg):
@@ -114,7 +114,7 @@ def test_llm_success_renders_normally_without_fail_banner(tmp_path, sample_data,
     assert validate_data(d) == []
 
     html, _ = _render_data(tmp_path, d, cfg)
-    nr_sec = html.split('id="news-rank"', 1)[1].split('id="watch"', 1)[0]
+    nr_sec = html.split('id="news-rank"', 1)[1].split('<section', 1)[0]
     assert 'class="llm-fail-banner"' not in html
     assert 'class="nr-fail-box"' not in nr_sec
     assert "LLM 生成失败" not in html

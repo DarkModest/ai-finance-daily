@@ -137,7 +137,7 @@ def test_min_items_zero_llm_failure_still_failed_and_old_queue_kept(tmp_path, sa
     )
     assert code == 0
     html = (pub / "index.html").read_text(encoding="utf-8")
-    nr_sec = html.split('id="news-rank"', 1)[1].split('id="watch"', 1)[0]
+    nr_sec = html.split('id="news-rank"', 1)[1].split('<section', 1)[0]
     assert 'class="nr-fail-box"' in nr_sec
     assert "历史留存要闻" in nr_sec
     assert "近期无重大基本面要闻" not in nr_sec
