@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-29T10:03:18+08:00",
+  "generated_at": "2026-12-29T17:33:22+08:00",
   "retention_days": 365,
   "cutoff_date": "2025-12-30",
-  "count": 6,
+  "count": 7,
   "sectors": [
     "IT服务",
     "保险",
@@ -54,6 +54,26 @@
     "投行": "券商"
   },
   "entries": [
+    {
+      "id": "2026-12-29.evening",
+      "date": "2026-12-29",
+      "weekday": "周二",
+      "edition": "evening",
+      "edition_label": "晚刊",
+      "slot": "17:30",
+      "url": "issues/2026/12/29/evening/",
+      "title": "软件开发领涨，上证指数+0.25%",
+      "headline": "上证指数3562.50点（+0.25%），两市成交1.16万亿，涨3472跌1954",
+      "sectors": [
+        "半导体",
+        "软件开发",
+        "计算机设备",
+        "旅游及酒店",
+        "IT服务",
+        "券商"
+      ],
+      "news_count": 2331
+    },
     {
       "id": "2026-12-29.morning",
       "date": "2026-12-29",
