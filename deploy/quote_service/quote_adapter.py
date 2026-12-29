@@ -788,8 +788,14 @@ def get_breadth(force_refresh=False, now=None, market_open=None):
 # ======================================================================
 _cache_lock = threading.Lock()
 _turnover_state = {"last_result": None}
-_fallback_mem = set()
+_fallback_mem = {}
 _FALLBACK_ATTEMPTS_FILE = "fallback_attempts.json"
+MIN_COMPLETE_CURVE_POINTS = 200
+MIN_SESSION_CURVE_POINTS = 90
+MAX_TRADING_GAP_MINUTES = 15
+CURVE_TOTAL_TOLERANCE = 0.02
+MAX_SAME_TIME_GAP_MINUTES = 15
+FALLBACK_RETRY_COOLDOWN_S = 900.0
 
 
 def empty_turnover():
@@ -924,24 +930,74 @@ def load_yest_snapshot(prev_day, cache_dir=None):
         return _load_snapshot_file(os.path.join(cdir, date_s + ".json"), date_s)
 
 
+def _trading_minute_index(hhmm):
+    """Map HH:MM to continuous A-share trading minute offset (0..240).
+
+    09:30 -> 0, 11:30..13:00 -> 120 (lunch has zero trading gap), 15:00+ -> 240.
+    Returns None for invalid strings or times before 09:30.
+    """
+    if not _valid_hhmm(hhmm):
+        return None
+    mins = int(hhmm[:2]) * 60 + int(hhmm[3:])
+    am_start, am_end = 9 * 60 + 30, 11 * 60 + 30
+    pm_start, pm_end = 13 * 60, 15 * 60
+    if mins < am_start:
+        return None
+    if mins <= am_end:
+        return mins - am_start
+    if mins < pm_start:
+        return am_end - am_start
+    if mins <= pm_end:
+        return (am_end - am_start) + (mins - pm_start)
+    return 240
+
+
 def _snapshot_complete(snap, prev_day_iso):
     """Validity predicate for a complete yesterday snapshot.
 
     Complete means: date matches, full_day is true, total_yuan > 0, and the
-    minute curve contains at least one valid positive point. A daily-kline
-    fallback snapshot (full-day total only, empty curve) is intentionally NOT
-    complete so it can attempt a curve fill at most once per calendar day.
+    minute curve covers both morning and afternoon sessions continuously with
+    final cumulative value matching total_yuan within tolerance. A daily-kline
+    fallback or partial-session capture (e.g. afternoon-only after restart) is
+    intentionally NOT complete so fallback repair can run.
     """
     if not isinstance(snap, dict) or snap.get("date") != prev_day_iso:
         return False
     if not snap.get("full_day"):
         return False
-    if not _positive_number(snap.get("total_yuan")):
+    total_yuan = snap.get("total_yuan")
+    if not _positive_number(total_yuan):
         return False
     cum = snap.get("cum_yuan")
     if not isinstance(cum, dict):
         return False
-    return any(_valid_hhmm(k) and _positive_number(v) for k, v in cum.items())
+    valid = {
+        k: float(v) for k, v in cum.items()
+        if _valid_hhmm(k) and _positive_number(v)
+    }
+    if len(valid) < MIN_COMPLETE_CURVE_POINTS:
+        return False
+    keys = sorted(valid.keys())
+    if keys[0] > "09:35" or keys[-1] < "14:58":
+        return False
+    am_count = sum(1 for k in keys if "09:30" <= k <= "11:35")
+    pm_count = sum(1 for k in keys if "13:00" <= k <= "15:05")
+    if am_count < MIN_SESSION_CURVE_POINTS or pm_count < MIN_SESSION_CURVE_POINTS:
+        return False
+    indices = sorted(
+        idx for k in keys
+        for idx in (_trading_minute_index(k),)
+        if idx is not None
+    )
+    if len(indices) < MIN_COMPLETE_CURVE_POINTS:
+        return False
+    for a, b in zip(indices, indices[1:]):
+        if (b - a) > MAX_TRADING_GAP_MINUTES:
+            return False
+    last_val = valid[keys[-1]]
+    if abs(last_val - float(total_yuan)) / float(total_yuan) > CURVE_TOTAL_TOLERANCE:
+        return False
+    return True
 
 
 def _load_attempts_unlocked(cdir):
@@ -954,21 +1010,35 @@ def _load_attempts_unlocked(cdir):
     return data if isinstance(data, dict) else {}
 
 
-def _fallback_attempted_unlocked(cdir, prev_day, today_iso):
-    if (cdir, prev_day, today_iso) in _fallback_mem:
+def _fallback_attempted_unlocked(cdir, prev_day, today_iso, now_dt=None):
+    now_ref = _to_shanghai(now_dt)
+    now_ts = now_ref.timestamp()
+    mem_ts = _fallback_mem.get((cdir, prev_day, today_iso))
+    if mem_ts is not None and (now_ts - mem_ts) < FALLBACK_RETRY_COOLDOWN_S:
         return True
     attempts = _load_attempts_unlocked(cdir)
     rec = attempts.get(prev_day)
-    return isinstance(rec, dict) and rec.get("attempted_for") == today_iso
+    if not isinstance(rec, dict) or rec.get("attempted_for") != today_iso:
+        return False
+    ts_raw = rec.get("ts")
+    if isinstance(ts_raw, str) and ts_raw:
+        try:
+            prev_dt = _to_shanghai(datetime.fromisoformat(ts_raw))
+            if (now_ref - prev_dt).total_seconds() >= FALLBACK_RETRY_COOLDOWN_S:
+                return False
+        except ValueError:
+            pass
+    return True
 
 
-def _mark_fallback_unlocked(cdir, prev_day, today_iso, result):
-    _fallback_mem.add((cdir, prev_day, today_iso))
+def _mark_fallback_unlocked(cdir, prev_day, today_iso, result, now_dt=None):
+    now_ref = _to_shanghai(now_dt)
+    _fallback_mem[(cdir, prev_day, today_iso)] = now_ref.timestamp()
     attempts = _load_attempts_unlocked(cdir)
     attempts[prev_day] = {
         "attempted_for": today_iso,
         "result": result,
-        "ts": _now().isoformat(timespec="seconds"),
+        "ts": now_ref.isoformat(timespec="seconds"),
     }
     _write_json_atomic(os.path.join(cdir, _FALLBACK_ATTEMPTS_FILE), attempts)
 
@@ -1137,6 +1207,19 @@ def fetch_tencent_kline_daily(prev_day, timeout=None):
     }
 
 
+def _merge_cum_yuan(base_cum, overlay_cum):
+    merged = {}
+    if isinstance(base_cum, dict):
+        for k, v in base_cum.items():
+            if _valid_hhmm(k) and _positive_number(v):
+                merged[k] = float(v)
+    if isinstance(overlay_cum, dict):
+        for k, v in overlay_cum.items():
+            if _valid_hhmm(k) and _positive_number(v):
+                merged[k] = float(v)
+    return merged
+
+
 def _resolve_yesterday_snapshot_unlocked(prev_day, now_dt, cdir, allow_upstream):
     prev_iso = _date_str(prev_day)
     path = os.path.join(cdir, prev_iso + ".json")
@@ -1144,16 +1227,18 @@ def _resolve_yesterday_snapshot_unlocked(prev_day, now_dt, cdir, allow_upstream)
     if _snapshot_complete(snap, prev_iso) or not allow_upstream:
         return snap
     today_iso = now_dt.date().isoformat()
-    if _fallback_attempted_unlocked(cdir, prev_iso, today_iso):
+    if _fallback_attempted_unlocked(cdir, prev_iso, today_iso, now_dt=now_dt):
         return snap
 
-    _mark_fallback_unlocked(cdir, prev_iso, today_iso, "attempting")
+    _mark_fallback_unlocked(cdir, prev_iso, today_iso, "attempting", now_dt=now_dt)
+    existing_cum = snap.get("cum_yuan") if isinstance(snap, dict) else {}
     new_snap = None
     result = "failed"
     try:
         new_snap = fetch_tencent_day_query_minute(prev_day)
-        result = "tencent_minute"
-        if not new_snap.get("full_day"):
+        if existing_cum:
+            new_snap["cum_yuan"] = _merge_cum_yuan(existing_cum, new_snap.get("cum_yuan"))
+        if not new_snap.get("full_day") or not _snapshot_complete(new_snap, prev_iso):
             try:
                 kline = fetch_tencent_kline_daily(prev_day)
                 new_snap["total_yuan"] = kline["total_yuan"]
@@ -1161,22 +1246,39 @@ def _resolve_yesterday_snapshot_unlocked(prev_day, now_dt, cdir, allow_upstream)
                 new_snap["sz_yuan"] = kline["sz_yuan"]
                 new_snap["full_day"] = True
                 new_snap["source"] = "tencent_minute+tencent_kline"
-                result = "tencent_minute+tencent_kline"
             except Exception:
                 pass
+        if _snapshot_complete(new_snap, prev_iso):
+            result = str(new_snap.get("source") or "tencent_minute")
+        else:
+            result = str(new_snap.get("source") or "tencent_minute") + "_partial"
     except Exception:
         try:
-            new_snap = fetch_tencent_kline_daily(prev_day)
-            result = "tencent_kline"
+            kline = fetch_tencent_kline_daily(prev_day)
+            if existing_cum:
+                kline["cum_yuan"] = _merge_cum_yuan(existing_cum, {})
+                kline["source"] = "tencent_kline+local_partial"
+            new_snap = kline
+            result = str(new_snap["source"])
         except Exception:
             new_snap = None
             result = "failed"
 
+    chosen = snap
     if new_snap is not None:
-        new_snap["updated_at"] = now_dt.isoformat(timespec="seconds")
-        _write_json_atomic(path, new_snap)
-    _mark_fallback_unlocked(cdir, prev_iso, today_iso, result)
-    return new_snap if new_snap is not None else snap
+        old_n = len(existing_cum) if isinstance(existing_cum, dict) else 0
+        new_n = len(new_snap.get("cum_yuan") or {})
+        if (
+            snap is None
+            or _snapshot_complete(new_snap, prev_iso)
+            or new_n >= old_n
+            or (not _positive_number(snap.get("total_yuan")) and _positive_number(new_snap.get("total_yuan")))
+        ):
+            new_snap["updated_at"] = now_dt.isoformat(timespec="seconds")
+            _write_json_atomic(path, new_snap)
+            chosen = new_snap
+    _mark_fallback_unlocked(cdir, prev_iso, today_iso, result, now_dt=now_dt)
+    return chosen
 
 
 def get_yesterday_curve(prev_day, now=None, cache_dir=None, allow_upstream=None):
@@ -1216,8 +1318,12 @@ def _build_turnover_result(now_dt, today_yuan, today_hhmm, yest_snap, prev_iso):
             if _valid_hhmm(k) and _positive_number(v) and k <= compare_hhmm
         ]
         if keys:
-            asof = max(keys)
-            yest_same_yuan = cum[asof]
+            cand = max(keys)
+            cmp_idx = _trading_minute_index(compare_hhmm)
+            cand_idx = _trading_minute_index(cand)
+            if cmp_idx is None or cand_idx is None or (cmp_idx - cand_idx) <= MAX_SAME_TIME_GAP_MINUTES:
+                asof = cand
+                yest_same_yuan = cum[asof]
 
     yest_full_yuan = None
     if (
@@ -1235,11 +1341,8 @@ def _build_turnover_result(now_dt, today_yuan, today_hhmm, yest_snap, prev_iso):
         round(yest_full_yuan / 1e8, 1) if _positive_number(yest_full_yuan) else None
     )
     chg_pct = None
-    if _positive_number(today_yuan):
-        if _positive_number(yest_same_yuan):
-            chg_pct = round((today_yuan / yest_same_yuan - 1.0) * 100.0, 2)
-        elif _positive_number(yest_full_yuan):
-            chg_pct = round((today_yuan / yest_full_yuan - 1.0) * 100.0, 2)
+    if _positive_number(today_yuan) and _positive_number(yest_same_yuan):
+        chg_pct = round((today_yuan / yest_same_yuan - 1.0) * 100.0, 2)
     prev_date = prev_iso if isinstance(yest_snap, dict) else None
     return {
         "today_yi": today_yi,

@@ -754,7 +754,9 @@ def test_r_p2_26_ssr_turnover_matches_js_guards():
         assert "-0.0%" not in cc and "较前日 5.2" not in cc
         assert "+5.2%" not in cc, (bad, cc)
     c_norm = card({"today_yi": 8000, "yest_same_yi": None, "chg_pct": -0.04, "prev_yi": 8100})
-    assert "+0.0%" in c_norm and "-0.0%" not in c_norm
+    assert "昨日同期数据补全中" in c_norm and "较前日" not in c_norm and "-0.0%" not in c_norm
+    c_same_norm = card({"today_yi": 8000, "yest_same_yi": 8000, "chg_pct": -0.001, "prev_yi": 8100})
+    assert "+0.00%" in c_same_norm and "-0.00%" not in c_same_norm
 
 
 def test_r_p3_09_classify_error_pos_byte_403_fallback():
@@ -821,13 +823,13 @@ def test_nr_p3_18_and_r_p2_26_and_nr_p3_14_frontend_js_via_node(tmp_path: Path):
     check(r.dom.prevChgWrap.hidden === true && !r.dom.prevChgWrap.hasAttribute('title'), 'prevChg hidden & no title for today_yi=' + String(badToday));
     check(r.dom.todayEl.textContent === '—' && r.dom.unitEl.hidden === true, 'today em-dash for today_yi=' + String(badToday));
   }
-  let okPayload = { ts: 1790000200, items: [], turnover: { today_yi: 8000, yest_same_yi: null, chg_pct: 5.2, prev_yi: 10000, prev_date: '2026-12-25' } };
+  let okPayload = { ts: 1790000200, items: [], turnover: { today_yi: 8000, yest_same_yi: null, chg_pct: -69.0, prev_yi: 10000, prev_date: '2026-12-25' } };
   const okR = runHarness({ nowIso: '2026-12-28T10:00:00+08:00', bodyAttrs, fetchImpl: () => Promise.resolve({ ok: true, json: () => Promise.resolve(okPayload) }) });
   await flushPromises();
-  check(okR.dom.prevChgWrap.hidden === false && okR.dom.prevChgEl.textContent === '+5.2%', 'valid today shows +5.2%');
-  okPayload = { ts: 1790000300, items: [], turnover: { today_yi: 8000, yest_same_yi: null, chg_pct: -0.04, prev_yi: 10000, prev_date: '2026-12-25' } };
+  check(okR.dom.prevChgWrap.hidden === true && okR.dom.emptyEl.hidden === false && okR.dom.emptyEl.textContent === '昨日同期数据补全中', 'missing yest_same_yi never falls back to full-day -69.0%');
+  okPayload = { ts: 1790000300, items: [], turnover: { today_yi: 8000, yest_same_yi: 8000, chg_pct: -0.001, prev_yi: 10000, prev_date: '2026-12-25' } };
   okR.fireInterval(); await flushPromises();
-  check(okR.dom.prevChgEl.textContent === '+0.0%' && okR.dom.prevChgEl.textContent.indexOf('-0.0') === -1, 'JS -0.04 -> +0.0%');
+  check(okR.dom.chgEl.textContent === '+0.00%' && okR.dom.chgEl.textContent.indexOf('-0.0') === -1, 'JS -0.001 -> +0.00%');
 
   const stalePayload = { ts: new Date('2026-12-28T15:00:00+08:00').getTime() / 1000, stale: true, items: [] };
   const st = runHarness({ nowIso: '2026-12-28T15:00:00+08:00', bodyAttrs, fetchImpl: () => Promise.resolve({ ok: true, json: () => Promise.resolve(stalePayload) }) });

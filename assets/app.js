@@ -1045,20 +1045,20 @@
           chgEl.textContent = '—';
         }
       }
-    } else if (hasToday && hasChg && prevChgWrap) {
-      if (emptyEl) emptyEl.hidden = true;
-      prevChgWrap.hidden = false;
-      if (typeof t.prev_date === 'string' && t.prev_date) {
-        prevChgWrap.setAttribute('title', '对比前交易日 ' + t.prev_date);
+    } else if (hasToday) {
+      if (emptyEl) {
+        emptyEl.textContent = '昨日同期数据补全中';
+        emptyEl.hidden = false;
       }
-      prevChgWrap.classList.remove('up', 'down', 'flat');
-      prevChgWrap.classList.add(chgClass(normPctVal(t.chg_pct, 1)));
-      if (prevChgEl) prevChgEl.textContent = formatPct(t.chg_pct, 1);
+      if (prevChgWrap) prevChgWrap.hidden = true;
       if (sameWrap) sameWrap.hidden = true;
       if (sepEl) sepEl.hidden = true;
       if (chgWrap) chgWrap.hidden = true;
     } else {
-      if (emptyEl) emptyEl.hidden = false;
+      if (emptyEl) {
+        emptyEl.textContent = '—';
+        emptyEl.hidden = false;
+      }
       if (prevChgWrap) prevChgWrap.hidden = true;
       if (sameWrap) sameWrap.hidden = true;
       if (sepEl) sepEl.hidden = true;

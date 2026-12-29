@@ -309,7 +309,13 @@ def test_r_p3_20_rendered_wire_items_carry_source_and_watch_attrs(tmp_path, samp
 @pytest.mark.parametrize("tz", ["America/New_York", None])
 def test_frontend_js_behaviors_via_node_harness(tmp_path, tz):
     script_path = tmp_path / "frontend_probe.js"
-    script_path.write_text(NODE_PROBE_JS, encoding="utf-8")
+    root_posix = str(ROOT).replace("\\", "/")
+    script_src = NODE_PROBE_JS.replace(
+        "const ROOT = 'F:/git-repo/ai-finance-daily';",
+        f"const ROOT = '{root_posix}';",
+        1,
+    )
+    script_path.write_text(script_src, encoding="utf-8")
     off = _compute_off_weekdays({"meta": {"issue_date": "2026-12-27"}})
     env = dict(os.environ, AFD_OFF_WEEKDAYS=json.dumps(off, ensure_ascii=False))
     if tz is not None:
@@ -709,14 +715,15 @@ function relLum(hex) {
   currentPayload = { ts: 1790000300, items: [], turnover: { today_yi: 500.0, yest_same_yi: 0, chg_pct: null, prev_yi: 12002.5, prev_date: '2026-12-25' } };
   tr.fireInterval(); await flushPromises();
   check(tr.dom.sameWrap.hidden === true && tr.dom.sameEl.textContent !== '0.0 亿' && tr.dom.fullEl.textContent === '12002.5 亿', 'R-P2-26 yest_same_yi=0 not displayed and prev_yi fallback used for yesterday full');
-  // prev_date update + title sync + negative near-zero -0.04% -> +0.0% no -0.0%
-  currentPayload = { ts: 1790000400, items: [], turnover: { today_yi: 12000.0, yest_same_yi: null, chg_pct: -0.04, prev_yi: 12002.5, prev_date: '2026-12-25' } };
+  // missing yest_same_yi must NEVER fall back to comparing today intraday vs yesterday full-day
+  currentPayload = { ts: 1790000400, items: [], turnover: { today_yi: 3513.9, yest_same_yi: null, chg_pct: -69.0, prev_yi: 11346.1, prev_date: '2026-12-28' } };
   tr.fireInterval(); await flushPromises();
-  check(tr.dom.prevChgWrap.hidden === false && tr.dom.prevChgEl.textContent === '+0.0%' && tr.dom.prevChgEl.textContent.indexOf('-0.0') === -1, 'R-P2-26 -0.04% normalized to ' + tr.dom.prevChgEl.textContent + ' (no -0.0%)');
-  check(tr.dom.prevChgWrap.getAttribute('title') === '对比前交易日 2026-12-25', 'R-P2-26 title attribute updated with new prev_date');
-  currentPayload = { ts: 1790000500, items: [], turnover: { today_yi: 12000.0, yest_same_yi: null, chg_pct: -0.001 } };
+  check(tr.dom.prevChgWrap.hidden === true && tr.dom.sameWrap.hidden === true && tr.dom.chgWrap.hidden === true, 'R-P2-26 missing yest_same_yi hides prev/same/chg comparison spans');
+  check(tr.dom.emptyEl.hidden === false && tr.dom.emptyEl.textContent === '昨日同期数据补全中' && !tr.dom.prevChgWrap.hasAttribute('title'), 'R-P2-26 missing yest_same_yi shows 昨日同期数据补全中 and clears stale title');
+  check(tr.dom.fullEl.textContent === '11346.1 亿', 'R-P2-26 yesterday full-day reference remains visible');
+  currentPayload = { ts: 1790000500, items: [], turnover: { today_yi: null, yest_same_yi: null, chg_pct: null } };
   tr.fireInterval(); await flushPromises();
-  check(!tr.dom.prevChgWrap.hasAttribute('title'), 'R-P2-26 stale title removed when prev_date missing');
+  check(tr.dom.emptyEl.hidden === false && tr.dom.emptyEl.textContent === '—' && !tr.dom.prevChgWrap.hasAttribute('title'), 'R-P2-26 missing today_yi shows em-dash and no stale title');
   // near-zero in same-session chg
   currentPayload = { ts: 1790000600, items: [], turnover: { today_yi: 8000.0, yest_same_yi: 8000.0, chg_pct: -0.001 } };
   tr.fireInterval(); await flushPromises();

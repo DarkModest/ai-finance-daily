@@ -66,12 +66,34 @@ EMOTION_FIELDS = {
 }
 
 
+def _full_day_curve(total_yuan: float = 12000e8, point_1000: float = 500e8) -> dict[str, float]:
+    """Generate a realistic 242-point monotonic A-share cumulative curve (09:30..11:30, 13:00..15:00)."""
+    keys = []
+    for mins in range(9 * 60 + 30, 11 * 60 + 31):
+        keys.append(f"{mins // 60:02d}:{mins % 60:02d}")
+    for mins in range(13 * 60, 15 * 60 + 1):
+        keys.append(f"{mins // 60:02d}:{mins % 60:02d}")
+    curve: dict[str, float] = {}
+    i_1000 = keys.index("10:00")
+    last_i = len(keys) - 1
+    for i, k in enumerate(keys):
+        if i <= i_1000:
+            val = 100e8 + (point_1000 - 100e8) * (i / i_1000)
+        else:
+            val = point_1000 + (total_yuan - point_1000) * ((i - i_1000) / (last_i - i_1000))
+        curve[k] = round(val, 2)
+    curve["09:30"] = 100e8
+    curve["10:00"] = point_1000
+    curve["15:00"] = total_yuan
+    return curve
+
+
 def _seed_yest(cache_dir: Path, day: str = "2026-12-25") -> None:
     cache_dir.mkdir(parents=True, exist_ok=True)
     (cache_dir / f"{day}.json").write_text(
         json.dumps({
             "date": day,
-            "cum_yuan": {"09:30": 100e8, "10:00": 500e8, "15:00": 12000e8},
+            "cum_yuan": _full_day_curve(12000e8, 500e8),
             "sh_yuan": 6000e8,
             "sz_yuan": 6000e8,
             "total_yuan": 12000e8,
@@ -81,6 +103,11 @@ def _seed_yest(cache_dir: Path, day: str = "2026-12-25") -> None:
         }),
         encoding="utf-8",
     )
+
+
+def _tencent_minute_rows(compact_day: str, total_yuan: float, point_1000: float) -> list[str]:
+    curve = _full_day_curve(total_yuan, point_1000)
+    return [f"{k.replace(':', '')} 3900 100 {v:.2f}" for k, v in curve.items()]
 
 
 def _forbid_network(monkeypatch):
@@ -340,8 +367,9 @@ def test_turnover_steady_state_uses_local_yesterday(tmp_path, monkeypatch):
         now=dt("2026-12-28 10:01"), today_amount_yuan=(310e8, 310e8)
     )
     assert res2["today_yi"] == 620.0
-    assert res2["yest_same_yi"] == 500.0
-    assert res2["chg_pct"] == 24.0
+    assert res2["asof"] == "10:01"
+    assert res2["yest_same_yi"] == 554.5
+    assert res2["chg_pct"] == round((620.0 / 554.5 - 1.0) * 100.0, 2)
     snap2 = json.loads((cache / "2026-12-28.json").read_text(encoding="utf-8"))
     assert snap2["cum_yuan"]["10:01"] == 620e8
     assert fallback_calls == []
@@ -356,20 +384,12 @@ def test_turnover_cold_start_minute_fallback_and_cache(tmp_path, monkeypatch):
             if "code=sh000001" in url:
                 return {"code": 0, "data": {"sh000001": {"data": [{
                     "date": "20261225",
-                    "data": [
-                        "0930 3900 100 6000000000.00",
-                        "1000 3910 200 30000000000.00",
-                        "1500 3920 300 500000000000.00",
-                    ],
+                    "data": _tencent_minute_rows("20261225", 5000e8, 300e8),
                 }]}}}
             if "code=sz399001" in url:
                 return {"code": 0, "data": {"sz399001": {"data": [{
                     "date": "20261225",
-                    "data": [
-                        "0930 13000 100 4000000000.00",
-                        "1000 13100 200 20000000000.00",
-                        "1500 13200 300 700000000000.00",
-                    ],
+                    "data": _tencent_minute_rows("20261225", 7000e8, 200e8),
                 }]}}}
         raise AssertionError("unexpected url " + url)
 
@@ -405,7 +425,8 @@ def test_turnover_cold_start_minute_fallback_and_cache(tmp_path, monkeypatch):
         now=dt("2026-12-28 10:02"), today_amount_yuan=(320e8, 320e8)
     )
     assert len([u for u in calls if "day/query" in u]) == 2
-    assert res3["yest_same_yi"] == 500.0
+    assert res3["asof"] == "10:02"
+    assert res3["yest_same_yi"] == 609.0
     snap = json.loads((cache / "2026-12-28.json").read_text(encoding="utf-8"))
     assert snap["cum_yuan"]["10:01"] == 620e8
     assert snap["cum_yuan"]["10:02"] == 640e8
@@ -440,7 +461,7 @@ def test_turnover_cold_start_kline_fallback(tmp_path, monkeypatch):
     assert res["yest_full_yi"] == 12000.0
     assert res["prev_yi"] == 12000.0
     assert res["yest_same_yi"] is None
-    assert res["chg_pct"] == -95.0
+    assert res["chg_pct"] is None
     assert res["prev_date"] == "2026-12-25"
     assert res["asof"] is None
 
@@ -454,12 +475,163 @@ def test_turnover_cold_start_kline_fallback(tmp_path, monkeypatch):
     assert len([u for u in calls if "newfqkline" in u]) == 2
     calls_after_first = len(calls)
 
+    # Within cooldown window: no repeat upstream request
     res2 = qa.get_turnover(
         now=dt("2026-12-28 10:01"), today_amount_yuan=(300e8, 300e8)
     )
     assert len(calls) == calls_after_first
     assert res2["yest_full_yi"] == 12000.0
     assert res2["yest_same_yi"] is None
+    assert res2["chg_pct"] is None
+
+    # After 15-minute cooldown expires: retry is allowed
+    qa.get_turnover(
+        now=dt("2026-12-28 10:16"), today_amount_yuan=(320e8, 320e8)
+    )
+    assert len(calls) > calls_after_first
+
+
+def test_turnover_afternoon_only_cache_triggers_fallback_and_repairs(tmp_path, monkeypatch):
+    cache = tmp_path / "cache"
+    cache.mkdir(parents=True, exist_ok=True)
+    # Reproduce 2026-12-29 incident: 2026-12-28.json only has 68 afternoon points
+    pm_curve = {
+        f"{m // 60:02d}:{m % 60:02d}": 9100e8 + (m - (13 * 60 + 51)) * 30e8
+        for m in range(13 * 60 + 51, 15 * 60 + 1)
+    }
+    pm_curve["15:00"] = 11346.1e8
+    (cache / "2026-12-28.json").write_text(
+        json.dumps({
+            "date": "2026-12-28",
+            "cum_yuan": pm_curve,
+            "sh_yuan": 5205.3e8,
+            "sz_yuan": 6140.8e8,
+            "total_yuan": 11346.1e8,
+            "full_day": True,
+            "source": "sina",
+            "updated_at": "2026-12-28T15:01:59+08:00",
+        }),
+        encoding="utf-8",
+    )
+    calls = []
+
+    def fake_json(url, headers=None, timeout=None, retries=None):
+        calls.append(url)
+        if "day/query" in url and "code=sh000001" in url:
+            return {"code": 0, "data": {"sh000001": {"data": [{
+                "date": "20261228",
+                "data": _tencent_minute_rows("20261228", 5205.3e8, 2000e8),
+            }]}}}
+        if "day/query" in url and "code=sz399001" in url:
+            return {"code": 0, "data": {"sz399001": {"data": [{
+                "date": "20261228",
+                "data": _tencent_minute_rows("20261228", 6140.8e8, 2500e8),
+            }]}}}
+        raise AssertionError("unexpected url " + url)
+
+    monkeypatch.setattr(qa, "_http_get_json", fake_json)
+    res = qa.get_turnover(now=dt("2026-12-29 10:00"), today_amount_yuan=(1800e8, 2250e8))
+    assert len(calls) == 2
+    assert res["today_yi"] == 4050.0
+    assert res["yest_same_yi"] == 4500.0
+    assert res["yest_full_yi"] == 11346.1
+    assert res["chg_pct"] == -10.0
+    assert res["asof"] == "10:00"
+    assert res["prev_date"] == "2026-12-28"
+
+    repaired = json.loads((cache / "2026-12-28.json").read_text(encoding="utf-8"))
+    assert len(repaired["cum_yuan"]) == 242
+    assert repaired["source"] == "tencent_minute"
+    assert repaired["full_day"] is True
+
+    # Next 60s poll reads repaired local cache only (0 upstream calls)
+    res2 = qa.get_turnover(now=dt("2026-12-29 10:01"), today_amount_yuan=(1850e8, 2250e8))
+    assert len(calls) == 2
+    assert res2["yest_same_yi"] is not None
+
+
+def test_turnover_mismatched_date_and_internal_gap_trigger_fallback(tmp_path, monkeypatch):
+    cache = tmp_path / "cache"
+    cache.mkdir(parents=True, exist_ok=True)
+    # Wrong date inside 2026-12-28.json
+    (cache / "2026-12-28.json").write_text(
+        json.dumps({
+            "date": "2026-12-25",
+            "cum_yuan": _full_day_curve(12000e8, 500e8),
+            "total_yuan": 12000e8,
+            "full_day": True,
+            "source": "seed",
+        }),
+        encoding="utf-8",
+    )
+    assert qa._snapshot_complete(qa.load_yest_snapshot("2026-12-28"), "2026-12-28") is False
+
+    # Internal 30-min gap inside otherwise 200+ point curve
+    gapped = _full_day_curve(12000e8, 500e8)
+    for m in range(10 * 60 + 1, 10 * 60 + 30):
+        gapped.pop(f"{m // 60:02d}:{m % 60:02d}", None)
+    assert qa._snapshot_complete({
+        "date": "2026-12-28",
+        "cum_yuan": gapped,
+        "total_yuan": 12000e8,
+        "full_day": True,
+    }, "2026-12-28") is False
+
+    calls = []
+
+    def fake_json(url, headers=None, timeout=None, retries=None):
+        calls.append(url)
+        if "day/query" in url and "code=sh000001" in url:
+            return {"code": 0, "data": {"sh000001": {"data": [{
+                "date": "20261228",
+                "data": _tencent_minute_rows("20261228", 5000e8, 2000e8),
+            }]}}}
+        if "day/query" in url and "code=sz399001" in url:
+            return {"code": 0, "data": {"sz399001": {"data": [{
+                "date": "20261228",
+                "data": _tencent_minute_rows("20261228", 7000e8, 3000e8),
+            }]}}}
+        raise AssertionError("unexpected url " + url)
+
+    monkeypatch.setattr(qa, "_http_get_json", fake_json)
+    res = qa.get_turnover(now=dt("2026-12-29 10:00"), today_amount_yuan=(2500e8, 2500e8))
+    assert len(calls) == 2
+    assert res["yest_same_yi"] == 5000.0
+    assert res["chg_pct"] == 0.0
+
+
+def test_turnover_fallback_failure_keeps_partial_and_no_full_day_chg(tmp_path, monkeypatch):
+    cache = tmp_path / "cache"
+    cache.mkdir(parents=True, exist_ok=True)
+    pm_curve = {
+        f"{m // 60:02d}:{m % 60:02d}": 9100e8 + (m - (13 * 60 + 51)) * 30e8
+        for m in range(13 * 60 + 51, 15 * 60 + 1)
+    }
+    pm_curve["15:00"] = 11346.1e8
+    (cache / "2026-12-28.json").write_text(
+        json.dumps({
+            "date": "2026-12-28",
+            "cum_yuan": pm_curve,
+            "total_yuan": 11346.1e8,
+            "full_day": True,
+            "source": "sina",
+        }),
+        encoding="utf-8",
+    )
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("upstream unavailable")
+
+    monkeypatch.setattr(qa, "_http_get_json", boom)
+    res = qa.get_turnover(now=dt("2026-12-29 10:15"), today_amount_yuan=(1700e8, 1813.9e8))
+    assert res["today_yi"] == 3513.9
+    assert res["yest_same_yi"] is None
+    assert res["chg_pct"] is None
+    assert res["yest_full_yi"] == 11346.1
+    assert res["asof"] is None
+    # Existing afternoon points must remain intact
+    saved = json.loads((cache / "2026-12-28.json").read_text(encoding="utf-8"))
+    assert len(saved["cum_yuan"]) == len(pm_curve)
 
 
 def test_watch_fund_flow_tencent_and_sina_fallback(monkeypatch):

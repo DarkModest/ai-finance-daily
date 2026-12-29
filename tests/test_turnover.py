@@ -124,15 +124,13 @@ def test_render_shows_yesterday_and_change(sample_data, cfg, tmp_path):
         assert "南向净买入" not in fund_html
         assert ('<span class="turnover-same">' in stat) is expect_same
         assert ('<span class="turnover-sep">' in stat) is expect_same
-        if same is None and chg is not None:
-            assert '<span class="turnover-empty" hidden>—</span>' in stat
-            cls = "up" if chg > 0 else ("down" if chg < 0 else "flat")
-            assert f'<span class="turnover-prev-chg {cls}"' in stat
-            assert f'<span data-quote-turnover-prev-chg>{chg:+.1f}%</span>' in stat
-            assert "较前日" in stat
-            assert f'title="对比前交易日 {prev_date}"' in stat
+        if same is None and total is not None:
+            assert '<span class="turnover-empty">昨日同期数据补全中</span>' in stat
+            assert "较前日" not in stat
+            assert "%" not in stat
         elif same is None:
             assert '<span class="turnover-empty">—</span>' in stat
+            assert "较前日" not in stat
             assert "%" not in stat
         elif chg is None:
             assert '<span class="turnover-chg flat">较昨日同期 <span data-quote-turnover-chg>—</span></span>' in stat
