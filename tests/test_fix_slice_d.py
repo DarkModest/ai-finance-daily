@@ -194,10 +194,10 @@ def test_r_p2_29_render_does_not_mutate_data_with_is_watch(tmp_path, sample_data
     for m in latest["mainlines"]:
         assert "is_watch" not in m
 
-    # View-only is_watch badge still rendered on mainlines cards
+    # Mainlines section removed from page output
     html = (pub / "index.html").read_text(encoding="utf-8")
-    ml_sec = html.split('id="mainlines"', 1)[1].split('id="wire"', 1)[0]
-    assert "ml-grid" in ml_sec
+    assert 'id="mainlines"' not in html
+    assert "ml-grid" not in html
 
     # build_report_from_data also pure wrt caller dict
     before = copy.deepcopy(d)

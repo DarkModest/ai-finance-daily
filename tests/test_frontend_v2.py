@@ -79,8 +79,8 @@ def test_v2_site_contract_with_fixture(tmp_path, sample_data, cfg):
 
     required_ids = {
         "themeToggle", "themeLabel", "report", "archive-data",
-        "overview", "watch", "mainlines", "wire", "archive",
-        "ov-title", "watch-title", "ml-title", "wire-title", "arc-title", "map-title",
+        "overview", "watch", "wire", "archive",
+        "ov-title", "watch-title", "wire-title", "arc-title", "map-title",
         "expandAll", "collapseAll",
         "accbtn-policy", "accbtn-macro", "accbtn-company", "accbtn-flash",
         "acc-policy", "acc-macro", "acc-company", "acc-flash",

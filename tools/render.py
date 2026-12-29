@@ -740,9 +740,6 @@ def render_site(
     if prev_archive_bytes is not None:
         atomic_write(archive_json_path, prev_archive_bytes.decode("utf-8"))
 
-    # Enrich a copy of mainlines for template watch badge (never mutate caller data)
-    watch_set = set(wl_sectors)
-
     degraded_labels = _compute_degraded_labels(data)
     # Dynamic source dropdown: unique real news sources in this issue.
     news_sources: list[str] = []
@@ -752,7 +749,6 @@ def render_site(
             if _s and _s not in news_sources:
                 news_sources.append(_s)
     ov_block = next((b for b in report["blocks"] if b["type"] == "overview"), {"lede": "", "clues": []})
-    ml_block = next((b for b in report["blocks"] if b["type"] == "mainlines"), {})
     news_blocks = [b for b in report["blocks"] if b["type"] == "news_group"]
     filter_sectors = list(dict.fromkeys(wl_sectors + archive_index["sectors"]))[:8]
 
@@ -762,11 +758,6 @@ def render_site(
     )
     issue_tmpl = env.get_template("issue.html.j2")
     template_data = dict(data)
-    template_data["mainlines"] = [
-        dict(m, is_watch=(any(t in watch_set for t in (m.get("tags") or [])) or m.get("name") in watch_set))
-        if isinstance(m, dict) else m
-        for m in (data.get("mainlines") or [])
-    ]
     # View-only 近期要闻 10-item sliding window across issues (persisted data.json/latest.json keep per-issue items).
     recent_items = build_recent_news_items(data, scan_issue_entries(public_dir))
     nr_raw = data.get("news_rank")
@@ -780,7 +771,6 @@ def render_site(
         "report": report,
         "edition_label": EDITION_LABELS[ed],
         "ov_block": ov_block,
-        "edit_note": ml_block.get("edit_note") or "主线按资金与涨幅排序，仅提示观察顺序，不构成建议。",
         "news_blocks": news_blocks,
         "watchlist_sectors": wl_sectors,
         "degraded_sources": degraded_labels,
