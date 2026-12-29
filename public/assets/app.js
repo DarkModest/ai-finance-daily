@@ -838,8 +838,11 @@
   'use strict';
 
   var ENDPOINT = '';
+  var BASELINE_URL = '';
   var POLL_MS = 60000;
   var TIMEOUT_MS = 8000;
+  var BASELINE_TIMEOUT_MS = 6000;
+  var MAX_SAME_TIME_GAP_MINUTES = 15;
 
   var timer = null;
   var inFlight = false;
@@ -848,6 +851,10 @@
   var nextAllowedAt = 0;
   var lastUpdatedTs = null;
   var lastStale = false;
+  var baselineData = null;
+  var baselineDone = false;
+  var baselinePromise = null;
+  var lastFallbackActive = false;
   var OFF_WEEKDAYS_BASELINE = ["2025-01-01","2025-01-28","2025-01-29","2025-01-30","2025-01-31","2025-02-03","2025-02-04","2025-04-04","2025-05-01","2025-05-02","2025-05-05","2025-06-02","2025-10-01","2025-10-02","2025-10-03","2025-10-06","2025-10-07","2025-10-08","2026-01-01","2026-01-02","2026-02-16","2026-02-17","2026-02-18","2026-02-19","2026-02-20","2026-02-23","2026-04-06","2026-05-01","2026-05-04","2026-05-05","2026-06-19","2026-09-25","2026-10-01","2026-10-02","2026-10-05","2026-10-06","2026-10-07","2027-01-01","2027-02-05","2027-02-08","2027-02-09","2027-02-10","2027-02-11","2027-02-12","2027-04-05","2027-05-03","2027-05-04","2027-05-05","2027-06-09","2027-09-15","2027-10-01","2027-10-04","2027-10-05","2027-10-06","2027-10-07"];
   var OFF_WEEKDAYS = loadOffWeekdays();
   var lastItems = null;
@@ -1004,7 +1011,211 @@
     return typeof v === 'number' && isFinite(v);
   }
 
-  function updateTurnover(t) {
+  function validHhmm(s) {
+    if (typeof s !== 'string' || !/^\d{2}:\d{2}$/.test(s)) return false;
+    var hh = parseInt(s.slice(0, 2), 10);
+    var mm = parseInt(s.slice(3, 5), 10);
+    return hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59;
+  }
+
+  function tradingMinuteIndex(hhmm) {
+    if (!validHhmm(hhmm)) return null;
+    var mins = parseInt(hhmm.slice(0, 2), 10) * 60 + parseInt(hhmm.slice(3, 5), 10);
+    if (mins < 570) return null;
+    if (mins <= 690) return mins - 570;
+    if (mins < 780) return 120;
+    if (mins <= 900) return 120 + (mins - 780);
+    return 240;
+  }
+
+  function getShanghaiHhmm(date) {
+    var p = getShanghaiParts(date);
+    return pad2(p.hour) + ':' + pad2(p.minute);
+  }
+
+  function readDomPositiveNum(el) {
+    if (!el || typeof el.textContent !== 'string') return null;
+    var m = el.textContent.replace(/,/g, '').match(/(\d+(?:\.\d+)?)/);
+    if (!m) return null;
+    var n = parseFloat(m[1]);
+    return isFiniteNum(n) && n > 0 ? n : null;
+  }
+
+  function setTurnoverNote(text, titleText) {
+    if (!turnoverCard) return;
+    var srcEl = turnoverCard.querySelector('[data-quote-turnover-src]');
+    var subEl = turnoverCard.querySelector('[data-quote-turnover-sub]');
+    if (srcEl) {
+      if (text) {
+        srcEl.textContent = ' · ' + text;
+        srcEl.hidden = false;
+      } else {
+        srcEl.textContent = '';
+        srcEl.hidden = true;
+      }
+      if (titleText) srcEl.setAttribute('title', titleText);
+      else srcEl.removeAttribute('title');
+    }
+    if (subEl) {
+      if (titleText) subEl.setAttribute('title', titleText);
+      else subEl.removeAttribute('title');
+    }
+  }
+
+  function lookupBaselineSame(baseline, asof) {
+    if (!baseline || typeof baseline !== 'object' || !validHhmm(asof)) return null;
+    var cum = baseline.cum_yi;
+    if (!cum || typeof cum !== 'object') return null;
+    var cmpIdx = tradingMinuteIndex(asof);
+    var bestKey = null;
+    var bestVal = null;
+    var keys = Object.keys(cum);
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      var v = cum[k];
+      if (!validHhmm(k) || !isFiniteNum(v) || v <= 0) continue;
+      if (k <= asof && (bestKey === null || k > bestKey)) {
+        bestKey = k;
+        bestVal = v;
+      }
+    }
+    if (bestKey === null) return null;
+    var candIdx = tradingMinuteIndex(bestKey);
+    if (cmpIdx !== null && candIdx !== null && (cmpIdx - candIdx) > MAX_SAME_TIME_GAP_MINUTES) {
+      return null;
+    }
+    return { yest_same_yi: bestVal, asof: bestKey };
+  }
+
+  function hasLiveSame(t) {
+    return !!(t && isFiniteNum(t.today_yi) && t.today_yi > 0 && isFiniteNum(t.yest_same_yi) && t.yest_same_yi > 0);
+  }
+
+  function showTurnoverFallbackDegraded(reason, baseline) {
+    if (!turnoverCard) return;
+    var todayEl = turnoverCard.querySelector('[data-quote-turnover-today]');
+    var hasToday = (lastTurnover && isFiniteNum(lastTurnover.today_yi) && lastTurnover.today_yi > 0) || (readDomPositiveNum(todayEl) !== null);
+    var emptyEl = turnoverCard.querySelector('.turnover-empty');
+    var prevChgWrap = turnoverCard.querySelector('.turnover-prev-chg');
+    var sameWrap = turnoverCard.querySelector('.turnover-same');
+    var sepEl = turnoverCard.querySelector('.turnover-sep');
+    var chgWrap = turnoverCard.querySelector('.turnover-chg');
+    var fullEl = turnoverCard.querySelector('[data-quote-turnover-yest-full]');
+    if (fullEl && baseline && isFiniteNum(baseline.full_yi) && baseline.full_yi > 0 && readDomPositiveNum(fullEl) === null) {
+      fullEl.textContent = baseline.full_yi.toFixed(1) + ' 亿';
+    }
+    if (!hasToday) {
+      if (emptyEl) { emptyEl.textContent = '—'; emptyEl.hidden = false; }
+      setTurnoverNote('', '');
+      return;
+    }
+    var msg = reason === 'quote_unreachable' ? '实时不可达 · 昨日同期暂缺' : '昨日同期暂缺';
+    var tip = reason === 'quote_unreachable'
+      ? '实时行情接口不可达或超时，未取到昨日同期分钟基准；下方昨日全天仅供参考'
+      : '暂无昨日同期分钟基准，下方昨日全天仅供参考';
+    if (emptyEl) {
+      emptyEl.textContent = msg;
+      emptyEl.hidden = false;
+    }
+    if (prevChgWrap) { prevChgWrap.hidden = true; prevChgWrap.removeAttribute('title'); }
+    if (sameWrap) sameWrap.hidden = true;
+    if (sepEl) sepEl.hidden = true;
+    if (chgWrap) chgWrap.hidden = true;
+    setTurnoverNote('', tip);
+    lastFallbackActive = true;
+  }
+
+  function applyBaselineResult(reason, baseline) {
+    if (!turnoverCard || hasLiveSame(lastTurnover)) return;
+    var todayEl = turnoverCard.querySelector('[data-quote-turnover-today]');
+    var fullEl = turnoverCard.querySelector('[data-quote-turnover-yest-full]');
+    var useLiveToday = !!(lastTurnover && isFiniteNum(lastTurnover.today_yi) && lastTurnover.today_yi > 0 && reason === 'quote_missing_same');
+    var todayYi = useLiveToday ? lastTurnover.today_yi : readDomPositiveNum(todayEl);
+    if (fullEl && baseline && isFiniteNum(baseline.full_yi) && baseline.full_yi > 0 && readDomPositiveNum(fullEl) === null) {
+      fullEl.textContent = baseline.full_yi.toFixed(1) + ' 亿';
+    }
+    if (todayYi === null || !baseline || typeof baseline !== 'object') {
+      showTurnoverFallbackDegraded(reason, baseline);
+      return;
+    }
+    var targetAsof = null;
+    if (useLiveToday) {
+      if (typeof lastTurnover.prev_date === 'string' && lastTurnover.prev_date && baseline.date && lastTurnover.prev_date !== baseline.date) {
+        showTurnoverFallbackDegraded(reason, baseline);
+        return;
+      }
+      targetAsof = validHhmm(lastTurnover.asof) ? lastTurnover.asof : getShanghaiHhmm();
+    } else if (isFiniteNum(baseline.today_yi) && baseline.today_yi > 0 && Math.abs(todayYi - baseline.today_yi) <= 0.2 && validHhmm(baseline.today_asof)) {
+      targetAsof = baseline.today_asof;
+    }
+    var hit = targetAsof ? lookupBaselineSame(baseline, targetAsof) : null;
+    if (!hit) {
+      showTurnoverFallbackDegraded(reason, baseline);
+      return;
+    }
+    var chgPct = (todayYi / hit.yest_same_yi - 1) * 100;
+    var yestFull = (isFiniteNum(baseline.full_yi) && baseline.full_yi > 0) ? baseline.full_yi : null;
+    lastFallbackActive = true;
+    updateTurnover({
+      today_yi: todayYi,
+      yest_same_yi: hit.yest_same_yi,
+      chg_pct: chgPct,
+      yest_full_yi: yestFull,
+      prev_date: typeof baseline.date === 'string' ? baseline.date : null
+    }, true);
+    var srcDate = typeof baseline.date === 'string' && baseline.date ? baseline.date + ' ' : '';
+    setTurnoverNote('静态基准 ' + hit.asof, '来自同域静态基准（' + srcDate + hit.asof + '），非实时通道');
+  }
+
+  function loadTurnoverBaseline() {
+    if (baselineDone) return Promise.resolve(baselineData);
+    if (baselinePromise) return baselinePromise;
+    if (!BASELINE_URL || typeof fetch !== 'function') {
+      baselineDone = true;
+      return Promise.resolve(null);
+    }
+    var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+    var tid = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, BASELINE_TIMEOUT_MS) : null;
+    var opts = { method: 'GET', cache: 'no-cache', credentials: 'same-origin' };
+    if (ctrl) opts.signal = ctrl.signal;
+    baselinePromise = Promise.resolve(fetch(BASELINE_URL, opts))
+      .then(function (res) {
+        if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 'err'));
+        return res.json();
+      })
+      .then(function (data) {
+        baselineData = (data && typeof data === 'object') ? data : null;
+        return baselineData;
+      })
+      .catch(function () {
+        baselineData = null;
+        return null;
+      })
+      .then(function (out) {
+        if (tid !== null) clearTimeout(tid);
+        baselineDone = true;
+        baselinePromise = null;
+        return out;
+      });
+    return baselinePromise;
+  }
+
+  function applyTurnoverFallback(reason) {
+    if (!turnoverCard || hasLiveSame(lastTurnover)) return;
+    if (!BASELINE_URL) {
+      showTurnoverFallbackDegraded(reason, null);
+      return;
+    }
+    if (baselineDone) {
+      applyBaselineResult(reason, baselineData);
+      return;
+    }
+    loadTurnoverBaseline().then(function (data) {
+      applyBaselineResult(reason, data);
+    });
+  }
+
+  function updateTurnover(t, fromFallback) {
     if (!turnoverCard || !t || typeof t !== 'object') return;
 
     var todayEl = turnoverCard.querySelector('[data-quote-turnover-today]');
@@ -1029,6 +1240,10 @@
     if (prevChgWrap) prevChgWrap.removeAttribute('title');
 
     if (hasToday && hasSame) {
+      if (!fromFallback) {
+        lastFallbackActive = false;
+        setTurnoverNote('', '');
+      }
       if (emptyEl) emptyEl.hidden = true;
       if (prevChgWrap) prevChgWrap.hidden = true;
       if (sameWrap) sameWrap.hidden = false;
@@ -1047,13 +1262,14 @@
       }
     } else if (hasToday) {
       if (emptyEl) {
-        emptyEl.textContent = '昨日同期数据补全中';
+        emptyEl.textContent = (!fromFallback && BASELINE_URL && baselineDone) ? '昨日同期暂缺' : '昨日同期数据补全中';
         emptyEl.hidden = false;
       }
       if (prevChgWrap) prevChgWrap.hidden = true;
       if (sameWrap) sameWrap.hidden = true;
       if (sepEl) sepEl.hidden = true;
       if (chgWrap) chgWrap.hidden = true;
+      if (!fromFallback && BASELINE_URL) applyTurnoverFallback('quote_missing_same');
     } else {
       if (emptyEl) {
         emptyEl.textContent = '—';
@@ -1063,12 +1279,13 @@
       if (sameWrap) sameWrap.hidden = true;
       if (sepEl) sepEl.hidden = true;
       if (chgWrap) chgWrap.hidden = true;
+      if (!fromFallback) setTurnoverNote('', '');
     }
 
     var hasPrev = isFiniteNum(t.prev_yi) && t.prev_yi > 0;
     var yestFull = (isFiniteNum(t.yest_full_yi) && t.yest_full_yi > 0) ? t.yest_full_yi : (hasPrev ? t.prev_yi : null);
     var fullEl = turnoverCard.querySelector('[data-quote-turnover-yest-full]');
-    if (fullEl) {
+    if (fullEl && (!fromFallback || yestFull !== null)) {
       fullEl.textContent = yestFull !== null ? yestFull.toFixed(1) + ' 亿' : '—';
     }
   }
@@ -1194,6 +1411,9 @@
     var backoffMs = Math.min(300000, POLL_MS * Math.pow(2, Math.min(failCount, 4)));
     nextAllowedAt = Date.now() + backoffMs;
     warnOnce('实时行情暂不可用，保留静态值', err);
+    if (!hasLiveSame(lastTurnover)) {
+      applyTurnoverFallback('quote_unreachable');
+    }
   }
 
   function syncOutsideTradingStatus() {
@@ -1283,6 +1503,7 @@
     if (!nodes.length && !turnoverCard && !breadthCard && !mainFlowCard) return;
     statusEl = document.getElementById('quoteLiveStatus');
     ENDPOINT = statusEl ? (statusEl.getAttribute('data-quote-endpoint') || '').trim() : '';
+    BASELINE_URL = turnoverCard ? (turnoverCard.getAttribute('data-turnover-baseline') || '').trim() : '';
     if (!ENDPOINT) return;
 
     if (typeof IntersectionObserver === 'function') {
@@ -1292,7 +1513,7 @@
           if (!entry.isIntersecting) continue;
           var el = entry.target;
           if (el === turnoverCard) {
-            if (lastTurnover) updateTurnover(lastTurnover);
+            if (lastTurnover && (!lastFallbackActive || hasLiveSame(lastTurnover))) updateTurnover(lastTurnover);
             continue;
           }
           if (el === breadthCard) {

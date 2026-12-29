@@ -594,6 +594,106 @@ def _asset_sha256_prefix(fname: str) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()[:8]
 
 
+def _extract_turnover_today_asof(data: dict[str, Any]) -> str | None:
+    """Return HH:MM (Asia/Shanghai) matching when a_share.turnover.total_yi was captured."""
+    meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
+    issue_date = str(meta.get("issue_date") or "").strip()
+    prov = meta.get("provenance") if isinstance(meta.get("provenance"), dict) else {}
+    candidates = [
+        (prov.get("a_share.turnover_prev") or {}).get("fetched_at"),
+        (prov.get("a_share.indices") or {}).get("fetched_at"),
+        meta.get("generated_at"),
+    ]
+    for raw in candidates:
+        if not isinstance(raw, str) or not raw.strip():
+            continue
+        try:
+            dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=TZ_SHANGHAI)
+        else:
+            dt = dt.astimezone(TZ_SHANGHAI)
+        if issue_date and dt.date().isoformat() != issue_date:
+            continue
+        mins = dt.hour * 60 + dt.minute
+        if 9 * 60 + 30 <= mins <= 15 * 60 + 5:
+            return dt.strftime("%H:%M")
+        if mins > 15 * 60 + 5:
+            return "15:00"
+    return None
+
+
+def _build_turnover_baseline(data: dict[str, Any], public_dir: Path) -> dict[str, Any] | None:
+    """Build same-origin static yesterday-turnover baseline (zero network calls)."""
+    tv = ((data.get("a_share") or {}).get("turnover") or {}) if isinstance(data.get("a_share"), dict) else {}
+    prev_date_s = str(tv.get("prev_date") or "").strip()
+    if not prev_date_s:
+        return None
+    try:
+        prev_day = date.fromisoformat(prev_date_s)
+    except ValueError:
+        return None
+
+    def _pos_float(val: Any) -> float | None:
+        if isinstance(val, bool) or not isinstance(val, (int, float)):
+            return None
+        f = float(val)
+        return round(f, 1) if math.isfinite(f) and f > 0 else None
+
+    full_yi = _pos_float(tv.get("yest_full_yi")) or _pos_float(tv.get("prev_yi"))
+    today_yi = _pos_float(tv.get("today_yi")) or _pos_float(tv.get("total_yi"))
+    meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
+    today_date = str(meta.get("issue_date") or "").strip() or None
+    today_asof = _extract_turnover_today_asof(data)
+
+    cum_yi: dict[str, float] = {}
+    source = str(tv.get("prev_source") or "static_prev")
+    try:
+        from tools.sources.turnover import read_local_snapshot
+
+        snap = read_local_snapshot(prev_day)
+    except Exception:
+        snap = None
+    if isinstance(snap, dict):
+        raw_cum = snap.get("cum_yi") or {}
+        if isinstance(raw_cum, dict) and raw_cum:
+            cum_yi = {str(k): round(float(v), 2) for k, v in sorted(raw_cum.items()) if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0}
+        if full_yi is None:
+            full_yi = _pos_float(snap.get("total_yi"))
+        if snap.get("source"):
+            source = str(snap["source"])
+
+    # Preserve an existing same-date curve when offline re-render lacks local cache.
+    existing_path = public_dir / "data" / "turnover-baseline.json"
+    if existing_path.is_file():
+        try:
+            existing = json.loads(existing_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            existing = None
+        if isinstance(existing, dict) and existing.get("date") == prev_date_s:
+            ex_cum = existing.get("cum_yi") if isinstance(existing.get("cum_yi"), dict) else {}
+            if len(ex_cum) > len(cum_yi):
+                cum_yi = {str(k): round(float(v), 2) for k, v in sorted(ex_cum.items()) if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0}
+                if existing.get("source"):
+                    source = str(existing["source"])
+            if full_yi is None:
+                full_yi = _pos_float(existing.get("full_yi"))
+
+    if full_yi is None and not cum_yi:
+        return None
+    return {
+        "date": prev_date_s,
+        "full_yi": full_yi,
+        "source": source,
+        "today_date": today_date,
+        "today_yi": today_yi,
+        "today_asof": today_asof,
+        "cum_yi": cum_yi,
+    }
+
+
 def _copy_assets(public_dir: Path) -> None:
     src = ROOT / "assets"
     dst = public_dir / "assets"
@@ -790,7 +890,11 @@ def render_site(
         "asset_js_v": _asset_sha256_prefix("app.js"),
     }
 
+    turnover_baseline = _build_turnover_baseline(data, public_dir)
+
     if homepage_only:
+        if turnover_baseline is not None:
+            atomic_write_json(public_dir / "data" / "turnover-baseline.json", turnover_baseline)
         atomic_write(
             public_dir / "index.html",
             issue_tmpl.render(**common_ctx, base_prefix="", is_latest=True),
@@ -804,6 +908,8 @@ def render_site(
     )
 
     if set_latest:
+        if turnover_baseline is not None:
+            atomic_write_json(public_dir / "data" / "turnover-baseline.json", turnover_baseline)
         atomic_write(
             public_dir / "index.html",
             issue_tmpl.render(**common_ctx, base_prefix="", is_latest=True),

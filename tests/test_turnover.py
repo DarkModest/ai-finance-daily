@@ -197,3 +197,228 @@ def test_turnover_push2_breaker_skips_http_and_curl(monkeypatch):
     monkeypatch.setattr(tv.requests, "get", fake_get_ok)
     assert tv._em_text({"secid": "1.000001"}) == _Resp200.text
     assert called == {"get": 2, "curl": 0}
+
+
+def test_render_writes_turnover_baseline_and_preserves_curve(sample_data, cfg, tmp_path, monkeypatch):
+    from tools.render import render_site
+
+    d = json.loads(json.dumps(sample_data, ensure_ascii=False))
+    d["meta"]["issue_date"] = "2026-12-29"
+    d["meta"]["issue_id"] = f"2026-12-29.{d['meta']['edition']}"
+    d["meta"]["provenance"]["a_share.turnover_prev"] = {
+        "source": "local_snapshot",
+        "status": "ok",
+        "fetched_at": "2026-12-29T10:03:02+08:00",
+        "attempts": 1,
+        "latency_ms": 0,
+    }
+    d["a_share"]["turnover"] = {
+        "total_yi": 3513.9,
+        "prev_yi": 11346.1,
+        "yest_full_yi": 11346.1,
+        "chg_pct": -69.0,
+        "scope": "sh_sz",
+        "prev_date": "2026-12-28",
+        "prev_source": "local_snapshot",
+    }
+    d["overview"]["turnover_total_yi"] = 3513.9
+    d["overview"]["turnover_chg_pct"] = -69.0
+    data_file = tmp_path / "data.json"
+    data_file.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+
+    monkeypatch.setattr(
+        tv,
+        "read_local_snapshot",
+        lambda day, cache_dir=None: {
+            "date": "2026-12-28",
+            "total_yi": 11346.1,
+            "full_day": True,
+            "source": "tencent_minute",
+            "cum_yi": {"10:00": 3732.72, "10:03": 3991.66, "15:00": 11346.11},
+        },
+    )
+    pub = tmp_path / "public"
+    code, issue_dir = render_site(data_path=data_file, public_dir=pub, content_dir=tmp_path / "content", cfg=cfg)
+    assert code == 0
+    baseline_path = pub / "data" / "turnover-baseline.json"
+    assert baseline_path.is_file()
+    b = json.loads(baseline_path.read_text(encoding="utf-8"))
+    assert b["date"] == "2026-12-28"
+    assert b["full_yi"] == pytest.approx(11346.1)
+    assert b["today_yi"] == pytest.approx(3513.9)
+    assert b["today_asof"] == "10:03"
+    assert b["cum_yi"]["10:03"] == pytest.approx(3991.66)
+
+    home_html = (pub / "index.html").read_text(encoding="utf-8")
+    assert 'data-turnover-baseline="data/turnover-baseline.json"' in home_html
+    assert 'data-quote-turnover-src hidden' in home_html
+    assert 'data-quote-endpoint="https://api.u1173239.nyat.app:30201/quote"' in home_html
+    issue_html = (issue_dir / "index.html").read_text(encoding="utf-8")
+    assert "data-turnover-baseline" not in issue_html
+    assert "未记录昨日同期" in issue_html
+    assert "昨日同期数据补全中" not in issue_html
+
+    # Offline re-render with no local snapshot preserves existing same-date curve.
+    monkeypatch.setattr(tv, "read_local_snapshot", lambda day, cache_dir=None: None)
+    code2, _ = render_site(data_path=data_file, public_dir=pub, content_dir=tmp_path / "content", cfg=cfg, homepage_only=True)
+    assert code2 == 0
+    b2 = json.loads(baseline_path.read_text(encoding="utf-8"))
+    assert b2["cum_yi"]["10:03"] == pytest.approx(3991.66)
+
+
+def test_app_js_turnover_baseline_fallback_and_recovery():
+    import re
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not available")
+    js = Path(__file__).resolve().parents[1] / "assets" / "app.js"
+    src = js.read_text(encoding="utf-8")
+    iife = src[src.index("/* ---------- 交易时段实时行情轮询"):]
+    probe = r"""
+const fs = require('fs');
+const vm = require('vm');
+const code = fs.readFileSync(process.env.APP_JS_PATH, 'utf8');
+const iife = code.slice(code.indexOf('/* ---------- 交易时段实时行情轮询'));
+function makeEl(text, attrs = {}) {
+  const classes = new Set();
+  return {
+    textContent: text,
+    hidden: false,
+    _attrs: { ...attrs },
+    classList: {
+      add(...cs) { cs.forEach(c => classes.add(c)); },
+      remove(...cs) { cs.forEach(c => classes.delete(c)); },
+      contains(c) { return classes.has(c); },
+    },
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+    setAttribute(k, v) { this._attrs[k] = String(v); },
+    removeAttribute(k) { delete this._attrs[k]; },
+    hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k); },
+    querySelector() { return null; },
+    parentElement: null,
+  };
+}
+function runScenario({ fetchImpl, baselineUrl = 'data/turnover-baseline.json', todayText = '3513.9', fullText = '11346.1 亿', nowIso = '2026-12-29T14:59:00+08:00' }) {
+  const todayEl = makeEl(todayText);
+  const unitEl = makeEl('亿');
+  todayEl.parentElement = { querySelector: s => s === '.unit' ? unitEl : null };
+  const emptyEl = makeEl('昨日同期数据补全中');
+  const prevChgWrap = makeEl(''); prevChgWrap.hidden = true;
+  const prevChgEl = makeEl('—');
+  const sameWrap = makeEl(''); sameWrap.hidden = true;
+  const sameEl = makeEl('—');
+  const sepEl = makeEl(' · '); sepEl.hidden = true;
+  const chgWrap = makeEl(''); chgWrap.hidden = true;
+  const chgEl = makeEl('—');
+  const fullEl = makeEl(fullText);
+  const srcEl = makeEl(''); srcEl.hidden = true;
+  const subEl = makeEl('');
+  const map = {
+    '[data-quote-turnover-today]': todayEl,
+    '.turnover-empty': emptyEl,
+    '.turnover-prev-chg': prevChgWrap,
+    '[data-quote-turnover-prev-chg]': prevChgEl,
+    '.turnover-same': sameWrap,
+    '.turnover-sep': sepEl,
+    '.turnover-chg': chgWrap,
+    '[data-quote-turnover-yest-same]': sameEl,
+    '[data-quote-turnover-chg]': chgEl,
+    '[data-quote-turnover-yest-full]': fullEl,
+    '[data-quote-turnover-src]': srcEl,
+    '[data-quote-turnover-sub]': subEl,
+  };
+  const card = makeEl('', baselineUrl ? { 'data-turnover-baseline': baselineUrl } : {});
+  card.querySelector = s => map[s] || null;
+  const statusEl = makeEl('', { 'data-quote-endpoint': 'https://api.u1173239.nyat.app:30201/quote' });
+  statusEl.hidden = true;
+  let intervalFn = null;
+  let nowMs = Date.parse(nowIso);
+  function FakeDate(v) { return v === undefined ? new Date(nowMs) : new Date(v); }
+  FakeDate.now = () => nowMs;
+  FakeDate.parse = Date.parse.bind(Date);
+  FakeDate.UTC = Date.UTC.bind(Date);
+  const ctx = {
+    console: { warn() {} },
+    Date: FakeDate,
+    Math,
+    Object,
+    Array,
+    Promise,
+    JSON,
+    Intl,
+    AbortController: function () { this.signal = { aborted: false }; this.abort = () => { this.signal.aborted = true; }; },
+    setTimeout,
+    clearTimeout,
+    setInterval(fn) { intervalFn = fn; return 1; },
+    clearInterval() {},
+    fetch: fetchImpl,
+    document: {
+      hidden: false,
+      body: { getAttribute: () => null },
+      documentElement: { getAttribute: () => null },
+      querySelectorAll: () => [],
+      querySelector: s => s === '[data-quote-turnover-card]' ? card : null,
+      getElementById: id => id === 'quoteLiveStatus' ? statusEl : null,
+      addEventListener() {},
+    },
+    window: { console: { warn() {} } },
+  };
+  vm.runInNewContext(iife, ctx);
+  return { todayEl, emptyEl, sameWrap, sameEl, chgWrap, chgEl, fullEl, srcEl, subEl, statusEl, advance: ms => { nowMs += ms; }, fire: () => intervalFn && intervalFn() };
+}
+const flush = () => new Promise(r => setImmediate(() => setImmediate(() => setImmediate(r))));
+const assert = (cond, msg) => { if (!cond) { console.error('FAIL:', msg); process.exit(1); } };
+(async () => {
+  // 1) /quote unreachable + same-origin baseline matches today_asof -> displays static same-time comparison
+  const s1 = runScenario({
+    fetchImpl: (url) => url.indexOf('turnover-baseline.json') !== -1
+      ? Promise.resolve({ ok: true, json: () => Promise.resolve({ date: '2026-12-28', full_yi: 11346.1, today_yi: 3513.9, today_asof: '10:03', cum_yi: { '10:00': 3732.72, '10:03': 3991.66, '15:00': 11346.11 } }) })
+      : Promise.reject(new Error('network timeout')),
+  });
+  await flush();
+  assert(s1.emptyEl.hidden === true, 'fallback hides emptyEl');
+  assert(s1.sameWrap.hidden === false && s1.sameEl.textContent === '3991.7 亿', 'fallback uses 10:03 curve point: ' + s1.sameEl.textContent);
+  assert(s1.chgEl.textContent === '-11.97%', 'fallback computes same-time pct: ' + s1.chgEl.textContent);
+  assert(s1.srcEl.hidden === false && s1.srcEl.textContent.indexOf('静态基准 10:03') !== -1, 'fallback marks static baseline source: ' + s1.srcEl.textContent);
+
+  // 2) Both /quote and baseline unreachable -> never stuck on 补全中
+  const s2 = runScenario({
+    fetchImpl: () => Promise.reject(new Error('offline')),
+  });
+  await flush();
+  assert(s2.emptyEl.hidden === false && s2.emptyEl.textContent === '实时不可达 · 昨日同期暂缺', 'double failure exits pending: ' + s2.emptyEl.textContent);
+  assert(s2.emptyEl.textContent.indexOf('补全中') === -1, 'never stuck on 补全中');
+  assert(s2.sameWrap.hidden === true && s2.chgWrap.hidden === true, 'never fakes full-day as same-time');
+
+  // 3) /quote returns missing yest_same_yi, baseline fills it, then /quote recovers and clears static badge
+  let liveReady = false;
+  const s3 = runScenario({
+    fetchImpl: (url) => {
+      if (url.indexOf('turnover-baseline.json') !== -1) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ date: '2026-12-28', full_yi: 11346.1, today_yi: 3513.9, today_asof: '10:03', cum_yi: { '10:03': 3991.66, '14:59': 11221.24 } }) });
+      }
+      if (!liveReady) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ ts: 1798527578, items: [], turnover: { today_yi: 11529.9, yest_same_yi: null, yest_full_yi: 11346.1, prev_date: '2026-12-28', asof: '14:59' } }) });
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ ts: 1798527638, items: [], turnover: { today_yi: 11639.0, yest_same_yi: 11346.1, chg_pct: 2.58, yest_full_yi: 11346.1, prev_date: '2026-12-28', asof: '15:00' } }) });
+    },
+  });
+  await flush();
+  assert(s3.sameWrap.hidden === false && s3.sameEl.textContent === '11221.2 亿', 'live missing yest_same_yi filled from baseline at 14:59: ' + s3.sameEl.textContent);
+  liveReady = true;
+  s3.advance(60000);
+  s3.fire();
+  await flush();
+  assert(s3.srcEl.hidden === true && s3.sameEl.textContent === '11346.1 亿' && s3.chgEl.textContent === '+2.58%', 'recovery clears static badge and renders live values: ' + s3.sameEl.textContent + ' ' + s3.chgEl.textContent);
+  console.log('OK');
+})();
+"""
+    import os
+    env = dict(os.environ, APP_JS_PATH=str(js))
+    cp = subprocess.run([node, "-e", probe], env=env, capture_output=True, text=True, timeout=15)
+    assert cp.returncode == 0, f"node failed:\nstdout={cp.stdout}\nstderr={cp.stderr}"
+    assert "OK" in cp.stdout
