@@ -2,9 +2,9 @@
   "date": "2026-12-28",
   "full_yi": 11346.1,
   "source": "tencent_minute",
-  "today_date": "2026-12-29",
+  "today_date": "2026-12-30",
   "today_yi": 11645.6,
-  "today_asof": "15:00",
+  "today_asof": null,
   "cum_yi": {
     "09:30": 103.54,
     "09:31": 521.28,
