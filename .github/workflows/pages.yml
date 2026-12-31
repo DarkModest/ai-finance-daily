@@ -22,7 +22,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deploy_pages.outputs.page_url || steps.deploy_pages_retry.outputs.page_url || steps.deploy_pages_retry_2.outputs.page_url }}
     steps:
       - name: Checkout static artifact
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -44,5 +44,23 @@ jobs:
           path: public
 
       - name: Deploy to GitHub Pages
-        id: deployment
+        id: deploy_pages
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+
+      - name: Wait before deploy retry 1
+        if: ${{ failure() && steps.deploy_pages.outcome == 'failure' }}
+        run: sleep 20
+
+      - name: Deploy to GitHub Pages (retry 1)
+        id: deploy_pages_retry
+        if: ${{ failure() && steps.deploy_pages.outcome == 'failure' }}
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+
+      - name: Wait before deploy retry 2
+        if: ${{ failure() && steps.deploy_pages_retry.outcome == 'failure' }}
+        run: sleep 30
+
+      - name: Deploy to GitHub Pages (retry 2)
+        id: deploy_pages_retry_2
+        if: ${{ failure() && steps.deploy_pages_retry.outcome == 'failure' }}
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
